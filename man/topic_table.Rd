@@ -144,8 +144,8 @@ The continuation mark is "(continued)" (when \code{topic_continued} is \code{NUL
 the default). \code{topic_continued} gives another, as a single string with
 visible text, or \code{NA} for no mark: a repeated value is then the value
 alone. Empty or blank strings are refused. The mark costs a table nothing:
-with the mark every row is
-as tall, and every page holds the same rows, as without it, and no table
+with the mark every row is as tall, and every page holds the same rows, as
+without it, and no table
 is refused because of it. (The last point below has the one exception to
 the rows, in a document with rules for rows by their number.)
 \itemize{

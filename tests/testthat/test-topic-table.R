@@ -103,7 +103,7 @@ test_that("topic_table treats NA and NULL captions as no caption and refuses emp
     expect_null(tbl$caption)
     expect_true(any(grepl("caption: none,", format(tbl), fixed = TRUE)))
   }
-  for (blank in list("", " \u00a0")) {
+  for (blank in list("", " \u00a0", "\u200b")) {
     expect_error(
       topic_table(d, topic_cols = "Subject", caption = blank),
       "`caption` must have visible text; use NULL or NA for no caption.",
@@ -120,7 +120,7 @@ test_that("topic_table treats NA as no mark and refuses empty or blank topic_con
     expect_identical(tbl$topic_continued, "")
   }
   expect_identical(topic_table(d, "g", topic_continued = NULL)$topic_continued, "(continued)")
-  for (blank in list("", " ", "\u00a0")) {
+  for (blank in list("", " ", "\u00a0", "\u200b")) {
     expect_error(
       topic_table(d, "g", topic_continued = blank),
       "`topic_continued` must have visible text; use NA for no mark or NULL for the default.",

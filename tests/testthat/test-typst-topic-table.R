@@ -1217,7 +1217,7 @@ test_that("the continuation mark is \"(continued)\" by default, another text, or
   expect_identical(resolve_typst_topic_continued("  more "), "more")
   # The mark is text, escaped like a cell.
   expect_identical(resolve_typst_topic_continued("*cont_d*"), "\\*cont\\_d\\*")
-  for (blank in list("", " ", "  ", "\u00a0")) {
+  for (blank in list("", " ", "  ", "\u00a0", "\u200b")) {
     expect_error(
       resolve_typst_topic_continued(blank),
       "`topic_continued` must have visible text; use NA for no mark or NULL for the default.",
