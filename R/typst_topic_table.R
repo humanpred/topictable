@@ -1262,10 +1262,14 @@ resolve_typst_caption <- function(caption = NULL) {
 #'
 #' When `topic_cols` is non-empty, the values of those columns are printed
 #' once for each group of rows that shares them, and again at the top of
-#' each page the group continues onto; `x` must already be sorted by
-#' `topic_cols`. A topic column is shown in one of two places, and
-#' `topic_layout` says which, for all the topic columns at once or for each
-#' (or leaves it to the table, with `"auto"`; see below):
+#' each page the group continues onto. The rows of each topic group must be
+#' contiguous (every distinct combination of the first `k` topic columns,
+#' outer to inner, must form a single run of rows, with consecutive `NA` and
+#' `NaN` values forming one missing group); the groups may appear in any
+#' order, and the check does not depend on locale. A topic column is shown
+#' in one of two places, and `topic_layout` says which, for all the topic
+#' columns at once or for each (or leaves it to the table, with `"auto"`;
+#' see below):
 #'
 #' * `"column"` (the default) keeps the topic column as a column, at the
 #'   left of the table and left-aligned, as LaTeX's TopicLongTable does. A
@@ -1460,8 +1464,9 @@ resolve_typst_caption <- function(caption = NULL) {
 #' @param x A data.frame.
 #' @param topic_cols Character vector of column names (outer to inner) whose
 #'   values group the rows and repeat on each page, or `character(0)` (the
-#'   default) for an ordinary table. `x` must already be sorted by
-#'   `topic_cols`.
+#'   default) for an ordinary table. Rows belonging to each topic group
+#'   (every combination of the first `k` topic columns, outer to inner) must
+#'   be contiguous; groups may appear in any order.
 #' @param caption The table's caption, or `NULL`. It is not written with
 #'   the table (Quarto's crossref wrapper has it); it names the table in the
 #'   compile errors that refuse it and in its `<topictable-topic-form>`
@@ -1507,30 +1512,6 @@ topic_table <- function(x, topic_cols = character(0), caption = NULL,
                         topic_continued = NULL, align = NULL,
                         widths = NULL, header_cols = NULL,
                         raw_cols = character(0)) {
-  .new_topic_table(
-    x = x,
-    topic_cols = topic_cols,
-    caption = caption,
-    topic_labels = topic_labels,
-    topic_layout = topic_layout,
-    topic_continued = topic_continued,
-    align = align,
-    widths = widths,
-    header_cols = header_cols,
-    raw_cols = raw_cols,
-    check_sorted = TRUE
-  )
-}
-
-# Internal constructor shared by `topic_table()` and internal helpers.
-#
-# @param check_sorted Whether to verify that `x` is sorted by `topic_cols`.
-# @keywords internal
-.new_topic_table <- function(x, topic_cols = character(0), caption = NULL,
-                             topic_labels = NULL, topic_layout = NULL,
-                             topic_continued = NULL, align = NULL,
-                             widths = NULL, header_cols = NULL,
-                             raw_cols = character(0), check_sorted = TRUE) {
   if (!is.data.frame(x)) {
     topictable_abort("`x` must be a data.frame.", "data_frame")
   }
@@ -1544,7 +1525,7 @@ topic_table <- function(x, topic_cols = character(0), caption = NULL,
       "data_frame"
     )
   }
-  topic_cols <- validate_topic_cols(x, topic_cols, check_sorted = check_sorted)
+  topic_cols <- validate_topic_cols(x, topic_cols)
   caption <- resolve_typst_caption(caption)
   if (is.null(raw_cols)) {
     raw_cols <- character(0)
@@ -1654,7 +1635,7 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
   tt <- if (inherits(x, "topic_table")) {
     x
   } else {
-    .new_topic_table(
+    topic_table(
       x = x,
       topic_cols = topic_cols,
       caption = caption,
@@ -1664,8 +1645,7 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
       align = align,
       widths = widths,
       header_cols = header_cols,
-      raw_cols = raw_cols,
-      check_sorted = FALSE
+      raw_cols = raw_cols
     )
   }
   cat("```{=typst}\n")
@@ -1697,7 +1677,7 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
   tt <- if (inherits(x, "topic_table")) {
     x
   } else {
-    .new_topic_table(
+    topic_table(
       x = x,
       topic_cols = topic_cols,
       caption = caption,
@@ -1707,8 +1687,7 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
       align = align,
       widths = widths,
       header_cols = header_cols,
-      raw_cols = raw_cols,
-      check_sorted = FALSE
+      raw_cols = raw_cols
     )
   }
   x <- tt$x

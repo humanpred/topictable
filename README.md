@@ -9,7 +9,7 @@
 
 ## Example
 
-Create a `topic_table` from a sorted data frame and inspect the generated Typst source with `format()`:
+Create a `topic_table` from a data frame whose topic groups are contiguous and inspect the generated Typst source with `format()`:
 
 ```r
 library(topictable)

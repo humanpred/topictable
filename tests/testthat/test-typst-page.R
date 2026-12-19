@@ -411,10 +411,10 @@ test_that("a family takes one form, the first that every member fits", {
   # word, and it fits only with the subject in the line too.
   member <- function(subject, k) {
     d <- page_fixture(if (k == 10) "heading" else "heading_wide")$d
-    d$Subject <- rep(subject, length.out = nrow(d))
+    d$Subject <- rep(subject, each = 5, length.out = nrow(d))
     d <- d[c("Group", "Subject", setdiff(names(d), c("Group", "Subject")))]
     d$id <- sprintf("%s%03d", substr(subject[[1]], 1, 2), seq_len(nrow(d)))
-    .new_topic_table(d, topic_cols = c("Group", "Subject"), topic_layout = "auto", check_sorted = FALSE)
+    topic_table(d, topic_cols = c("Group", "Subject"), topic_layout = "auto")
   }
   for (k in c(10, 13)) {
     short <- member(c("S1", "S2"), k)

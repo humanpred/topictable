@@ -22,8 +22,9 @@ topic_table(
 
 \item{topic_cols}{Character vector of column names (outer to inner) whose
 values group the rows and repeat on each page, or \code{character(0)} (the
-default) for an ordinary table. \code{x} must already be sorted by
-\code{topic_cols}.}
+default) for an ordinary table. Rows belonging to each topic group
+(every combination of the first \code{k} topic columns, outer to inner) must
+be contiguous; groups may appear in any order.}
 
 \item{caption}{The table's caption, or \code{NULL}. It is not written with
 the table (Quarto's crossref wrapper has it); it names the table in the
@@ -79,10 +80,14 @@ repeating-header table.
 \details{
 When \code{topic_cols} is non-empty, the values of those columns are printed
 once for each group of rows that shares them, and again at the top of
-each page the group continues onto; \code{x} must already be sorted by
-\code{topic_cols}. A topic column is shown in one of two places, and
-\code{topic_layout} says which, for all the topic columns at once or for each
-(or leaves it to the table, with \code{"auto"}; see below):
+each page the group continues onto. The rows of each topic group must be
+contiguous (every distinct combination of the first \code{k} topic columns,
+outer to inner, must form a single run of rows, with consecutive \code{NA} and
+\code{NaN} values forming one missing group); the groups may appear in any
+order, and the check does not depend on locale. A topic column is shown
+in one of two places, and \code{topic_layout} says which, for all the topic
+columns at once or for each (or leaves it to the table, with \code{"auto"};
+see below):
 \itemize{
 \item \code{"column"} (the default) keeps the topic column as a column, at the
 left of the table and left-aligned, as LaTeX's TopicLongTable does. A

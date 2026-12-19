@@ -195,14 +195,13 @@ shape_case_wrapper <- function(case, layout, label) {
     tbl <- tables[[k]]
     n_topics <- length(tbl$topics)
     topic_layout <- if (n_topics) if (layout == "header") header_layout(n_topics) else layout
-    .new_topic_table(
+    topic_table(
       tbl$d,
       topic_cols = tbl$topics,
       caption = captions[[k]],
       topic_labels = tbl$topic_labels,
       topic_layout = topic_layout,
-      raw_cols = tbl$raw_cols,
-      check_sorted = FALSE
+      raw_cols = tbl$raw_cols
     )
   })
   typst_page_wrapper(

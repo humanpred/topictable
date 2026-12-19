@@ -39,18 +39,83 @@ test_that("validate_topic_cols errors when a named column is missing", {
   )
 })
 
-test_that("validate_topic_cols errors when the table is not sorted by topic_cols", {
-  d <- data.frame(subject = c("S2", "S1"), value = 1:2)
+test_that("validate_topic_cols accepts contiguous groups in any order, independent of locale", {
+  d_sorted <- data.frame(subject = c("S1", "S1", "S2"), value = 1:3)
+  expect_identical(validate_topic_cols(d_sorted, "subject"), "subject")
+
+  d_nonsorted <- data.frame(Group = c("B", "B", "A", "A"), value = 1:4)
+  expect_identical(validate_topic_cols(d_nonsorted, "Group"), "Group")
+
+  d_locale <- data.frame(g = c("b", "B", "a"), value = 1:3)
+  expect_identical(validate_topic_cols(d_locale, "g"), "g")
+})
+
+test_that("validate_topic_cols refuses a split topic group with exact class and message", {
+  d <- data.frame(Group = c("A", "B", "A"), value = 1:3)
   expect_error(
-    validate_topic_cols(d, "subject"),
-    regexp = "not sorted by `topic_cols`",
-    class = "topictable_error_topic_cols_unsorted"
+    validate_topic_cols(d, "Group"),
+    "`x` has rows of one topic group in separate runs (Group = \"A\"); put each group's rows together before calling `topic_table()`.",
+    fixed = TRUE,
+    class = "topictable_error_topic_cols_split"
   )
 })
 
-test_that("validate_topic_cols accepts a sorted table and passes topic_cols through", {
-  d <- data.frame(subject = c("S1", "S1", "S2"), value = 1:3)
-  expect_identical(validate_topic_cols(d, "subject"), "subject")
+test_that("validate_topic_cols enforces nested contiguity on combinations of outer-to-inner columns", {
+  d_ok <- data.frame(
+    Group = c("A", "A", "B", "B"),
+    Subject = c("S01", "S01", "S01", "S01"),
+    value = 1:4
+  )
+  expect_identical(validate_topic_cols(d_ok, c("Group", "Subject")), c("Group", "Subject"))
+
+  d_inner_split <- data.frame(
+    Group = c("A", "A", "A"),
+    Subject = c("S01", "S02", "S01"),
+    value = 1:3
+  )
+  expect_error(
+    validate_topic_cols(d_inner_split, c("Group", "Subject")),
+    "`x` has rows of one topic group in separate runs (Group = \"A\", Subject = \"S01\"); put each group's rows together before calling `topic_table()`.",
+    fixed = TRUE,
+    class = "topictable_error_topic_cols_split"
+  )
+
+  d_outer_split <- data.frame(
+    Group = c("A", "B", "A"),
+    Subject = c("S01", "S01", "S02"),
+    value = 1:3
+  )
+  expect_error(
+    validate_topic_cols(d_outer_split, c("Group", "Subject")),
+    "`x` has rows of one topic group in separate runs (Group = \"A\"); put each group's rows together before calling `topic_table()`.",
+    fixed = TRUE,
+    class = "topictable_error_topic_cols_split"
+  )
+})
+
+test_that("validate_topic_cols treats NA and NaN as one missing group and refuses split missing runs", {
+  expect_identical(validate_topic_cols(data.frame(g = c(NA, NaN, 1), value = 1:3), "g"), "g")
+  expect_identical(validate_topic_cols(data.frame(g = c(1, NaN, NA), value = 1:3), "g"), "g")
+  expect_identical(validate_topic_cols(data.frame(g = c(NA, "", "NA"), value = 1:3), "g"), "g")
+
+  expect_error(
+    validate_topic_cols(data.frame(g = c(NA, 1, NA), value = 1:3), "g"),
+    "`x` has rows of one topic group in separate runs (g = NA); put each group's rows together before calling `topic_table()`.",
+    fixed = TRUE,
+    class = "topictable_error_topic_cols_split"
+  )
+  expect_error(
+    validate_topic_cols(data.frame(g = c(NA, 1, NaN), value = 1:3), "g"),
+    "`x` has rows of one topic group in separate runs (g = NA); put each group's rows together before calling `topic_table()`.",
+    fixed = TRUE,
+    class = "topictable_error_topic_cols_split"
+  )
+  expect_error(
+    validate_topic_cols(data.frame(g = c("", NA, ""), value = 1:3), "g"),
+    "`x` has rows of one topic group in separate runs (g = \"\"); put each group's rows together before calling `topic_table()`.",
+    fixed = TRUE,
+    class = "topictable_error_topic_cols_split"
+  )
 })
 
 test_that("validate_topic_cols accepts an empty (0-row) table", {
@@ -128,11 +193,12 @@ test_that("topic_table defaults topic_cols to empty when absent", {
   expect_identical(tbl$topic_cols, character(0))
 })
 
-test_that("topic_table surfaces an unsorted-table error", {
-  d <- data.frame(subject = c("S2", "S1"), value = 1:2)
+test_that("topic_table surfaces a split-group error with exact class and message", {
+  d <- data.frame(Group = c("A", "B", "A"), value = 1:3)
   expect_error(
-    topic_table(d, topic_cols = "subject"),
-    regexp = "not sorted by `topic_cols`",
-    class = "topictable_error_topic_cols_unsorted"
+    topic_table(d, topic_cols = "Group"),
+    "`x` has rows of one topic group in separate runs (Group = \"A\"); put each group's rows together before calling `topic_table()`.",
+    fixed = TRUE,
+    class = "topictable_error_topic_cols_split"
   )
 })
