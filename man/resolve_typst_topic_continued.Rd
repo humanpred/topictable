@@ -7,8 +7,9 @@
 resolve_typst_topic_continued(topic_continued = NULL)
 }
 \arguments{
-\item{topic_continued}{\code{NULL} (the default mark, \code{"(continued)"}), or the
-\code{topic_continued} argument: a single string, the mark; \code{""} for no mark.}
+\item{topic_continued}{\code{NULL} (the default mark, \code{"(continued)"}), \code{NA}
+for no mark, or a single string with visible text. Empty or blank
+strings are refused.}
 }
 \value{
 The mark, escaped for Typst, or \code{""} for none.

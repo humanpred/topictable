@@ -50,7 +50,7 @@ test_that("a table whose every group is one row repeats nothing", {
 test_that("a repeated value has no mark when the table has none", {
   skip_typst_compile_tests()
   d <- subject_groups(c(10, 10))
-  pages <- compile_typst_table(d, "Subject", page = seven_row_page, topic_continued = "")
+  pages <- compile_typst_table(d, "Subject", page = seven_row_page, topic_continued = NA)
   expect_identical(expect_topic_lines(pages, d, "Subject", continued = ""), c(7L, 7L, 6L))
 })
 
@@ -128,7 +128,7 @@ test_that("a wrapped topic value taller than its group's rows is right, without 
   page_counts <- integer(nrow(sizes))
   for (idx in seq_len(nrow(sizes))) {
     page <- sprintf("#set page(width: %scm, height: %scm, margin: 0.8cm)", sizes$width[[idx]], sizes$height[[idx]])
-    pages <- compile_typst_table(d, "T1", page = page, widths = c(x = "1.2cm", id = "1.2cm"), topic_continued = "")
+    pages <- compile_typst_table(d, "T1", page = page, widths = c(x = "1.2cm", id = "1.2cm"), topic_continued = NA)
     # Text may reach the bottom margin, 0.8cm (22.7pt) above the page's end.
     expect_topic_column_words(pages, d, "T1", continued = "", bottom = sizes$height[[idx]] / 2.54 * 72 - 22.6)
     page_counts[[idx]] <- length(pages)
@@ -182,7 +182,7 @@ test_that("a topic value too tall for a page is refused with what to do", {
   w <- c(note = "1.8cm", id = "1.4cm")
   low_page <- "#set page(width: 7cm, height: 4cm, margin: 0.8cm)"
   expect_identical(
-    refusal_message(compile_typst(typst_table_document(d, "Treatment", page = low_page, widths = w, topic_continued = ""))),
+    refusal_message(compile_typst(typst_table_document(d, "Treatment", page = low_page, widths = w, topic_continued = NA))),
     paste(
       "error: assertion failed: topictable: a value of the topic column \"Treatment\" is too tall for the page.",
       "A topic value is kept in one piece: this one needs <n>pt and the page has <n>pt for it.",
@@ -191,7 +191,7 @@ test_that("a topic value too tall for a page is refused with what to do", {
   )
   # A table with a caption is named by it.
   expect_identical(
-    refusal_message(compile_typst(typst_table_document(d, "Treatment", page = low_page, caption = "Listing of \"things\"", widths = w, topic_continued = ""))),
+    refusal_message(compile_typst(typst_table_document(d, "Treatment", page = low_page, caption = "Listing of \"things\"", widths = w, topic_continued = NA))),
     paste(
       "error: assertion failed: topictable: in the table \"Listing of \"things\"\", a value of the topic column",
       "\"Treatment\" is too tall for the page.",
@@ -200,10 +200,10 @@ test_that("a topic value too tall for a page is refused with what to do", {
     )
   )
   # A page with room for the five lines under the header takes it.
-  pages <- compile_typst_table(d, "Treatment", page = "#set page(width: 7cm, height: 5cm, margin: 0.8cm)", widths = w, topic_continued = "")
+  pages <- compile_typst_table(d, "Treatment", page = "#set page(width: 7cm, height: 5cm, margin: 0.8cm)", widths = w, topic_continued = NA)
   expect_topic_column_words(pages, d, "Treatment", continued = "", bottom = 5 / 2.54 * 72 - 22.68)
   # And so does the header layout on the low page.
-  expect_silent_typst_compile(compile_typst(typst_table_document(d, "Treatment", page = low_page, widths = w, topic_continued = "", topic_layout = "header")))
+  expect_silent_typst_compile(compile_typst(typst_table_document(d, "Treatment", page = low_page, widths = w, topic_continued = NA, topic_layout = "header")))
 })
 
 test_that("a repeated value whose mark would add a line is shown without it, in a table laid out as without a mark", {
@@ -220,7 +220,7 @@ test_that("a repeated value whose mark would add a line is shown without it, in 
     rep(1L, 6)
   )
   with_mark <- word_places(pages)
-  expect_identical(word_places(compile_typst_table(d, "T1", page = page, widths = w, topic_continued = "")), with_mark)
+  expect_identical(word_places(compile_typst_table(d, "T1", page = page, widths = w, topic_continued = NA)), with_mark)
 })
 
 test_that("a topic column narrower than a word of its values is refused with what to do", {
@@ -232,21 +232,21 @@ test_that("a topic column narrower than a word of its values is refused with wha
   )
   narrow_page <- "#set page(width: 7cm, height: 12cm, margin: 0.8cm)"
   expect_identical(
-    refusal_message(compile_typst(typst_table_document(d, "Treatment", page = narrow_page, topic_continued = ""))),
+    refusal_message(compile_typst(typst_table_document(d, "Treatment", page = narrow_page, topic_continued = NA))),
     paste(
       "error: assertion failed: topictable: the topic column \"Treatment\" is narrower than the longest word of its",
       "values, which needs <n>pt of <n>pt. Shorten it,", refusal_ways
     )
   )
   expect_identical(
-    refusal_message(compile_typst(typst_table_document(d, "Treatment", page = narrow_page, caption = "Listing 2", topic_continued = ""))),
+    refusal_message(compile_typst(typst_table_document(d, "Treatment", page = narrow_page, caption = "Listing 2", topic_continued = NA))),
     paste(
       "error: assertion failed: topictable: in the table \"Listing 2\", the topic column \"Treatment\" is narrower",
       "than the longest word of its values, which needs <n>pt of <n>pt. Shorten it,", refusal_ways
     )
   )
   # With room for the word, the value wraps between its words and is right.
-  pages <- compile_typst_table(d, "Treatment", page = "#set page(width: 10cm, height: 12cm, margin: 0.8cm)", topic_continued = "")
+  pages <- compile_typst_table(d, "Treatment", page = "#set page(width: 10cm, height: 12cm, margin: 0.8cm)", topic_continued = NA)
   expect_topic_column_words(pages, d, "Treatment", continued = "")
 })
 
@@ -277,7 +277,7 @@ test_that("a topic column wide enough for its values and not for the mark repeat
   expect_identical(first_row_line(pages[[2]]), c("S1", "n", "r008"))
   # Every word is where it is in the table without a mark.
   with_mark <- word_places(pages)
-  expect_identical(word_places(compile_typst_table(d, "Subject", page = page, widths = w, topic_continued = "")), with_mark)
+  expect_identical(word_places(compile_typst_table(d, "Subject", page = page, widths = w, topic_continued = NA)), with_mark)
   # A mark that fits beside its value is shown, and moves nothing.
   pages <- compile_typst_table(d, "Subject", page = page, widths = w, topic_continued = "+")
   expect_identical(expect_topic_lines(pages, d, "Subject", continued = "+"), c(7L, 7L, 6L))
@@ -309,7 +309,7 @@ test_that("in one column a mark is shown beside the values it fits and left out 
     expect_no_overlap(page)
   }
   with_mark <- word_places(pages, drop = "(continued)")
-  expect_identical(word_places(compile_typst_table(d, "Group", page = seven_row_page, widths = w, topic_continued = "")), with_mark)
+  expect_identical(word_places(compile_typst_table(d, "Group", page = seven_row_page, widths = w, topic_continued = NA)), with_mark)
 })
 
 # A listing of 300 rows as a study report has them: three parts of ten
@@ -343,7 +343,7 @@ test_that("a listing too wide for its marks is laid out exactly as without a mar
   # (places in a PDF are whole points).
   subject_rows <- sort(pages[[1]]$y[pages[[1]]$text %in% d$Subject])
   expect_identical(sort(unique(diff(subject_rows))), c(165L, 166L))
-  expect_identical(word_places(compile_typst_table(d, c("Part", "Subject"), page = a4_page, size = "10pt", topic_continued = "")), with_mark)
+  expect_identical(word_places(compile_typst_table(d, c("Part", "Subject"), page = a4_page, size = "10pt", topic_continued = NA)), with_mark)
 })
 
 test_that("a listing with room for its marks shows one on every repeat, with its rows where they are without a mark", {
@@ -371,7 +371,7 @@ test_that("a listing with room for its marks shows one on every repeat, with its
   # subject.
   with_mark <- word_places(pages)
   expect_identical(sum(with_mark$text == "(continued)"), 13L)
-  without <- word_places(compile_typst_table(d, c("Part", "Subject"), page = a4_page, size = "10pt", topic_continued = ""))
+  without <- word_places(compile_typst_table(d, c("Part", "Subject"), page = a4_page, size = "10pt", topic_continued = NA))
   heights <- c("page", "text", "y")
   expect_identical(word_places(pages, drop = "(continued)")[heights], without[heights])
   # The room for the marks is in the topic columns: the data columns start
@@ -468,7 +468,7 @@ test_that("a numeric topic column shows a minus sign, in its column and in the h
 test_that("a topic value in its column shows every text as the characters given", {
   skip_typst_compile_tests()
   d <- data.frame(topic = markup_triggers, id = sprintf("r%03d", seq_along(markup_triggers)))
-  page <- compile_typst_table(d, "topic", page = "#set page(width: 16cm, height: auto, margin: 0.8cm)", topic_continued = "")[[1]]
+  page <- compile_typst_table(d, "topic", page = "#set page(width: 16cm, height: auto, margin: 0.8cm)", topic_continued = NA)[[1]]
   shown <- vapply(d$id, function(id) line_text(page, page$y[page$text == id], drop = id), character(1))
   expect_identical(unname(shown), markup_shown)
 })
@@ -512,7 +512,7 @@ test_that("a repeated topic value, hidden and shown, takes every text as the cha
   ids <- sprintf("r%03d", seq_along(markup_triggers))
   tables <- lapply(seq_along(markup_triggers), function(k) {
     d <- data.frame(topic = rep(markup_triggers[[k]], 2), id = c(sprintf("q%03d", k), ids[[k]]))
-    typst_table_document(d, "topic", page = "#set page(width: 16cm, height: 10cm, margin: 0.8cm)", topic_continued = "")
+    typst_table_document(d, "topic", page = "#set page(width: 16cm, height: 10cm, margin: 0.8cm)", topic_continued = NA)
   })
   # As written: the hidden text compiles, and the second row shows its id
   # alone.
@@ -671,7 +671,7 @@ test_that("a heading line has no mark where its group starts and the mark once o
   pages <- compile_typst_table(d, "Subject", page = seven_row_page, topic_layout = "header", topic_continued = "(more to come)")
   expect_topic_lines(pages, d, "Subject", continued = "(more to come)", heading = 1L)
   expect_identical(heading_lines(pages[[2]], d$id), c("S01 (more to come)", "S02"))
-  pages <- compile_typst_table(d, "Subject", page = seven_row_page, topic_layout = "header", topic_continued = "")
+  pages <- compile_typst_table(d, "Subject", page = seven_row_page, topic_layout = "header", topic_continued = NA)
   expect_topic_lines(pages, d, "Subject", continued = "", heading = 1L)
   expect_identical(
     lapply(pages, heading_lines, ids = d$id),
@@ -698,7 +698,7 @@ test_that("a table with room for a long mark gives its topic column that room on
   expect_lte(abs(time_x[[1]] - (mark_end$x + mark_end$width) - 10), 1)
   # The rows are where they are without a mark.
   with_mark <- word_places(pages, drop = c("(continued", "from", "the", "page", "before)"))
-  without <- word_places(compile_typst_table(d, "Subject", page = seven_row_page, topic_continued = ""))
+  without <- word_places(compile_typst_table(d, "Subject", page = seven_row_page, topic_continued = NA))
   heights <- c("page", "text", "y")
   expect_identical(with_mark[heights], without[heights])
 })
@@ -710,7 +710,7 @@ test_that("a table without room for a long mark repeats its values without it, l
   pages <- compile_typst_table(d, "Subject", page = page, topic_continued = "(continued from the page before)")
   expect_identical(expect_topic_lines(pages, d, "Subject", continued = ""), c(7L, 7L, 6L))
   expect_identical(first_row_line(pages[[2]]), c("S01", "t8", "r008"))
-  expect_identical(word_places(compile_typst_table(d, "Subject", page = page, topic_continued = "")), word_places(pages))
+  expect_identical(word_places(compile_typst_table(d, "Subject", page = page, topic_continued = NA)), word_places(pages))
 })
 
 # A table of twelve one-line rows with two topic columns: two parts of two
@@ -740,7 +740,7 @@ test_that("a table of one page with room for its marks has every line at the sam
   for (layout in two_topic_layouts) {
     d <- part_subject()
     with_mark <- word_places(compile_typst_table(d, c("Part", "Subject"), page = page, topic_layout = layout))
-    without <- word_places(compile_typst_table(d, c("Part", "Subject"), page = page, topic_layout = layout, topic_continued = ""))
+    without <- word_places(compile_typst_table(d, c("Part", "Subject"), page = page, topic_layout = layout, topic_continued = NA))
     expect_identical(max(with_mark$page), 1L)
     expect_identical(with_mark[heights], without[heights])
     # The room is there: a subject's column, from its header to the next
@@ -760,7 +760,7 @@ test_that("a table of one page without room for its marks has every word where i
     d <- part_subject()
     d <- cbind(d[c("Part", "Subject", "time")], note = "a note long enough to take all the width its table can give it", d["id"])
     with_mark <- word_places(compile_typst_table(d, c("Part", "Subject"), page = page, topic_layout = layout))
-    expect_identical(with_mark, word_places(compile_typst_table(d, c("Part", "Subject"), page = page, topic_layout = layout, topic_continued = "")))
+    expect_identical(with_mark, word_places(compile_typst_table(d, c("Part", "Subject"), page = page, topic_layout = layout, topic_continued = NA)))
     expect_identical(max(with_mark$page), 1L)
   }
 })
@@ -779,11 +779,11 @@ test_that("a topic value is not hyphenated, so a document that hyphenates is ref
   )
   # Hyphenated, the long word would fit its column; a topic cell keeps it
   # whole, and the table is refused as in a document that does not hyphenate.
-  compiled <- compile_typst(typst_table_document(d, "Treatment", page = hyphenating_page(7), topic_continued = ""))
+  compiled <- compile_typst(typst_table_document(d, "Treatment", page = hyphenating_page(7), topic_continued = NA))
   expect_false(compiled$status == 0L)
   expect_match(compiled$output[[1]], "topictable: the topic column \"Treatment\" is narrower than the longest word of its values")
   # With room for the word the value breaks between its words only.
-  pages <- compile_typst_table(d, "Treatment", page = hyphenating_page(10), topic_continued = "")
+  pages <- compile_typst_table(d, "Treatment", page = hyphenating_page(10), topic_continued = NA)
   expect_topic_column_words(pages, d, "Treatment", continued = "")
   expect_true(all(c("Pharmacokinetically", "equivalent") %in% pages[[1]]$text))
 })
@@ -809,7 +809,7 @@ test_that("across page sizes a table is refused or laid out with the mark exactl
   for (idx in seq_len(nrow(cases))) {
     page <- sprintf("#set page(width: %scm, height: %scm, margin: 0.8cm)", cases$width[[idx]], cases$height[[idx]])
     compiled <- compile_typst(typst_table_document(d, "T1", page = page, widths = w))
-    without <- compile_typst(typst_table_document(d, "T1", page = page, widths = w, topic_continued = ""))
+    without <- compile_typst(typst_table_document(d, "T1", page = page, widths = w, topic_continued = NA))
     refused[[idx]] <- compiled$status != 0L
     if (refused[[idx]]) {
       # For a value, and so without the mark too, in the same words.
@@ -872,7 +872,7 @@ test_that("tables that follow each other in a document each repeat their own val
     typst_table_document(by_subject, "Subject", page = seven_row_page),
     # Without the page setup, which would start a new page.
     typst_table_document(by_group, c("Part", "Group"), topic_layout = c("header", "column"), topic_labels = TRUE)[-(1:3)],
-    typst_table_document(by_arm, "Arm", topic_layout = "header", topic_continued = "")[-(1:3)]
+    typst_table_document(by_arm, "Arm", topic_layout = "header", topic_continued = NA)[-(1:3)]
   ))
   expect_silent_typst_compile(compiled)
   pages <- compiled$pages
@@ -1119,7 +1119,7 @@ test_that("a rule for a row under the column header, by the row's number, costs 
   #   without a mark.
   first_row <- c(page, "#show table.cell.where(y: 1): set text(size: 13pt)")
   pages <- compile_typst_table(d, "Subject", page = first_row)
-  expect_identical(word_places(pages), word_places(compile_typst_table(d, "Subject", page = first_row, topic_continued = "")))
+  expect_identical(word_places(pages), word_places(compile_typst_table(d, "Subject", page = first_row, topic_continued = NA)))
   # * Larger text in a row further down: its note is measured smaller than
   #   it is. The table asks for room it has not, and Typst narrows its
   #   columns as it does those of any table wider than its place: a note
@@ -1133,7 +1133,7 @@ test_that("a rule for a row under the column header, by the row's number, costs 
     expect_no_overlap(pg)
   }
   note <- c("lorem", "ipsum", "dolor", "sit")
-  expect_identical(lines_with(compile_typst_table(d, "Subject", page = fifth_row, topic_continued = ""), note), 19L)
+  expect_identical(lines_with(compile_typst_table(d, "Subject", page = fifth_row, topic_continued = NA), note), 19L)
   expect_identical(lines_with(pages, note), 20L)
 })
 
@@ -1316,7 +1316,7 @@ test_that("an \"auto\" table has its marks, its labels and its widths in the for
   settings <- list(
     list(topic_labels = TRUE),
     list(topic_continued = "(cont.)"),
-    list(topic_continued = ""),
+    list(topic_continued = NA),
     list(widths = c(time = "1fr", id = "15%"))
   )
   for (setting in settings) {

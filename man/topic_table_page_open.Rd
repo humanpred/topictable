@@ -15,10 +15,11 @@ topic_table_page_close()
 \arguments{
 \item{tables}{A non-empty list of \code{\link[=topic_table]{topic_table()}} objects.}
 
-\item{labels}{\code{NULL} (no labels), a character vector of the same length
-as \code{tables} (\code{NA} for none), or a list of the same length whose
-elements are non-empty strings, \code{NA}, or \code{NULL}. Empty or blank strings
-are refused.}
+\item{labels}{\code{NULL} (no labels), a character vector (or all-\code{NA} atomic
+vector) of the same length as \code{tables}, or a list of the same length
+whose elements are non-empty strings, \code{NA}, or \code{NULL}. \code{NA} (in a vector
+or as a list element) means no label; empty or blank strings are
+refused.}
 
 \item{page}{How the wrapper chooses page orientation: \code{"auto"} (the
 default), \code{"portrait"}, or \code{"landscape"}.}

@@ -1242,16 +1242,26 @@ resolve_typst_topic_layout <- function(topic_layout = NULL, topic_cols = charact
 
 #' Resolve the mark that follows a topic value repeated on a later page
 #'
-#' @param topic_continued `NULL` (the default mark, `"(continued)"`), or the
-#'   `topic_continued` argument: a single string, the mark; `""` for no mark.
+#' @param topic_continued `NULL` (the default mark, `"(continued)"`), `NA`
+#'   for no mark, or a single string with visible text. Empty or blank
+#'   strings are refused.
 #' @returns The mark, escaped for Typst, or `""` for none.
 #' @keywords internal
 resolve_typst_topic_continued <- function(topic_continued = NULL) {
   if (is.null(topic_continued)) {
     return("(continued)")
   }
-  if (!is.character(topic_continued) || length(topic_continued) != 1 || is.na(topic_continued)) {
-    topictable_abort("`topic_continued` must be a single string (\"\" for no mark).", "topic_continued")
+  if (is.atomic(topic_continued) && length(topic_continued) == 1 && is.na(topic_continued)) {
+    return("")
+  }
+  if (!is.character(topic_continued) || length(topic_continued) != 1) {
+    topictable_abort("`topic_continued` must be NULL, NA, or a single string.", "topic_continued")
+  }
+  if (.typst_is_blank(topic_continued)) {
+    topictable_abort(
+      "`topic_continued` must have visible text; use NA for no mark or NULL for the default.",
+      "topic_continued"
+    )
   }
   typst_escape(.typst_trim(topic_continued))
 }
@@ -1349,9 +1359,11 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   tall that it leaves no room for a row under it on a page runs off the
 #'   page.
 #'
-#' The continuation mark is "(continued)". `topic_continued` gives another,
-#' as a single string, or `""` for no mark: a repeated value is then the
-#' value alone. The mark costs a table nothing: with the mark every row is
+#' The continuation mark is "(continued)" (when `topic_continued` is `NULL`,
+#' the default). `topic_continued` gives another, as a single string with
+#' visible text, or `NA` for no mark: a repeated value is then the value
+#' alone. Empty or blank strings are refused. The mark costs a table nothing:
+#' with the mark every row is
 #' as tall, and every page holds the same rows, as without it, and no table
 #' is refused because of it. (The last point below has the one exception to
 #' the rows, in a document with rules for rows by their number.)
@@ -1384,7 +1396,7 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   has not: Typst then narrows its columns as it does those of any table
 #'   wider than its place, and a cell can wrap that does not without the
 #'   mark. Nothing is refused or runs out of the table in either case;
-#'   `topic_continued = ""` keeps the layout from depending on it.
+#'   `topic_continued = NA` keeps the layout from depending on it.
 #'
 #' Topic columns and the mark cost compile time, and how much depends on
 #' the Typst version, the machine and the table. Of a long listing, a table
@@ -1397,7 +1409,7 @@ resolve_typst_caption <- function(caption = NULL) {
 #' out. With every topic column in the heading line the table takes about
 #' as long as a plain table, and with the mark one and a half to two times
 #' as long, under either version. A short table differs less.
-#' `topic_continued = ""` avoids the mark's part.
+#' `topic_continued = NA` avoids the mark's part.
 #'
 #' The three forms this gives:
 #'
@@ -1515,8 +1527,9 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   `"header"`, either a single value for all the topic columns or one
 #'   value for each (named by topic column or in their order, with
 #'   `"header"` values first), or `"auto"` for all the topic columns.
-#' @param topic_continued `NULL` (the default mark, `"(continued)"`), or a
-#'   single string for another continuation mark, or `""` for no mark.
+#' @param topic_continued `NULL` (the default mark, `"(continued)"`), `NA`
+#'   for no mark, or a single string with visible text for another
+#'   continuation mark. Empty or blank strings are refused.
 #' @param align `NULL` (numeric data columns right-aligned, everything else
 #'   left), or a character vector of `"left"`, `"right"`, or `"center"` for
 #'   the data columns (the columns not in `topic_cols`), either named by
