@@ -934,33 +934,50 @@
 #'   already removed).
 #' @param align `NULL` to use the default (numeric columns right-aligned,
 #'   everything else left), or the `align` argument: a character vector of
-#'   `"left"`/`"right"`/`"center"`, either named by column or in column
-#'   order.
+#'   `"left"`/`"right"`/`"center"`, either named by column or unnamed in
+#'   column order. Unlike `widths`, a named `align` may omit data columns
+#'   (omitted columns take the default), while unknown, duplicate, blank, or
+#'   `NA` names are refused.
 #' @returns A character vector of Typst alignment keywords, one per column
 #'   of `x`.
 #' @keywords internal
 resolve_typst_align <- function(x, align = NULL) {
   cols <- names(x)
+  default <- vapply(x, function(col) if (is.numeric(col)) "right" else "left", character(1))
   if (is.null(align)) {
-    return(vapply(x, function(col) if (is.numeric(col)) "right" else "left", character(1)))
+    return(unname(default))
   }
   if (!is.character(align)) {
     topictable_abort("`align` values must be \"left\", \"right\", or \"center\".", "align")
   }
-  if (!is.null(names(align))) {
-    missing_cols <- setdiff(cols, names(align))
-    if (length(missing_cols) > 0) {
+  align_names <- names(align)
+  if (!is.null(align_names)) {
+    if (any(is.na(align_names) | !nzchar(align_names))) {
+      topictable_abort("`align` must name every value or none of them.", "align")
+    }
+    dup <- unique(align_names[duplicated(align_names)])
+    if (length(dup) > 0) {
       topictable_abort(
-        sprintf("`align` is missing an entry for column(s): %s", paste(sQuote(missing_cols), collapse = ", ")),
+        sprintf("`align` names column(s) more than once: %s", paste(sQuote(dup), collapse = ", ")),
         "align"
       )
     }
-    align <- align[cols]
+    unknown <- setdiff(align_names, cols)
+    if (length(unknown) > 0) {
+      topictable_abort(
+        sprintf("`align` names column(s) that are not data columns: %s", paste(sQuote(unknown), collapse = ", ")),
+        "align"
+      )
+    }
   } else if (length(align) != length(cols)) {
     topictable_abort("`align` must be named, or the same length as the number of (non-topic) columns.", "align")
   }
   if (!all(align %in% c("left", "right", "center"))) {
     topictable_abort("`align` values must be \"left\", \"right\", or \"center\".", "align")
+  }
+  if (!is.null(align_names)) {
+    default[align_names] <- align
+    return(unname(default))
   }
   unname(align)
 }
@@ -992,7 +1009,8 @@ resolve_typst_align <- function(x, align = NULL) {
 #'   argument: Typst track sizes (`"auto"`, a length such as `"3cm"`,
 #'   `".5in"`, or `"40%"`, or a fraction such as `"2fr"`), either all named
 #'   by column (each column once, no other names) or none named, in column
-#'   order.
+#'   order. Unlike `align`, a named `widths` must name every data column once
+#'   (no data column may be omitted).
 #' @param n_lead The number of columns written before the data columns
 #'   (topic columns shown as columns); each takes its automatic width.
 #' @returns The Typst `columns:` value: the number of columns when `widths`
@@ -1485,11 +1503,15 @@ resolve_typst_caption <- function(caption = NULL) {
 #' @param align `NULL` (numeric data columns right-aligned, everything else
 #'   left), or a character vector of `"left"`, `"right"`, or `"center"` for
 #'   the data columns (the columns not in `topic_cols`), either named by
-#'   column or in column order.
+#'   column or unnamed in column order. Unlike `widths`, a named `align` may
+#'   omit data columns (omitted columns take the default), while unknown,
+#'   duplicate, blank, or `NA` names are refused.
 #' @param widths `NULL` (Typst's automatic column widths), or a character
 #'   vector of Typst track sizes (`"auto"`, a length such as `"3cm"`,
 #'   `".5in"`, or `"40%"`, or a fraction such as `"2fr"`) for the data
 #'   columns, either all named by column or none named, in column order.
+#'   Unlike `align`, a named `widths` must name every data column once (no
+#'   data column may be omitted).
 #' @param header_cols `NULL` or `0` (none), or the number of leading data
 #'   columns that label their rows; a vertical rule (`table.vline()`)
 #'   separates them from the other columns.

@@ -1363,21 +1363,83 @@ test_that("render_typst_table errors on an invalid align value", {
   )
 })
 
-test_that("resolve_typst_align errors when a named align is missing a column", {
-  d <- data.frame(n = 1, s = "a")
-  expect_error(
-    resolve_typst_align(d, c(n = "left")),
-    regexp = "missing an entry for column\\(s\\): 's'",
+test_that("resolve_typst_align accepts a partial named align and fills omitted columns with defaults", {
+  d <- data.frame(a = "x", n = 1, b = "y")
+  expect_identical(resolve_typst_align(d, c(b = "center")), c("left", "right", "center"))
+  expect_identical(resolve_typst_align(d, NULL), c("left", "right", "left"))
+  tbl <- topic_table(d, align = c(b = "center"))
+  expect_identical(tbl$align, c("left", "right", "center"))
+  expect_identical(format(tbl)[3], "  align: (left, right, center,),")
+  # With a topic column: omitted data columns still take their defaults.
+  d_topic <- data.frame(g = "G1", a = "x", n = 1, b = "y")
+  tbl_topic <- topic_table(d_topic, topic_cols = "g", align = c(b = "center"))
+  expect_identical(tbl_topic$align, c("left", "right", "center"))
+  expect_true("    align: (left,) * (1 - form) + (left, right, center,)," %in% format(tbl_topic))
+})
+
+test_that("resolve_typst_align refuses unknown, duplicated, blank, and NA names", {
+  d <- data.frame(a = "x", n = 1, b = "y")
+  err_unknown <- expect_error(
+    resolve_typst_align(d, c(z = "left")),
     class = "topictable_error_align"
+  )
+  expect_identical(
+    conditionMessage(err_unknown),
+    "`align` names column(s) that are not data columns: 'z'"
+  )
+  # A topic column is not a data column.
+  d_topic <- data.frame(g = "G1", a = "x", n = 1)
+  err_topic <- expect_error(
+    topic_table(d_topic, topic_cols = "g", align = c(g = "center")),
+    class = "topictable_error_align"
+  )
+  expect_identical(
+    conditionMessage(err_topic),
+    "`align` names column(s) that are not data columns: 'g'"
+  )
+  err_dup <- expect_error(
+    resolve_typst_align(d, c(a = "left", a = "right")),
+    class = "topictable_error_align"
+  )
+  expect_identical(
+    conditionMessage(err_dup),
+    "`align` names column(s) more than once: 'a'"
+  )
+  err_blank <- expect_error(
+    resolve_typst_align(d, c(a = "left", "center")),
+    class = "topictable_error_align"
+  )
+  expect_identical(
+    conditionMessage(err_blank),
+    "`align` must name every value or none of them."
+  )
+  err_only_blank <- expect_error(
+    resolve_typst_align(d, stats::setNames("left", "")),
+    class = "topictable_error_align"
+  )
+  expect_identical(
+    conditionMessage(err_only_blank),
+    "`align` must name every value or none of them."
+  )
+  err_na <- expect_error(
+    resolve_typst_align(d, stats::setNames(c("left", "center"), c("a", NA_character_))),
+    class = "topictable_error_align"
+  )
+  expect_identical(
+    conditionMessage(err_na),
+    "`align` must name every value or none of them."
   )
 })
 
 test_that("resolve_typst_align errors when an unnamed align has the wrong length", {
   d <- data.frame(n = 1, s = "a")
-  expect_error(
+  err <- expect_error(
     resolve_typst_align(d, "left"),
-    regexp = "must be named, or the same length",
     class = "topictable_error_align"
+  )
+  expect_identical(
+    conditionMessage(err),
+    "`align` must be named, or the same length as the number of (non-topic) columns."
   )
 })
 

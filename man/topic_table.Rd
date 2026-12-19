@@ -48,12 +48,16 @@ single string for another continuation mark, or \code{""} for no mark.}
 \item{align}{\code{NULL} (numeric data columns right-aligned, everything else
 left), or a character vector of \code{"left"}, \code{"right"}, or \code{"center"} for
 the data columns (the columns not in \code{topic_cols}), either named by
-column or in column order.}
+column or unnamed in column order. Unlike \code{widths}, a named \code{align} may
+omit data columns (omitted columns take the default), while unknown,
+duplicate, blank, or \code{NA} names are refused.}
 
 \item{widths}{\code{NULL} (Typst's automatic column widths), or a character
 vector of Typst track sizes (\code{"auto"}, a length such as \code{"3cm"},
 \code{".5in"}, or \code{"40\%"}, or a fraction such as \code{"2fr"}) for the data
-columns, either all named by column or none named, in column order.}
+columns, either all named by column or none named, in column order.
+Unlike \code{align}, a named \code{widths} must name every data column once (no
+data column may be omitted).}
 
 \item{header_cols}{\code{NULL} or \code{0} (none), or the number of leading data
 columns that label their rows; a vertical rule (\code{table.vline()})

@@ -13,7 +13,8 @@ resolve_typst_widths(x, widths = NULL, n_lead = 0L)
 argument: Typst track sizes (\code{"auto"}, a length such as \code{"3cm"},
 \code{".5in"}, or \code{"40\%"}, or a fraction such as \code{"2fr"}), either all named
 by column (each column once, no other names) or none named, in column
-order.}
+order. Unlike \code{align}, a named \code{widths} must name every data column once
+(no data column may be omitted).}
 
 \item{n_lead}{The number of columns written before the data columns
 (topic columns shown as columns); each takes its automatic width.}

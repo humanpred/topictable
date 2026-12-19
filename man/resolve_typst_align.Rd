@@ -12,8 +12,10 @@ already removed).}
 
 \item{align}{\code{NULL} to use the default (numeric columns right-aligned,
 everything else left), or the \code{align} argument: a character vector of
-\code{"left"}/\code{"right"}/\code{"center"}, either named by column or in column
-order.}
+\code{"left"}/\code{"right"}/\code{"center"}, either named by column or unnamed in
+column order. Unlike \code{widths}, a named \code{align} may omit data columns
+(omitted columns take the default), while unknown, duplicate, blank, or
+\code{NA} names are refused.}
 }
 \value{
 A character vector of Typst alignment keywords, one per column
