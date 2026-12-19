@@ -43,7 +43,7 @@ typst_page_wrapper <- function(tables, topic_cols = NULL, asked = "auto", limit 
       if (is.null(tt$caption) && !is.null(captions[[i]])) tt$caption <- resolve_typst_caption(captions[[i]])
       .typst_table_parts(tt)
     } else {
-      .typst_table_parts(tables[[i]], topic_cols[[i]], captions[[i]])
+      .typst_table_parts(topic_table(tables[[i]], topic_cols[[i]], captions[[i]]))
     }
   })
   c(

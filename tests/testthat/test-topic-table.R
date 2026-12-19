@@ -30,23 +30,23 @@ test_that("topic_table returns a validated topic_table object", {
   expect_identical(tbl$raw_cols, "Parameter")
 })
 
-test_that("format, as.character, print, and knit_print methods match render_typst_table", {
+test_that("format, as.character, print, and knit_print methods produce the Typst source and fenced block", {
   d <- data.frame(
     Subject = c("S1", "S1", "S2"),
     Time = c(0, 1, 0),
     Value = c(1.5, 2.5, 3.5)
   )
   tbl <- topic_table(d, topic_cols = "Subject", caption = "Listing")
-  rendered <- capture.output(render_typst_table(d, topic_cols = "Subject", caption = "Listing"))
+  parts <- .typst_table_parts(tbl)
   lines <- format(tbl)
-  expect_identical(lines, rendered[2:(length(rendered) - 1L)])
+  expect_identical(lines, c(parts$defs, parts$call))
   expect_identical(as.character(tbl), paste(lines, collapse = "\n"))
   printed <- capture.output(ret <- print(tbl))
   expect_identical(ret, tbl)
   expect_identical(printed, lines)
   knitted <- knitr::knit_print(tbl)
   expect_s3_class(knitted, "knit_asis")
-  expect_identical(strsplit(unclass(knitted), "\n", fixed = TRUE)[[1]], rendered)
+  expect_identical(strsplit(unclass(knitted), "\n", fixed = TRUE)[[1]], c("```{=typst}", lines, "```"))
 })
 
 test_that("topic_table validates every argument at creation time with topictable_error classes", {

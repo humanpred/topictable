@@ -101,17 +101,24 @@ skip_typst_compile_tests <- function() {
   skip_if_not(isTRUE(quarto::quarto_available()), "Quarto is not available")
 }
 
+# The lines of a table as Quarto receives it: the fenced {=typst} block
+# that knit_print() writes.
+typst_block_lines <- function(x) {
+  strsplit(as.character(knitr::knit_print(x)), "\n", fixed = TRUE)[[1]]
+}
+
 # A table's Typst source lines, without the fence of the raw block they are
 # written in.
 typst_table_source <- function(x, topic_cols = character(0), caption = NULL, ...) {
-  src <- utils::capture.output(render_typst_table(x, topic_cols = topic_cols, caption = caption, ...))
+  tt <- if (inherits(x, "topic_table")) x else topic_table(x, topic_cols = topic_cols, caption = caption, ...)
+  src <- typst_block_lines(tt)
   src[!grepl("^```", src)]
 }
 
 # A table's Typst source as a document: the page setup, then the table in a
 # breakable figure, as Quarto wraps it.
 #
-# @param x,topic_cols As for `render_typst_table()`.
+# @param x,topic_cols As for `topic_table()`.
 # @param page Typst source lines written before the table (the page setup).
 # @param caption The table's caption, which names it in a compile error (the
 #   figure here has none).
