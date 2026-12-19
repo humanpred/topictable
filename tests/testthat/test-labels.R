@@ -46,12 +46,24 @@ test_that("escape_typst escapes ']'", {
 })
 
 test_that("escape_typst escapes every character that starts Typst markup, each wherever it stands", {
-  specials <- c("\\", "*", "_", "#", "@", "$", "<", ">", "`", "[", "]", "/", "=", "-", "+", "~", "'", "\"")
+  specials <- c("\\", "*", "_", "#", "@", "$", "<", ">", "`", "[", "]", "/", "=", "-", "+", "~", "'", "\"", "^")
   expect_identical(.typst_specials, specials)
   for (ch in specials) {
     expect_identical(escape_typst(ch), paste0("\\", ch))
     expect_identical(escape_typst(paste0("a", ch, "b ", ch)), paste0("a\\", ch, "b \\", ch))
   }
+})
+
+test_that("escape_typst escapes '^' and a leading ':' so captions stay plain text under Pandoc and Typst", {
+  expect_identical(escape_typst("Area (m^2^)"), "Area (m\\^2\\^)")
+  expect_identical(escape_typst(":::"), "\\:::")
+  expect_identical(escape_typst("::: note"), "\\::: note")
+  expect_identical(escape_typst(": Foo"), "\\: Foo")
+  expect_identical(escape_typst("  ::: note"), "  \\::: note")
+  expect_identical(escape_typst("\n:::"), " \\:::")
+  # A colon inside text is not a Pandoc div or caption trigger and stays unescaped.
+  expect_identical(escape_typst("a:b"), "a:b")
+  expect_identical(escape_typst("2024-01-05 10:00:00"), "2024\\-01\\-05 10:00:00")
 })
 
 test_that("escape_typst escapes a period next to another one or at the end of a word, and no other", {
@@ -72,7 +84,7 @@ test_that("escape_typst escapes every special character in one string, in order"
 })
 
 test_that("escape_typst leaves ordinary text untouched, and missing and empty text as they are", {
-  expect_identical(escape_typst("Cars with 8 cylinders (4.5 L), 10% off; x^2 & {y}"), "Cars with 8 cylinders (4.5 L), 10% off; x^2 & {y}")
+  expect_identical(escape_typst("Cars with 8 cylinders (4.5 L), 10% off; x^2 & {y}"), "Cars with 8 cylinders (4.5 L), 10% off; x\\^2 & {y}")
   expect_identical(escape_typst(c(NA, "", "a-b")), c(NA, "", "a\\-b"))
   expect_identical(escape_typst(character(0)), character(0))
 })
@@ -96,6 +108,17 @@ test_that("escape_typst_df escapes character and factor columns only", {
   expect_identical(d_esc$chr, "a\\*b")
   expect_identical(as.character(d_esc$fct), "a\\_b")
   expect_identical(d_esc$num, 1.5)
+})
+
+test_that("escape_typst_df escapes duplicate-named columns each once", {
+  d <- data.frame(a = c("*1*", "*2*"), a = c("*3*", "*4*"), check.names = FALSE)
+  d_esc <- escape_typst_df(d)
+  expect_identical(d_esc[[1]], c("\\*1\\*", "\\*2\\*"))
+  expect_identical(d_esc[[2]], c("\\*3\\*", "\\*4\\*"))
+  d_fct <- data.frame(f = factor("a_b"), f = factor("c_d"), check.names = FALSE)
+  d_fct_esc <- escape_typst_df(d_fct)
+  expect_identical(as.character(d_fct_esc[[1]]), "a\\_b")
+  expect_identical(as.character(d_fct_esc[[2]]), "c\\_d")
 })
 
 test_that("escape_typst and escape_typst_df reject wrong input types with classed errors", {

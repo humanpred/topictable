@@ -172,11 +172,13 @@
 #
 # As in a topic column, what a line shows cannot change the layout it was
 # decided from: a line has its text in the flow, with nothing else that
-# takes height (`topictable-topic-line-claim` only asks for width), and a
-# repeat places the mark out of the flow, after a hidden copy of the text
-# (which puts it at the end of the text also where the line wraps), and
-# only where that adds no line. The repeat's mark is a PDF artifact, as the
-# repeated header row it stands in is.
+# takes height (`topictable-topic-line-claim` only asks for width). On a
+# repeat, the flow holds a hidden copy of the line and the visible repeat is
+# placed out of the flow over it as one paragraph (`body` followed by the
+# mark where that adds no line), so that justified or wrapped text never
+# breaks differently from an underlying visible copy and paints the mark
+# over its own text (Typst 0.15.1). The repeat is a PDF
+# artifact, as the repeated header row it stands in is.
 #
 # @returns A character vector of Typst source lines.
 # @keywords internal
@@ -188,13 +190,19 @@
     "  height: 0pt,",
     "))",
     "#let topictable-topic-line(id, group, body, claim: false) = {",
+    "  let flow = if claim { topictable-topic-line-claim(group, body) } else { body }",
     "  context if (id, group) in topictable-topic-line-shown.get() {",
-    "    place(top + left, layout(size => if topictable-topic-room(size.width, body, strong(topictable-topic-continued)) {",
-    "      pdf.artifact(hide(body) + strong(topictable-topic-continued))",
-    "    }))",
+    "    place(top + left, pdf.artifact(layout(size => {",
+    "      body",
+    "      if topictable-topic-room(size.width, body, strong(topictable-topic-continued)) {",
+    "        strong(topictable-topic-continued)",
+    "      }",
+    "    })))",
+    "    hide(flow)",
+    "  } else {",
+    "    flow",
     "  }",
     "  topictable-topic-line-shown.update(shown => shown.filter(entry => entry.first() != id) + ((id, group),))",
-    "  if claim { topictable-topic-line-claim(group, body) } else { body }",
     "}"
   )
 }
@@ -216,9 +224,10 @@
 # whole table, and the cells are told: each row has one marker, in its first
 # topic cell (`topictable-topic-row`, metadata that shows nothing), and the
 # `context` the table is written in (see `.typst_topic_call()`) asks where
-# the table's markers were laid out. A row starts a page when its marker is
-# on another page than the marker of the row above, or higher up the same
-# page (`topictable-topic-starts`).
+# the table's markers were laid out. A row starts a page (or page column)
+# when `topictable-topic-starts` finds its marker on another page than the
+# marker of the row above, or higher up or in another horizontal position on
+# the same page, including rows as tall as a page column (Typst 0.15.1).
 #
 # A marker says which table it is of and which of the table's rows. The
 # table is named by where it is written: the location of the `context` it
@@ -323,7 +332,7 @@
     "  range(rows).map(row => {",
     "    let place = places.at(row)",
     "    let above = if row > 0 { places.at(row - 1) }",
-    "    place != none and (above == none or place.page != above.page or place.y < above.y)",
+    "    place != none and (above == none or place.page != above.page or place.y < above.y or place.x != above.x)",
     "  })",
     "}",
     "#let topictable-topic-fits(level, body) = place(top + left, layout(size => context {",
@@ -334,7 +343,8 @@
     "    if margin == auto { margin = 2.5 / 21 * if width == auto { height } else { calc.min(width, height) } }",
     "    let margin = 0% + margin",
     "    let inset = table.inset",
-    "    if type(inset) == dictionary { inset = inset.bottom }",
+    "    if type(inset) == dictionary { inset = inset.at(\"bottom\", default: inset.at(\"y\", default: inset.at(\"rest\", default: 0pt))) }",
+    "    if type(inset) not in (length, relative, ratio) { inset = 0pt }",
     "    let room = (height - margin.ratio * height - margin.length.to-absolute() - (0% + inset).length.to-absolute()",
     "      - here().position().y)",
     "    let needed = measure(width: size.width, body).height",
@@ -878,6 +888,19 @@
   if (labels) sprintf("%s: %s", name, values) else values
 }
 
+# A topic column's distinct values as a Typst array of content cells, with
+# blank values written as empty cells (`[]`) so they never take a lone
+# continuation mark.
+#
+# @param text The column's distinct escaped cell texts.
+# @returns A single string of Typst source: `([a], [],)`, or `()` for no
+#   values.
+# @keywords internal
+.typst_topic_cell_values <- function(text) {
+  text[.typst_is_blank(text)] <- ""
+  .typst_array(.typst_cell(text))
+}
+
 # The characters that show nothing: spaces of every kind (the no-break
 # space among them, which `trimws()` leaves), line ends, and the control
 # and format characters, such as a zero-width space. One definition, for
@@ -905,11 +928,16 @@
 # A Typst string literal.
 #
 # @param x A character vector.
-# @returns Each element of `x` in double quotes, with its backslashes and
-#   double quotes escaped.
+# @returns Each element of `x` in double quotes, with its backslashes,
+#   double quotes, line ends and tabs escaped.
 # @keywords internal
 .typst_string <- function(x) {
-  sprintf("\"%s\"", gsub("\"", "\\\"", gsub("\\", "\\\\", x, fixed = TRUE), fixed = TRUE))
+  x <- gsub("\\", "\\\\", x, fixed = TRUE)
+  x <- gsub("\"", "\\\"", x, fixed = TRUE)
+  x <- gsub("\r", "\\r", x, fixed = TRUE)
+  x <- gsub("\n", "\\n", x, fixed = TRUE)
+  x <- gsub("\t", "\\t", x, fixed = TRUE)
+  sprintf("\"%s\"", x)
 }
 
 #' Resolve per-column Typst table alignment
@@ -989,6 +1017,12 @@ resolve_typst_widths <- function(x, widths = NULL, n_lead = 0L) {
   }
   if (!is.character(widths)) {
     topictable_abort("`widths` must be a character vector of Typst track sizes.", "widths")
+  }
+  if (length(cols) == 0) {
+    topictable_abort(
+      "`widths` cannot be set on a table whose every column is a topic column.",
+      "widths"
+    )
   }
   width_names <- names(widths)
   if (!is.null(width_names)) {
@@ -1512,6 +1546,16 @@ topic_table <- function(x, topic_cols = character(0), caption = NULL,
   if (!is.data.frame(x)) {
     topictable_abort("`x` must be a data.frame.", "data_frame")
   }
+  if (ncol(x) == 0) {
+    topictable_abort("`x` must have at least one column.", "data_frame")
+  }
+  if (anyDuplicated(names(x))) {
+    dup <- unique(names(x)[duplicated(names(x))])
+    topictable_abort(
+      sprintf("`x` has duplicate column name(s): %s", paste(sQuote(dup), collapse = ", ")),
+      "data_frame"
+    )
+  }
   topic_cols <- validate_topic_cols(x, topic_cols, check_sorted = check_sorted)
   caption <- resolve_typst_caption(caption)
   if (is.null(raw_cols)) {
@@ -1789,7 +1833,7 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
   repeats <- vapply(repeat_values, function(values) .typst_content_array(if (asks) values else character(0)), character(1))
   values <- vapply(
     seq_len(n_topic),
-    function(lvl) .typst_array(if (can_column[[lvl]]) .typst_cell(distinct[[lvl]]$text) else character(0)),
+    function(lvl) if (can_column[[lvl]]) .typst_topic_cell_values(distinct[[lvl]]$text) else "()",
     character(1)
   )
   pieces <- vapply(
