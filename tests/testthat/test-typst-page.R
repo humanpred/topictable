@@ -1148,3 +1148,98 @@ test_that("a table longer than a page still breaks, its caption once on its firs
   marks <- compile_typst(captioned_document(listing, "Subject", "Longcaption", 0))
   expect_identical(vapply(marks$pages, count_word, integer(1), word = "(continued)"), c(0L, 1L, 1L))
 })
+
+test_that("resolve_typst_page_limit always uses a dot as the decimal separator regardless of OutDec", {
+  old <- options(OutDec = ",")
+  on.exit(options(old), add = TRUE)
+  expect_identical(resolve_typst_page_limit(1.5), "1.5")
+})
+
+test_that("the page decision measures body cells inside a table and falls back to whole measurement under row-gutter", {
+  skip_typst_compile_tests()
+  d <- notes_table(n = 40)
+  tt <- topic_table(d, topic_cols = "Subject", topic_layout = "auto")
+  # Table-scoped text size rules keep staged measurement exact.
+  for (rule in c("#show table: set text(size: 8pt)", "#show table: set text(size: 14pt)")) {
+    m <- measured(list(d, tt), list(character(0), "Subject"), page = c(page_letter, rule))
+    expect_true(all(m$staged), label = rule)
+    expect_identical(m$height, m$whole, label = rule)
+    expect_identical(m$fits, m$probe, label = rule)
+  }
+  # A row-gutter rule falls back to measuring the whole table, so height is exact.
+  m_gutter <- measured(list(d), list(character(0)), page = c(page_letter, "#set table(row-gutter: 6pt)"))
+  expect_true(all(!m_gutter$staged))
+  expect_identical(m_gutter$height, m_gutter$whole)
+  expect_identical(m_gutter$fits, m_gutter$probe)
+  # A 14pt table rule decides identically to a 14pt document (portrait at 10pt, landscape at 14pt).
+  nums <- page_fixture("numbers")$d[1:10]
+  at_10 <- compile_typst_pages(typst_page_document(list(nums), page = page_letter, size = "10pt"))$decisions
+  at_14 <- compile_typst_pages(typst_page_document(list(nums), page = page_letter, size = "14pt"))$decisions
+  table_14 <- compile_typst_pages(typst_page_document(
+    list(nums), page = c(page_letter, "#show table: set text(size: 14pt)"), size = "10pt"
+  ))$decisions
+  expect_identical(at_10[c("step", "orientation")], data.frame(step = 1L, orientation = "portrait"), ignore_attr = TRUE)
+  expect_identical(at_14[c("step", "orientation")], data.frame(step = 2L, orientation = "landscape"), ignore_attr = TRUE)
+  expect_identical(table_14[c("step", "orientation")], at_14[c("step", "orientation")])
+})
+
+test_that("a table with fixed widths wider than the home page moves to the flipped page or last resort", {
+  skip_typst_compile_tests()
+  d2 <- data.frame(a = c("x", "y"), b = c("p", "q"))
+  tt2 <- topic_table(d2, widths = c("4in", "4in"))
+  res2 <- compile_typst_pages(typst_page_document(list(tt2), page = page_letter))
+  expect_identical(
+    res2$decisions[c("step", "orientation", "overruns")],
+    data.frame(step = 2L, orientation = "landscape", overruns = "false"),
+    ignore_attr = TRUE
+  )
+  d1 <- data.frame(a = c("x", "y"))
+  tt1 <- topic_table(d1, widths = "9.5in")
+  res1 <- compile_typst_pages(typst_page_document(list(tt1), page = page_letter))
+  expect_identical(
+    res1$decisions[c("step", "orientation", "overruns")],
+    data.frame(step = 5L, orientation = "landscape", overruns = "none"),
+    ignore_attr = TRUE
+  )
+})
+
+test_that("step 1 never leaves a fitting home page for a flipped page the table does not fit", {
+  skip_typst_compile_tests()
+  lorem <- strsplit("lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor", " ")[[1]]
+  d <- data.frame(
+    Topic = rep(paste(rep(lorem, length.out = 270), collapse = " "), 3),
+    id = c("r1", "r2", "r3")
+  )
+  tt <- topic_table(d, topic_cols = "Topic", topic_layout = "column")
+  page <- "#set page(paper: \"us-letter\", margin: (x: 0.5in, y: 3.5in))"
+  m <- measured(list(tt), list("Topic"), page = page)
+  expect_identical(m$fits, c(TRUE, FALSE))
+  expect_gt(m$height[m$side == "home"], m$height[m$side == "other"])
+  res <- compile_typst_pages(typst_page_document(list(tt), page = page, limit = 1))
+  expect_identical(
+    res$decisions[c("step", "orientation", "one_page")],
+    data.frame(step = 1L, orientation = "portrait", one_page = FALSE),
+    ignore_attr = TRUE
+  )
+})
+
+test_that("topictable-page-overruns compares a heading line against the area width, not the data columns' sum", {
+  skip_typst_compile_tests()
+  d <- data.frame(Topic = rep("Supercalifragilistic", 2), a = c("x", "y"))
+  tt <- topic_table(d, topic_cols = "Topic", topic_layout = "header")
+  # Directly on a 380pt text area: Typst widens the table to hold the heading line, so it does not overrun.
+  page <- "#set page(width: 420pt, height: 300pt, margin: 20pt)"
+  doc <- typst_page_document(list(tt), page = page)
+  open <- grep("^#topictable-page\\(", doc)
+  compiled <- compile_typst(c(
+    doc[seq_len(open - 1)],
+    "#context [OVERRUNS=#repr(topictable-page-overruns(topictable-page-member-1, 1, topictable-page-area(false)))]"
+  ))
+  expect_silent_typst_compile(compiled)
+  expect_true("OVERRUNS=false" %in% compiled$pages[[1]]$text)
+  # In a wrapper forced to the last resort by another wide table, the heading-line table records overruns: false.
+  wide <- page_fixture("wide")$tt
+  res <- compile_typst_pages(typst_page_document(list(tt, wide), page = page_letter))
+  expect_identical(res$decisions$step, c(5L, 5L))
+  expect_identical(res$decisions$overruns, c("false", "true"))
+})

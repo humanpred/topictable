@@ -15,12 +15,14 @@ end made a space.
 }
 \description{
 Backslash-escapes every character that starts a construct of Typst markup
--- \verb{* _ # @ $ < > \\ ` [ ] / = - + ~ ' "} -- and a period that is next to
-another one or ends a word (the \code{...} of an ellipsis, and the \code{1.} of a
-numbered list), so that a text renders as the characters it is made of:
-a \verb{//} does not start a comment that swallows the rest of a cell, a
-leading \code{-} is not a bullet, \code{-1.5} keeps its hyphen-minus, and quotes
-stay straight.
+or Pandoc markdown -- \verb{* _ # @ $ < > \\ ` [ ] / = - + ~ ' " ^} -- a
+leading colon (\code{:} after optional spaces/tabs, so a caption starting
+\code{:::} or \verb{: } does not open/close a Quarto div or start a table caption),
+and a period that is next to another one or ends a word (the \code{...} of an
+ellipsis, and the \code{1.} of a numbered list), so that a text renders as the
+characters it is made of: a \verb{//} does not start a comment that swallows
+the rest of a cell, a leading \code{-} is not a bullet, \code{-1.5} keeps its
+hyphen-minus, \verb{m^2^} is not superscript, and quotes stay straight.
 
 [ ]: R:\%20
 }

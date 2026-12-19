@@ -1448,3 +1448,88 @@ test_that("stated limit: a rule for the first body row by its number is the styl
   expect_true(refused$status != 0L)
   expect_match(paste(refused$output, collapse = " "), "the topic column \"T1\" is narrower than the longest word of its values", fixed = TRUE)
 })
+
+test_that("a topic column compiles when table.inset is a function or an array", {
+  skip_typst_compile_tests()
+  d <- subject_groups(c(10, 10))
+  for (rule in c(
+    "#set table(inset: (x, y) => if y == 0 { 6pt } else { 4pt })",
+    "#set table(inset: ((x: 4pt, y: 3pt), (x: 6pt, y: 3pt)))"
+  )) {
+    page <- c(seven_row_page, rule)
+    pages <- compile_typst_table(d, "Subject", page = page)
+    rows <- expect_topic_lines(pages, d, "Subject", continued = "(continued)")
+    expect_gt(length(rows), 1L)
+    expect_identical(sum(rows), nrow(d))
+  }
+})
+
+test_that("escaped leading colons and carets render literally in Typst", {
+  skip_typst_compile_tests()
+  texts <- c(":::", "::: note", ": Foo", "Area (m^2^)")
+  d <- data.frame(id = sprintf("r%02d", seq_along(texts)), value = texts)
+  page <- compile_typst_table(d, page = "#set page(width: 16cm, height: auto, margin: 0.8cm)")[[1]]
+  shown <- vapply(d$id, function(id) line_text(page, page$y[page$text == id], drop = id), character(1))
+  expect_identical(unname(shown), texts)
+})
+
+test_that("a justified repeated heading line does not paint its continuation mark over its text", {
+  skip_typst_compile_tests()
+  d <- data.frame(
+    Topic = rep("hotel hotel alpha hotel papa golf india hotel", 14),
+    a = sprintf("a%02d", 1:14),
+    b = sprintf("b%02d", 1:14),
+    id = sprintf("r%02d", 1:14)
+  )
+  page <- c("#set page(width: 7cm, height: 6.4cm, margin: 0.8cm)", "#set par(justify: true)")
+  pages <- compile_typst_table(d, "Topic", page = page, size = "8pt", topic_layout = "header")
+  expect_gte(length(pages), 2L)
+  expect_identical(unlist(lapply(pages, function(pg) pg$text[pg$text %in% d$id])), d$id)
+  expect_true("(continued)" %in% pages[[2]]$text)
+  for (pg in pages) {
+    expect_no_overlap(pg)
+  }
+})
+
+test_that("a topic value repeats at the top of each page column when each row fills its column", {
+  skip_typst_compile_tests()
+  val <- paste(c(rep("word", 50), "end"), collapse = " ")
+  d <- data.frame(Topic = rep(val, 4), id = sprintf("r%d", 1:4))
+  page <- "#set page(width: 14cm, height: 7cm, margin: 0.6cm, columns: 2)"
+  pages <- compile_typst_table(d, "Topic", page = page, topic_layout = "column")
+  expect_identical(length(pages), 2L)
+  mid <- 7 / 2.54 * 72
+  # Page 1 has rows 1 and 2 at the same y, one in each page column.
+  expect_identical(pages[[1]]$y[pages[[1]]$text == "r1"], pages[[1]]$y[pages[[1]]$text == "r2"])
+  expect_lt(pages[[1]]$x[pages[[1]]$text == "r1"], mid)
+  expect_gt(pages[[1]]$x[pages[[1]]$text == "r2"], mid)
+  # Every page column shows the topic value; columns 2, 3, and 4 show the repeat mark.
+  for (p in seq_along(pages)) {
+    pg <- pages[[p]]
+    expect_no_overlap(pg)
+    ends <- pg[pg$text == "end", ]
+    expect_identical(nrow(ends), 2L)
+    expect_identical(c(sum(ends$x < mid), sum(ends$x > mid)), c(1L, 1L))
+  }
+  marks1 <- pages[[1]][pages[[1]]$text == "(continued)", ]
+  expect_identical(nrow(marks1), 1L)
+  expect_gt(marks1$x, mid)
+  marks2 <- pages[[2]][pages[[2]]$text == "(continued)", ]
+  expect_identical(nrow(marks2), 2L)
+  expect_identical(c(sum(marks2$x < mid), sum(marks2$x > mid)), c(1L, 1L))
+})
+
+test_that("a blank topic value of a no-break or zero-width space shows no lone continuation mark", {
+  skip_typst_compile_tests()
+  for (blank in c("\u00a0", "\u200b")) {
+    d <- data.frame(
+      "Participant Identifier Number" = rep(blank, 14),
+      time = sprintf("t%d", 1:14),
+      id = sprintf("r%02d", 1:14),
+      check.names = FALSE
+    )
+    pages <- compile_typst_table(d, "Participant Identifier Number", page = seven_row_page)
+    expect_identical(length(pages), 2L)
+    expect_false("(continued)" %in% word_places(pages)$text)
+  }
+})

@@ -69,8 +69,9 @@ topic_group_changes <- function(x, topic_cols) {
   changed <- matrix(FALSE, nrow = n, ncol = length(topic_cols))
   above <- rep(FALSE, n) # no outer level above the first; its own row-1 TRUE (below) starts the cascade
   for (lvl in seq_along(topic_cols)) {
-    val <- as.character(x[[topic_cols[[lvl]]]])
-    missing_val <- is.na(val)
+    col <- x[[topic_cols[[lvl]]]]
+    val <- as.character(col)
+    missing_val <- is.na(col)
     val[missing_val] <- ""
     own <- rep(TRUE, n) # row 1 always starts a group
     if (n > 1) {

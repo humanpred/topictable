@@ -120,7 +120,24 @@
   let row = range(count).map(k => if k == column { body } else { [] })
   measure(table(columns: count, column-gutter: 0pt, table.header(..row))).width - count * insets.x
 }
-// A form fits an area when no column is narrower than the longest word of
+// Measure `body` in the first body row of a table of `count` columns, in
+// column `column`, without cell insets (and at `width` when given), so that
+// rules of the document for tables and for body cells apply to it, while a
+// rule for the column header's row (`y: 0`) does not (verified against
+// Typst 0.15.1).
+#let topictable-page-in-body(count, column, body, width: none) = {
+  let head = range(count).map(k => table.cell(inset: 0pt)[])
+  let row = range(count).map(k => table.cell(inset: 0pt, if k == column { body } else { [] }))
+  let w = if width != none { calc.max(0pt, width) }
+  measure(table(
+    columns: if w == none { count } else { range(count).map(k => if k == column { w } else { 0pt }) },
+    inset: 0pt, column-gutter: 0pt, row-gutter: 0pt,
+    table.header(..head),
+    ..row,
+  ))
+}
+// A form fits an area when its resolved column tracks and column gutters do
+// not exceed the area's width, no column is narrower than the longest word of
 // its values or of its header, no heading line is narrower than the longest
 // word in it, and no topic value, under the column header and the tallest
 // heading line, is taller than the area: measured on a probe of the form's
@@ -132,10 +149,20 @@
 // of it can be checked.
 #let topictable-page-probe-fits(m, form, area) = {
   let whole = (m.whole)(form)
+  let count = if type(whole.columns) == int { whole.columns } else { whole.columns.len() }
+  // `measure(width: area.width, ...)` expands its outer frame to `area.width`
+  // and does not report an over-wide table's width; a zero-inset cell spanning
+  // every column sees the resolved sum of column tracks and column gutters
+  // directly (verified against Typst 0.15.1).
+  if area.width != none and count > 0 and measure(width: area.width, table(
+    columns: whole.columns, rows: auto, row-gutter: 0pt,
+    table.cell(colspan: count, inset: 0pt, layout(size => {
+      if size.width > area.width + 0.01pt { block(height: 1000000000pt) }
+    })),
+  )).height > 100000000pt { return false }
   let cells = topictable-page-cells(whole)
   let topics = m.topics - form
   if cells == none { return topics == 0 }
-  let count = cells.count
   let insets = topictable-page-insets()
   let head-words = range(count).map(column => {
     let words = topictable-page-head-words(m, form, column)
@@ -211,10 +238,11 @@
     cells != none and cells.exact and insets != none
       and (type(whole.columns) == int or whole.columns.all(column => column == auto))
       and table.column-gutter in (auto, 0pt, (), none)
+      and table.row-gutter in (auto, 0pt, (), none)
   )
   if not readable { return (whole: whole, readable: false, staged: false) }
   let count = cells.count
-  let body = range(count).map(j => measure(stack(..cells.columns.at(j))))
+  let body = range(count).map(j => topictable-page-in-body(count, j, stack(..cells.columns.at(j))))
   let natural = range(count).map(j => {
     calc.max(body.at(j).width, topictable-page-in-header(count, j, stack(..cells.heads.at(j)), insets)) + insets.x
   })
@@ -224,7 +252,7 @@
   ) + insets.x)
   // A column whose every filled cell is one line: its stack is as tall as
   // its filled cells' lines (a filled cell is at least one line tall).
-  let line = measure([x]).height
+  let line = topictable-page-in-body(1, 0, [x]).height
   let filled = cells.columns.map(column => column.map(cell => cell != []))
   let single = range(count).map(j => body.at(j).height <= filled.at(j).filter(f => f).len() * line + 0.01pt)
   (
@@ -252,7 +280,7 @@
   }
   let header = topictable-page-measure(width, table(columns: widths, ..p.cells.head)).height
   let j = wrapping.first()
-  let stacked = measure(width: widths.at(j) - p.insets.x, stack(..p.cells.columns.at(j))).height
+  let stacked = topictable-page-in-body(p.count, j, stack(..p.cells.columns.at(j)), width: widths.at(j) - p.insets.x).height
   let lines = range(p.rows).filter(i => not p.filled.at(j).at(i) and rest.any(k => p.filled.at(k).at(i))).len()
   header + stacked + lines * p.line + p.rows * p.insets.y
 }
@@ -272,7 +300,9 @@
   if fits and m.topics - form > 0 and area.height != none {
     let header = topictable-page-measure(area.width, table(columns: widths, ..p.cells.head)).height
     fits = range(m.topics - form).all(j => {
-      let tallest = topictable-page-tallest(widths.at(j) - p.insets.x, topictable-page-unhyphenated(m.topic-values.at(form + j)))
+      let tallest = calc.max(0pt, ..topictable-page-unhyphenated(m.topic-values.at(form + j)).map(v => {
+        topictable-page-in-body(p.count, j, v, width: widths.at(j) - p.insets.x).height
+      }))
       header + tallest + p.insets.y <= area.height + 0.01pt
     })
   }
@@ -286,15 +316,20 @@
 // Whether a form of a member, written in an area, has a column narrower than
 // the longest word of its values or header, or a heading line narrower than
 // its longest word; `none` where its cells cannot be read one by one.
+// A heading line spans every column, so Typst widens the table up to the
+// area's width for it; it overruns only when its longest word plus the cell
+// insets exceeds the area's width (verified against Typst 0.15.1).
 #let topictable-page-overruns(m, form, area) = {
   let p = topictable-page-prep(m, form)
   if not p.readable { return none }
   let widths = topictable-page-resolve(p.natural, area.width)
   let line-words = topictable-page-line-words(m, form)
-  let table-width = widths.sum(default: 0pt) - p.insets.x
   (
     range(p.count).any(j => p.words.at(j) > widths.at(j) + 0.01pt)
-      or (line-words.len() > 0 and measure(stack(..line-words)).width > table-width + 0.01pt)
+      or (
+        area.width != none and line-words.len() > 0
+          and topictable-page-in-body(1, 0, stack(..line-words)).width + p.insets.x > area.width + 0.01pt
+      )
   )
 }
 // What the tables of a wrapper take together on a page of an area: each
@@ -367,12 +402,15 @@
     if not here.fits { fit = false; break }
     if not over and can-flip and here.wraps {
       let there = topictable-page-try(m, p, m.first, other, height: true)
-      if here.height > limit * there.height + 0.01pt { over = true }
+      if there.fits and here.height > limit * there.height + 0.01pt { over = true }
     }
   }
-  if fit and not over { return (..result(1, false, 0), limit: limit) }
-  if fit and topictable-page-together(members, home, body) <= home.height + 0.01pt {
-    return (..result(1, false, 0), limit: limit, one-page: true)
+  if fit {
+    if not over or not all-fit(0, other) { return (..result(1, false, 0), limit: limit) }
+    if topictable-page-together(members, home, body) <= home.height + 0.01pt {
+      return (..result(1, false, 0), limit: limit, one-page: true)
+    }
+    return (..result(2, true, 0), limit: limit)
   }
   if can-flip and all-fit(0, other) { return (..result(2, true, 0), limit: limit) }
   for k in range(1, steps + 1) {

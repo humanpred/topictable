@@ -98,6 +98,14 @@ test_that("topic_group_changes: a missing value is a value, and rows that both l
   expect_identical(topic_group_changes(data.frame(subject = c(NA, NA)), "subject")[, 1], c(TRUE, FALSE))
 })
 
+test_that("topic_group_changes treats NaN and NA in a numeric topic column as one missing group", {
+  d <- data.frame(g = c(1, NaN, NA), v = 1:3)
+  expect_identical(topic_group_changes(d, "g")[, 1], c(TRUE, TRUE, FALSE))
+  expect_identical(topic_group_changes(data.frame(g = c(NaN, NA)), "g")[, 1], c(TRUE, FALSE))
+  expect_identical(topic_group_changes(data.frame(g = c(NA, NaN)), "g")[, 1], c(TRUE, FALSE))
+  expect_identical(topic_group_changes(data.frame(g = c(NaN, NaN, 1)), "g")[, 1], c(TRUE, FALSE, TRUE))
+})
+
 test_that("topic_group_changes: one row starts a group at every level, and no rows give no rows", {
   expect_identical(
     topic_group_changes(data.frame(subject = "S1", analyte = "X"), c("subject", "analyte")),

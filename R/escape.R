@@ -10,24 +10,28 @@
 # * `=` headings, `-` bullet lists and `+` numbered lists, at the start of a
 #   line or of a cell;
 # * `-` also the shorthands `--`, `---` and `-?`, and a minus sign (U+2212)
-#   before a digit; `~` a no-break space; `'` and `"` typographic quotes.
+#   before a digit; `~` a no-break space; `'` and `"` typographic quotes;
+#   `^` Pandoc superscript (`^x^`), which `\^` keeps literal in both Pandoc
+#   and Typst (verified against Typst 0.15.1).
 #
 # Each is also a character Pandoc's markdown lets a backslash escape. Order
 # matters: the backslash must be escaped first, so that the backslashes
 # introduced by escaping the other characters are not themselves re-escaped.
 .typst_specials <- c(
-  "\\", "*", "_", "#", "@", "$", "<", ">", "`", "[", "]", "/", "=", "-", "+", "~", "'", "\""
+  "\\", "*", "_", "#", "@", "$", "<", ">", "`", "[", "]", "/", "=", "-", "+", "~", "'", "\"", "^"
 )
 
 #' Escape Typst/Pandoc-markdown-significant characters
 #'
 #' Backslash-escapes every character that starts a construct of Typst markup
-#' -- ``* _ # @ $ < > \ ` [ ] / = - + ~ ' "`` -- and a period that is next to
-#' another one or ends a word (the `...` of an ellipsis, and the `1.` of a
-#' numbered list), so that a text renders as the characters it is made of:
-#' a `//` does not start a comment that swallows the rest of a cell, a
-#' leading `-` is not a bullet, `-1.5` keeps its hyphen-minus, and quotes
-#' stay straight.
+#' or Pandoc markdown -- ``* _ # @ $ < > \ ` [ ] / = - + ~ ' " ^`` -- a
+#' leading colon (`:` after optional spaces/tabs, so a caption starting
+#' `:::` or `: ` does not open/close a Quarto div or start a table caption),
+#' and a period that is next to another one or ends a word (the `...` of an
+#' ellipsis, and the `1.` of a numbered list), so that a text renders as the
+#' characters it is made of: a `//` does not start a comment that swallows
+#' the rest of a cell, a leading `-` is not a bullet, `-1.5` keeps its
+#' hyphen-minus, `m^2^` is not superscript, and quotes stay straight.
 #'
 #' Whitespace is the exception: Typst markup, like markdown, shows a run of
 #' spaces as one space. A line end, with the spaces and line ends around it,
@@ -54,7 +58,8 @@ escape_typst <- function(x) {
   for (ch in .typst_specials) {
     x <- gsub(ch, paste0("\\", ch), x, fixed = TRUE)
   }
-  gsub("\\.(?=[.[:space:]]|$)|(?<=\\.)\\.", "\\\\.", x, perl = TRUE)
+  x <- gsub("\\.(?=[.[:space:]]|$)|(?<=\\.)\\.", "\\\\.", x, perl = TRUE)
+  sub("^([ \t]*):", "\\1\\\\:", x)
 }
 
 #' Escape character and factor columns of a data frame for Typst
@@ -74,11 +79,11 @@ escape_typst_df <- function(x) {
   if (!is.data.frame(x)) {
     topictable_abort("`x` must be a data.frame.", "data_frame")
   }
-  for (col in names(x)) {
-    if (is.character(x[[col]])) {
-      x[[col]] <- escape_typst(x[[col]])
-    } else if (is.factor(x[[col]])) {
-      levels(x[[col]]) <- escape_typst(levels(x[[col]]))
+  for (i in seq_along(x)) {
+    if (is.character(x[[i]])) {
+      x[[i]] <- escape_typst(x[[i]])
+    } else if (is.factor(x[[i]])) {
+      levels(x[[i]]) <- escape_typst(levels(x[[i]]))
     }
   }
   x

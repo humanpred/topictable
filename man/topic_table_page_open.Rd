@@ -123,21 +123,24 @@ one the flipped page.
 
 The heights and the column widths the decision is made from are worked
 out as Typst lays the table out: each column's width without bounds is
-measured once (its column header in the header's row of a table, so that
-a rule of the document for that row applies), the widths Typst then gives
+measured once (its column header in the header's row of a table and its
+body cells in a body row of a table, so that rules of the document for
+tables and for that row apply), the widths Typst then gives
 the columns in the page's width are worked out from them as Typst works
 them out, and the table's height is measured at those widths (only the
 one wrapping column, where one column wraps and the others are one line).
 Under Typst 0.14.2 and 0.15.1 these are the whole table measured, to
-0.001pt, also under rules of the document for the column header's row
-(bold, smaller, larger text). Under such a rule the words of a topic
-column's values are measured as the body shows them, by the decision and
-by the table's own check of a column too narrow alike (one definition),
-so a form the decision takes is never refused because of the rule.
+0.001pt, also under rules of the document for tables and for the column
+header's row (bold, smaller, larger text). Under such a rule the words of
+a topic column's values are measured as the body shows them, by the
+decision and by the table's own check of a column too narrow alike (one
+definition), so a form the decision takes is never refused because of the
+rule.
 
 A table whose widths cannot be worked out is measured whole instead,
 which is exact and slower: one with a \code{widths} value, or in a document
-with a \code{column-gutter} for tables or with insets that are not lengths. A
+with a \code{column-gutter} or \code{row-gutter} for tables or with insets that are
+not lengths. A
 raw cell that is a \code{table.cell} of its own is read as its body when it
 only styles itself (\code{fill}, \code{stroke}, \code{align}). One that sets something
 that can change its size (an inset) is also read as its body, as a lower

@@ -76,3 +76,30 @@ test_that("typst_figure_rules returns the named breakable and caption_sticky rul
   expect_identical(typst_figure_rules(), .typst_figure_rules())
   expect_identical(names(typst_figure_rules()), c("breakable", "caption_sticky"))
 })
+
+test_that("topic_table refuses duplicate column names, zero-column frames, and widths on all-topic tables", {
+  dup <- data.frame(a = c("*1*", "*2*"), a = c("*3*", "*4*"), check.names = FALSE)
+  expect_error(
+    topic_table(dup),
+    regexp = "`x` has duplicate column name\\(s\\): 'a'",
+    class = "topictable_error_data_frame"
+  )
+  expect_error(
+    topic_table(data.frame()),
+    regexp = "`x` must have at least one column",
+    class = "topictable_error_data_frame"
+  )
+  expect_error(
+    topic_table(data.frame(g = c("A", "B")), topic_cols = "g", widths = character(0)),
+    regexp = "`widths` cannot be set on a table whose every column is a topic column",
+    class = "topictable_error_widths"
+  )
+})
+
+test_that("topic_table treats an NA caption as no caption", {
+  d <- data.frame(Subject = c("S1", "S1"), Value = 1:2)
+  tbl <- topic_table(d, topic_cols = "Subject", caption = NA_character_)
+  expect_null(tbl$caption)
+  expect_true(any(grepl("caption: none,", format(tbl), fixed = TRUE)))
+  expect_null(topic_table(d, caption = NA)$caption)
+})

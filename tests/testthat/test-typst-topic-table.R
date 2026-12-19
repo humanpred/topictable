@@ -63,7 +63,7 @@ test_that("the Typst functions of a topic column shown as a column are exactly t
       "  range(rows).map(row => {",
       "    let place = places.at(row)",
       "    let above = if row > 0 { places.at(row - 1) }",
-      "    place != none and (above == none or place.page != above.page or place.y < above.y)",
+      "    place != none and (above == none or place.page != above.page or place.y < above.y or place.x != above.x)",
       "  })",
       "}",
       "#let topictable-topic-fits(level, body) = place(top + left, layout(size => context {",
@@ -74,7 +74,8 @@ test_that("the Typst functions of a topic column shown as a column are exactly t
       "    if margin == auto { margin = 2.5 / 21 * if width == auto { height } else { calc.min(width, height) } }",
       "    let margin = 0% + margin",
       "    let inset = table.inset",
-      "    if type(inset) == dictionary { inset = inset.bottom }",
+      "    if type(inset) == dictionary { inset = inset.at(\"bottom\", default: 0pt) }",
+      "    if type(inset) not in (length, relative, ratio) { inset = 0pt }",
       "    let room = (height - margin.ratio * height - margin.length.to-absolute() - (0% + inset).length.to-absolute()",
       "      - here().position().y)",
       "    let needed = measure(width: size.width, body).height",
@@ -137,13 +138,19 @@ test_that("the Typst functions of the heading line's mark are exactly these", {
       "  height: 0pt,",
       "))",
       "#let topictable-topic-line(id, group, body, claim: false) = {",
+      "  let flow = if claim { topictable-topic-line-claim(group, body) } else { body }",
       "  context if (id, group) in topictable-topic-line-shown.get() {",
-      "    place(top + left, layout(size => if topictable-topic-room(size.width, body, strong(topictable-topic-continued)) {",
-      "      pdf.artifact(hide(body) + strong(topictable-topic-continued))",
-      "    }))",
+      "    place(top + left, pdf.artifact(layout(size => {",
+      "      body",
+      "      if topictable-topic-room(size.width, body, strong(topictable-topic-continued)) {",
+      "        strong(topictable-topic-continued)",
+      "      }",
+      "    })))",
+      "    hide(flow)",
+      "  } else {",
+      "    flow",
       "  }",
       "  topictable-topic-line-shown.update(shown => shown.filter(entry => entry.first() != id) + ((id, group),))",
-      "  if claim { topictable-topic-line-claim(group, body) } else { body }",
       "}"
     )
   )
@@ -1189,7 +1196,15 @@ test_that(".typst_column_text writes a number's minus as U+2212 and leaves every
 
 test_that(".typst_string quotes a string for Typst code", {
   expect_identical(.typst_string(c("Part", "a \"b\" \\ c")), c("\"Part\"", "\"a \\\"b\\\" \\\\ c\""))
+  expect_identical(.typst_string("a\nb\rc\td"), "\"a\\nb\\rc\\td\"")
   expect_identical(.typst_string(character(0)), character(0))
+})
+
+test_that("a caption with a newline and backticks cannot close the Typst fence", {
+  d <- data.frame(g = c("A", "B"), v = 1:2)
+  out <- capture.output(render_typst_table(d, "g", caption = "x\n```"))
+  expect_identical(which(startsWith(out, "```")), c(1L, length(out)))
+  expect_true(any(grepl("in the table \\\"x\\n```\\\"", out, fixed = TRUE)))
 })
 
 test_that("the continuation mark is \"(continued)\" by default, another text, or none", {
@@ -1562,7 +1577,55 @@ test_that("render_typst_table writes raw_cols columns as given and escapes the o
   d <- data.frame(Parameter = "r_sq", Name = "$r^2$")
   out <- capture.output(render_typst_table(d, raw_cols = "Name"))
   expect_identical(out[6], "  [r\\_sq], [$r^2$],")
-  expect_identical(capture.output(render_typst_table(d))[6], "  [r\\_sq], [\\$r^2\\$],")
+  expect_identical(capture.output(render_typst_table(d))[6], "  [r\\_sq], [\\$r\\^2\\$],")
+})
+
+test_that("render_typst_table refuses duplicate column names, zero columns, and widths on all-topic tables", {
+  dup <- data.frame(a = c("*1*", "*2*"), a = c("*3*", "*4*"), check.names = FALSE)
+  expect_error(
+    render_typst_table(dup),
+    regexp = "`x` has duplicate column name\\(s\\): 'a'",
+    class = "topictable_error_data_frame"
+  )
+  expect_error(
+    render_typst_table(data.frame()),
+    regexp = "`x` must have at least one column",
+    class = "topictable_error_data_frame"
+  )
+  expect_error(
+    render_typst_table(data.frame(g = c("A", "B")), topic_cols = "g", widths = character(0)),
+    regexp = "`widths` cannot be set on a table whose every column is a topic column",
+    class = "topictable_error_widths"
+  )
+  expect_error(
+    resolve_typst_widths(data.frame(), character(0)),
+    regexp = "`widths` cannot be set on a table whose every column is a topic column",
+    class = "topictable_error_widths"
+  )
+})
+
+test_that("render_typst_table writes blank topic values as empty cells in topictable-topic-values", {
+  d <- data.frame(Subject = c("\u00a0", "\u00a0", "\u200b", "\u200b"), v = 1:4)
+  parts <- typst_parts(capture.output(render_typst_table(d, topic_cols = "Subject")))
+  expect_identical(parts$data[2:4], c("#let topictable-topic-values = (", "  ([], [],),", ")"))
+})
+
+test_that("render_typst_table groups NaN and NA together as one missing group in a numeric topic column", {
+  d <- data.frame(g = c(1, NaN, NA), v = 1:3)
+  parts <- typst_parts(capture.output(render_typst_table(d, topic_cols = "g", topic_layout = "header", topic_continued = "")))
+  expect_identical(
+    parts$data[5:12],
+    c(
+      "#let topictable-topic-pieces = (",
+      "  ([1], [(missing)],),",
+      ")",
+      "#let topictable-topic-rows = (",
+      "  (1, (0,), ([1],)),",
+      "  (1, (1,), ([2],)),",
+      "  (2, (1,), ([3],)),",
+      ")"
+    )
+  )
 })
 
 test_that("render_typst_table refuses raw_cols columns that are not data columns", {
