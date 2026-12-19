@@ -809,7 +809,7 @@
 # @returns A character vector, one string of Typst source per name.
 # @keywords internal
 .typst_header_words <- function(names) {
-  vapply(escape_typst(names), .typst_strong_word_array, character(1), USE.NAMES = FALSE)
+  vapply(typst_escape(names), .typst_strong_word_array, character(1), USE.NAMES = FALSE)
 }
 
 # Texts as a Typst array of content, each text once.
@@ -848,7 +848,7 @@
   if (raw) {
     return(text)
   }
-  text <- escape_typst(text)
+  text <- typst_escape(text)
   if (is.numeric(x)) {
     text <- gsub("\\-", "\\u{2212}", text, fixed = TRUE)
   }
@@ -1223,7 +1223,7 @@ resolve_typst_topic_continued <- function(topic_continued = NULL) {
   if (!is.character(topic_continued) || length(topic_continued) != 1 || is.na(topic_continued)) {
     topictable_abort("`topic_continued` must be a single string (\"\" for no mark).", "topic_continued")
   }
-  escape_typst(.typst_trim(topic_continued))
+  typst_escape(.typst_trim(topic_continued))
 }
 
 #' Resolve the caption that names a table in its compile errors
@@ -1450,7 +1450,7 @@ resolve_typst_caption <- function(caption = NULL) {
 #' the same caption, or without one, are told apart by their order in the
 #' document.
 #'
-#' Cell text is escaped (see [escape_typst()]), so a cell shows the
+#' Cell text is escaped (see [typst_escape()]), so a cell shows the
 #' characters of its text, and column names, in the column header and in
 #' the heading line, are escaped like cell text. A number is the exception:
 #' in a cell of a numeric column (`is.numeric()`, the columns that are
@@ -1708,8 +1708,8 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
   form <- sum(topic_layout == "header")
   data_cols <- setdiff(names(x), topic_cols)
   n_data <- length(data_cols)
-  heads <- vapply(escape_typst(data_cols), .typst_header_cell, character(1))
-  topic_heads <- vapply(escape_typst(topic_cols), .typst_header_cell, character(1))
+  heads <- vapply(typst_escape(data_cols), .typst_header_cell, character(1))
+  topic_heads <- vapply(typst_escape(topic_cols), .typst_header_cell, character(1))
   n_row <- nrow(x)
   # Each row's data cells.
   cells <- lapply(seq_len(n_row), function(i) {
@@ -1817,7 +1817,7 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
         return("()")
       }
       .typst_array(.typst_cell(
-        .typst_topic_pieces(escape_typst(topic_cols[[lvl]]), distinct[[lvl]]$text, topic_labels, distinct[[lvl]]$missing)
+        .typst_topic_pieces(typst_escape(topic_cols[[lvl]]), distinct[[lvl]]$text, topic_labels, distinct[[lvl]]$missing)
       ))
     },
     character(1)
@@ -1857,7 +1857,7 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
         return("()")
       }
       .typst_strong_word_array(
-        .typst_topic_pieces(escape_typst(topic_cols[[lvl]]), distinct[[lvl]]$text, topic_labels, distinct[[lvl]]$missing)
+        .typst_topic_pieces(typst_escape(topic_cols[[lvl]]), distinct[[lvl]]$text, topic_labels, distinct[[lvl]]$missing)
       )
     },
     character(1)

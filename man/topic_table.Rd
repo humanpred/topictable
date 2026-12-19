@@ -272,7 +272,7 @@ writes the label, with the figure around the table), so two tables with
 the same caption, or without one, are told apart by their order in the
 document.
 
-Cell text is escaped (see \code{\link[=escape_typst]{escape_typst()}}), so a cell shows the
+Cell text is escaped (see \code{\link[=typst_escape]{typst_escape()}}), so a cell shows the
 characters of its text, and column names, in the column header and in
 the heading line, are escaped like cell text. A number is the exception:
 in a cell of a numeric column (\code{is.numeric()}, the columns that are

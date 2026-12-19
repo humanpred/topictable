@@ -48,11 +48,11 @@
 #' @returns `x` with each special character backslash-escaped, and each line
 #'   end made a space.
 #' @examples
-#' escape_typst(c("a*b_c", "1. item", "wait...", "a\n\nb"))
+#' typst_escape(c("a*b_c", "1. item", "wait...", "a\n\nb"))
 #' @export
-escape_typst <- function(x) {
+typst_escape <- function(x) {
   if (!is.character(x)) {
-    topictable_abort("`x` must be a character vector.", "escape_typst")
+    topictable_abort("`x` must be a character vector.", "typst_escape")
   }
   x <- gsub("[ \t]*[\r\n][ \t\r\n]*", " ", x)
   for (ch in .typst_specials) {
@@ -64,7 +64,7 @@ escape_typst <- function(x) {
 
 #' Escape character and factor columns of a data frame for Typst
 #'
-#' Applies [escape_typst()] to every character column and to the levels of
+#' Applies [typst_escape()] to every character column and to the levels of
 #' every factor column of a data frame. Other columns are left as they are.
 #' (Note that [topic_table()] escapes each cell's text after formatting it
 #' instead, as a number has a `-` and a date two.)
@@ -73,17 +73,17 @@ escape_typst <- function(x) {
 #' @returns `x` with its character and factor columns escaped for Typst.
 #' @examples
 #' d <- data.frame(chr = "a*b", fct = factor("a_b"), num = 1.5)
-#' escape_typst_df(d)
+#' typst_escape_df(d)
 #' @export
-escape_typst_df <- function(x) {
+typst_escape_df <- function(x) {
   if (!is.data.frame(x)) {
     topictable_abort("`x` must be a data.frame.", "data_frame")
   }
   for (i in seq_along(x)) {
     if (is.character(x[[i]])) {
-      x[[i]] <- escape_typst(x[[i]])
+      x[[i]] <- typst_escape(x[[i]])
     } else if (is.factor(x[[i]])) {
-      levels(x[[i]]) <- escape_typst(levels(x[[i]]))
+      levels(x[[i]]) <- typst_escape(levels(x[[i]]))
     }
   }
   x
