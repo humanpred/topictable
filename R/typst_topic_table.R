@@ -940,6 +940,38 @@
   sprintf("\"%s\"", x)
 }
 
+# Validate names on a column-named argument (`align`, `widths`): every element
+# must be named (no blank or NA names), no column may be named more than once,
+# and every name must refer to a data column in `cols`.
+#
+# @param arg_names The non-NULL `names()` vector of the argument.
+# @param cols The valid data column names.
+# @param arg The argument name (used in error messages and the error class).
+# @param item Noun for each element in the partial-naming message (default
+#   `"value"`).
+# @returns `invisible(NULL)`.
+# @keywords internal
+validate_column_names <- function(arg_names, cols, arg, item = "value") {
+  if (any(is.na(arg_names) | !nzchar(arg_names))) {
+    topictable_abort(sprintf("`%s` must name every %s or none of them.", arg, item), arg)
+  }
+  dup <- unique(arg_names[duplicated(arg_names)])
+  if (length(dup) > 0) {
+    topictable_abort(
+      sprintf("`%s` names column(s) more than once: %s", arg, paste(sQuote(dup), collapse = ", ")),
+      arg
+    )
+  }
+  unknown <- setdiff(arg_names, cols)
+  if (length(unknown) > 0) {
+    topictable_abort(
+      sprintf("`%s` names column(s) that are not data columns: %s", arg, paste(sQuote(unknown), collapse = ", ")),
+      arg
+    )
+  }
+  invisible(NULL)
+}
+
 #' Resolve per-column Typst table alignment
 #'
 #' @param x A data.frame (the data columns only, i.e. with any `topic_cols`
@@ -964,23 +996,7 @@ resolve_typst_align <- function(x, align = NULL) {
   }
   align_names <- names(align)
   if (!is.null(align_names)) {
-    if (any(is.na(align_names) | !nzchar(align_names))) {
-      topictable_abort("`align` must name every value or none of them.", "align")
-    }
-    dup <- unique(align_names[duplicated(align_names)])
-    if (length(dup) > 0) {
-      topictable_abort(
-        sprintf("`align` names column(s) more than once: %s", paste(sQuote(dup), collapse = ", ")),
-        "align"
-      )
-    }
-    unknown <- setdiff(align_names, cols)
-    if (length(unknown) > 0) {
-      topictable_abort(
-        sprintf("`align` names column(s) that are not data columns: %s", paste(sQuote(unknown), collapse = ", ")),
-        "align"
-      )
-    }
+    validate_column_names(align_names, cols, "align")
   } else if (length(align) != length(cols)) {
     topictable_abort("`align` must be named, or the same length as the number of (non-topic) columns.", "align")
   }
@@ -1044,23 +1060,7 @@ resolve_typst_widths <- function(x, widths = NULL, n_lead = 0L) {
   }
   width_names <- names(widths)
   if (!is.null(width_names)) {
-    if (any(is.na(width_names) | !nzchar(width_names))) {
-      topictable_abort("`widths` must name every width or none of them.", "widths")
-    }
-    dup <- unique(width_names[duplicated(width_names)])
-    if (length(dup) > 0) {
-      topictable_abort(
-        sprintf("`widths` names column(s) more than once: %s", paste(sQuote(dup), collapse = ", ")),
-        "widths"
-      )
-    }
-    unknown <- setdiff(width_names, cols)
-    if (length(unknown) > 0) {
-      topictable_abort(
-        sprintf("`widths` names column(s) that are not data columns: %s", paste(sQuote(unknown), collapse = ", ")),
-        "widths"
-      )
-    }
+    validate_column_names(width_names, cols, "widths", item = "width")
     missing_cols <- setdiff(cols, width_names)
     if (length(missing_cols) > 0) {
       topictable_abort(

@@ -37,7 +37,7 @@ validate_topic_cols <- function(x, topic_cols) {
     }
     if (nrow(x) > 1) {
       changes <- topic_group_changes(x, topic_cols)
-      keys <- lapply(topic_cols, function(cn) topic_col_key(x[[cn]]))
+      keys <- lapply(unname(topic_cols), function(cn) topic_col_key(x[[cn]]))
       for (lvl in seq_along(topic_cols)) {
         starts <- which(changes[, lvl])
         if (length(starts) <= 1L) {

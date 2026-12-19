@@ -166,4 +166,24 @@ test_that("topic_table accepts non-sorted contiguous groups and renders them in 
   )
   tbl_nested <- topic_table(d_nested, topic_cols = c("Group", "Subject"))
   expect_identical(tbl_nested$topic_cols, c("Group", "Subject"))
+  expect_identical(
+    extract_data(format(tbl_nested)),
+    c(
+      "#let topictable-topic-heads = ([*Group*], [*Subject*],)",
+      "#let topictable-topic-values = (",
+      "  ([A], [B],),",
+      "  ([S01],),",
+      ")",
+      "#let topictable-topic-pieces = (",
+      "  (),",
+      "  (),",
+      ")",
+      "#let topictable-topic-rows = (",
+      "  (1, (0, 0,), ([1],)),",
+      "  (3, (0, 0,), ([2],)),",
+      "  (1, (1, 0,), ([3],)),",
+      "  (3, (1, 0,), ([4],)),",
+      ")"
+    )
+  )
 })
