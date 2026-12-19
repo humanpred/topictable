@@ -10,13 +10,22 @@
 #'
 #' When the same option is specified at multiple levels (for example inside a
 #' nested group object and again as a flattened argument in an outer call), the
-#' outermost call always wins, including when the outer call passes an explicit
-#' `NULL` to clear a leaf or reset a subgroup.
+#' outermost call always wins. Passing `NULL` (or `NA`) for a nullable leaf
+#' clears that leaf to `NULL` (unset / inherit), while passing `NULL` for a
+#' subgroup (such as `header_font = NULL` or `header = NULL`) resets that
+#' subgroup to its slot defaults (for example, `header_font = NULL` restores
+#' `header$font$bold = TRUE` and clears the other header font fields). To
+#' restore a single leaf to its default without resetting sibling leaves in its
+#' group, pass its default value explicitly (for example
+#' `header_font_bold = TRUE`).
 #'
 #' Session-wide defaults can be configured with
 #' `options(topictable.options = topictable_options(...))` (or a plain named
 #' list).
 #'
+#' @param ... Flattened options routed by subgroup prefix (for example
+#'   `font_face = "Arial"`, `topic_rule = TRUE`, `header_column_rule_width = 1`).
+#'   Placed first so option names are matched exactly without partial matching.
 #' @param na_text Display text for `NA` body cells: `NULL` or `NA` (default:
 #'   `NULL`, empty cell), or a single non-blank string.
 #' @param minus_sign Whether to replace hyphen-minus (`"-"`) with the Unicode
@@ -63,10 +72,9 @@
 #' @param figure Quarto figure rule options: a [topictable_options_figure()]
 #'   object, a named list, or `NULL` for defaults (`breakable = TRUE`,
 #'   `caption_sticky = TRUE`, `caption_position = "top"`).
-#' @param ... Flattened options routed by subgroup prefix (for example
-#'   `font_face = "Arial"`, `topic_rule = TRUE`, `header_column_rule_width = 1`).
 #' @param .base Optional base `"topictable_options"` object or named list whose
-#'   values are inherited before applying explicit arguments.
+#'   values are inherited before applying explicit arguments. Disallowed options
+#'   present in `.base` are ignored.
 #' @param .disallowed Character vector of root option or subgroup names
 #'   disallowed in this call (default: `character(0)`).
 #' @returns An object of class `c("topictable_options",
@@ -77,25 +85,37 @@
 #'
 #' house <- topictable_options(
 #'   font = topictable_options_font(face = "Arial", size = 9.5),
+#'   header_font_face = "Arial",
+#'   header_font_bold = FALSE,
 #'   header_fill = "grey95",
 #'   header_column_rule_width = 1
 #' )
 #' update(house, font_size = 8.5, topic_rule = TRUE)
+#'
+#' # Clear a single leaf with NULL (unset / inherit):
+#' update(house, header_font_bold = NULL)
+#'
+#' # Reset a whole subgroup back to its slot defaults:
+#' update(house, header_font = NULL)
+#'
+#' # Restore one leaf to its default without resetting sibling leaves:
+#' update(house, header_font_bold = TRUE)
 #' @export
-topictable_options <- function(na_text = NULL, minus_sign = TRUE, rule = NULL,
-                               frame = NULL, grid = NULL, font = NULL,
-                               fill = NULL, align = NULL, inset = NULL,
-                               gutter = NULL, header = NULL, topic = NULL,
-                               page = NULL, figure = NULL, ..., .base = NULL,
-                               .disallowed = character(0)) {
+topictable_options <- function(..., na_text = NULL, minus_sign = TRUE,
+                               rule = NULL, frame = NULL, grid = NULL,
+                               font = NULL, fill = NULL, align = NULL,
+                               inset = NULL, gutter = NULL, header = NULL,
+                               topic = NULL, page = NULL, figure = NULL,
+                               .base = NULL, .disallowed = character(0)) {
   .options_group_entry("root", match.call(), environment(), list(...), .base, .disallowed)
 }
 
 #' Coerce a list or options object to `topictable_options`
 #'
-#' Converts `NULL`, an existing `"topictable_options"` object (re-validating
-#' every leaf and subgroup), or a plain named list (nested, flattened, or
-#' mixed) into a validated `"topictable_options"` object.
+#' S3 generic converting `NULL` (defaults), an existing `"topictable_options"`
+#' object (re-validating every leaf and subgroup), or a plain named list
+#' (nested, flattened, or mixed) into a validated `"topictable_options"`
+#' object.
 #'
 #' @param x `NULL`, a `"topictable_options"` object, or a plain named list of
 #'   options (using nested lists, flattened option names, pre-built subgroup
@@ -103,8 +123,10 @@ topictable_options <- function(na_text = NULL, minus_sign = TRUE, rule = NULL,
 #' @param .base Optional base `"topictable_options"` object or named list onto
 #'   which `x` is merged when `x` is `NULL` or a plain list. Ignored when `x`
 #'   is already a `"topictable_options"` object.
+#' @param ... Additional arguments passed to S3 methods (currently unused).
 #' @returns A validated object of class `c("topictable_options",
 #'   "topictable_options_group")`.
+#' @seealso [as_topictable_options_rule()] for subgroup coercion generics.
 #' @examples
 #' as_topictable_options(list(font_face = "Arial", topic_rule = TRUE))
 #' as_topictable_options(list(header = list(column = list(rule = list(width = 1)))))
@@ -112,69 +134,8 @@ topictable_options <- function(na_text = NULL, minus_sign = TRUE, rule = NULL,
 #' opts <- topictable_options(font_size = 9, topic_rule = TRUE)
 #' identical(as_topictable_options(as.list(opts)), opts)
 #' @export
-as_topictable_options <- function(x, .base = NULL) {
-  base_opts <- NULL
-  if (!is.null(.base)) {
-    if (inherits(.base, "topictable_options")) {
-      base_opts <- .revalidate_root_options(.base)
-    } else if (.is_plain_list(.base)) {
-      .validate_plain_list_names(.base, ".base")
-      base_opts <- .resolve_options_group(
-        group = "root",
-        explicit = .base,
-        base = NULL,
-        slot_defaults = .option_group_specs[["root"]]$defaults,
-        disallowed = character(0),
-        path = "",
-        is_root_tree = TRUE
-      )
-    } else {
-      topictable_abort(
-        "`.base` must be NULL, a `topictable_options` object, or a named list.",
-        "options"
-      )
-    }
-  }
-
-  if (is.null(x)) {
-    return(if (is.null(base_opts)) topictable_options() else base_opts)
-  }
-
-  if (inherits(x, "topictable_options")) {
-    return(.revalidate_root_options(x))
-  }
-
-  if (inherits(x, "topictable_options_group")) {
-    grp <- attr(x, "group")
-    root_subs <- .spec_names(.option_group_specs[["root"]]$subgroups)
-    hint <- if (is.character(grp) && length(grp) == 1L && grp %in% root_subs) {
-      sprintf(" Wrap it with `topictable_options(%s = x)`.", grp)
-    } else {
-      ""
-    }
-    topictable_abort(
-      sprintf("`x` is a subgroup options object (`%s`), not a `topictable_options` object.%s", class(x)[[1L]], hint),
-      "options"
-    )
-  }
-
-  if (.is_plain_list(x)) {
-    .validate_plain_list_names(x, "x")
-    return(.resolve_options_group(
-      group = "root",
-      explicit = x,
-      base = base_opts,
-      slot_defaults = .option_group_specs[["root"]]$defaults,
-      disallowed = character(0),
-      path = "",
-      is_root_tree = TRUE
-    ))
-  }
-
-  topictable_abort(
-    "`x` must be NULL, a `topictable_options` object, or a named list.",
-    "options"
-  )
+as_topictable_options <- function(x, .base = NULL, ...) {
+  UseMethod("as_topictable_options")
 }
 
 #' Update, format, print, and convert option-group objects
@@ -209,92 +170,60 @@ as_topictable_options <- function(x, .base = NULL) {
 #' as.list(topictable_options_font(face = "Arial"))
 #' @exportS3Method stats::update
 update.topictable_options_group <- function(object, ...) {
-  group <- attr(object, "group")
-  if (!is.character(group) || length(group) != 1L || !(group %in% names(.option_group_specs))) {
-    topictable_abort("`object` is not a valid `topictable_options_group` object.", "options")
-  }
+  meta <- .group_meta(object, "object")
   dots <- list(...)
-  .validate_dots_names(dots, character(0), group)
-  spec <- .option_group_specs[[group]]
-  slot_defaults <- attr(object, "slot_defaults")
-  if (is.null(slot_defaults)) {
-    slot_defaults <- spec$defaults
-  }
-  disallowed <- attr(object, "disallowed")
-  if (is.null(disallowed)) {
-    disallowed <- character(0)
-  }
-  .resolve_options_group(
-    group = group,
+  .validate_option_names(dots)
+  .resolve_group_top(
+    meta$group,
     explicit = dots,
     base = object,
-    slot_defaults = slot_defaults,
-    disallowed = disallowed,
-    path = "",
-    is_root_tree = identical(group, "root")
+    slot_defaults = meta$slot_defaults,
+    disallowed = meta$disallowed
   )
 }
 
 #' @rdname update.topictable_options_group
 #' @export
 format.topictable_options_group <- function(x, all = FALSE, ...) {
-  if (is.object(all) || !is.logical(all) || length(all) != 1L || is.na(all)) {
-    topictable_abort("`all` must be a single TRUE or FALSE.", "options")
-  }
-  group <- attr(x, "group")
-  if (!is.character(group) || length(group) != 1L || !(group %in% names(.option_group_specs))) {
-    topictable_abort("`x` is not a valid `topictable_options_group` object.", "options")
-  }
-  spec <- .option_group_specs[[group]]
-  slot_defaults <- attr(x, "slot_defaults")
-  if (is.null(slot_defaults)) {
-    slot_defaults <- spec$defaults
-  }
-  disallowed <- attr(x, "disallowed")
-  if (is.null(disallowed)) {
-    disallowed <- character(0)
-  }
-  defaults <- .resolve_options_group(
-    group = group,
-    explicit = list(),
-    base = NULL,
-    slot_defaults = slot_defaults,
-    disallowed = disallowed,
-    path = "",
-    is_root_tree = identical(group, "root")
+  all <- .validate_flag(all, "all", "options", optional = FALSE)
+  meta <- .group_meta(x, "x")
+  defaults <- .resolve_group_top(
+    meta$group,
+    slot_defaults = meta$slot_defaults,
+    disallowed = meta$disallowed
   )
-  cls <- spec$class
+  cls <- meta$spec$class
+  is_pure_leaf <- length(meta$spec$subgroups) == 0L &&
+    all(vapply(defaults, is.null, logical(1)))
+  set_fields <- if (is_pure_leaf && !is.null(attr(x, "set"))) attr(x, "set") else character(0)
+  n_changed <- .count_option_diffs(x, defaults, meta$group, meta$disallowed, set_fields = set_fields)
+  label <- if (is_pure_leaf) "set" else "modified"
 
-  # Pure leaf group with all-NULL defaults uses concise "<n> set" display.
-  is_pure_leaf <- length(spec$subgroups) == 0L &&
-    all(vapply(.spec_names(spec$leaves), function(lf) is.null(defaults[[lf]]), logical(1)))
-
-  if (is_pure_leaf) {
-    return(.format_pure_leaf_group(x, defaults, spec, disallowed, cls, all))
-  }
-
-  n_mod <- .count_option_diffs(x, defaults, group, disallowed)
   if (all) {
-    header <- if (n_mod > 0L) {
-      sprintf("<%s> (%d modified)", cls, n_mod)
+    header <- if (n_changed > 0L) {
+      sprintf("<%s> (%d %s)", cls, n_changed, label)
     } else {
       sprintf("<%s> (defaults)", cls)
     }
-    body <- .format_option_tree(x, defaults, group, disallowed, indent = "  ", mode = "all")
+    body <- .format_option_tree(
+      x, defaults, meta$group, meta$disallowed,
+      indent = "  ", mode = "all",
+      show_default = !is_pure_leaf, set_fields = set_fields
+    )
     return(c(header, body))
   }
 
-  if (n_mod > 0L) {
-    header <- sprintf("<%s> (%d modified)", cls, n_mod)
-    body <- .format_option_tree(x, defaults, group, disallowed, indent = "  ", mode = "diff")
-    footer <- "# Use print(x, all = TRUE) to show all options."
-    return(c(header, body, footer))
+  if (n_changed == 0L) {
+    return(sprintf("<%s> (all options at default; use print(x, all = TRUE) to show all)", cls))
   }
 
-  header <- sprintf("<%s> (defaults)", cls)
-  body <- .format_option_tree(x, defaults, group, disallowed, indent = "  ", mode = "non_null")
-  footer <- "# Unset (NULL) options omitted; use print(x, all = TRUE) to show all options."
-  c(header, body, footer)
+  header <- sprintf("<%s> (%d %s)", cls, n_changed, label)
+  body <- .format_option_tree(
+    x, defaults, meta$group, meta$disallowed,
+    indent = "  ", mode = "diff",
+    show_default = !is_pure_leaf, set_fields = set_fields
+  )
+  c(header, body, "# Use print(x, all = TRUE) to show all options.")
 }
 
 #' @rdname update.topictable_options_group
@@ -311,7 +240,7 @@ as.list.topictable_options_group <- function(x, ...) {
 }
 
 # ==============================================================================
-# Session default resolver (used by table/page/figure entry points)
+# Session default resolver
 # ==============================================================================
 
 # Resolve a `options` argument against `getOption("topictable.options")`:
@@ -355,6 +284,47 @@ as.list.topictable_options_group <- function(x, ...) {
   if (is.null(nms)) character(0) else nms
 }
 
+# Extract validated group metadata, slot defaults, and disallowed names from a
+# `"topictable_options_group"` object.
+.group_meta <- function(x, arg = "x") {
+  group <- attr(x, "group")
+  if (!is.character(group) || length(group) != 1L || !(group %in% names(.option_group_specs))) {
+    topictable_abort(sprintf("`%s` is not a valid `topictable_options_group` object.", arg), "options")
+  }
+  spec <- .option_group_specs[[group]]
+  slot_defaults <- attr(x, "slot_defaults")
+  if (is.null(slot_defaults)) {
+    slot_defaults <- spec$defaults
+  }
+  disallowed <- attr(x, "disallowed")
+  if (is.null(disallowed)) {
+    disallowed <- character(0)
+  }
+  list(
+    group = group,
+    spec = spec,
+    slot_defaults = slot_defaults,
+    disallowed = disallowed
+  )
+}
+
+# Resolve a top-level option group (empty path; root tree when `group == "root"`).
+.resolve_group_top <- function(group = "root", explicit = list(), base = NULL,
+                               slot_defaults = .option_group_specs[[group]]$defaults,
+                               disallowed = character(0),
+                               track_diffs_only = identical(group, "root")) {
+  .resolve_options_group(
+    group = group,
+    explicit = explicit,
+    base = base,
+    slot_defaults = slot_defaults,
+    disallowed = disallowed,
+    path = "",
+    is_root_tree = identical(group, "root"),
+    track_diffs_only = track_diffs_only
+  )
+}
+
 # Shared entry point for all 14 exported option-group constructors.
 .options_group_entry <- function(group, call, env, dots, .base, .disallowed) {
   spec <- .option_group_specs[[group]]
@@ -369,15 +339,12 @@ as.list.topictable_options_group <- function(x, ...) {
     lapply(supplied, get, envir = env, inherits = FALSE),
     supplied
   )
-  .validate_dots_names(dots, supplied, group)
-  .resolve_options_group(
+  .validate_option_names(dots, supplied = supplied)
+  .resolve_group_top(
     group = group,
     explicit = c(explicit_formals, dots),
     base = .base,
-    slot_defaults = spec$defaults,
-    disallowed = .disallowed,
-    path = "",
-    is_root_tree = identical(group, "root")
+    disallowed = .disallowed
   )
 }
 
@@ -385,24 +352,26 @@ as.list.topictable_options_group <- function(x, ...) {
 .resolve_options_group <- function(group, explicit = list(), base = NULL,
                                    slot_defaults = list(),
                                    disallowed = character(0), path = "",
-                                   is_root_tree = FALSE) {
+                                   is_root_tree = FALSE,
+                                   track_diffs_only = is_root_tree) {
   spec <- .option_group_specs[[group]]
   leaf_names <- .spec_names(spec$leaves)
   sub_names <- .spec_names(spec$subgroups)
   all_names <- c(leaf_names, sub_names)
 
-  # 1. Validate `.disallowed`.
+  # Validate `.disallowed` against this group's leaves and subgroups.
   disallowed <- .validate_disallowed(disallowed, all_names, group)
 
-  # 2. Validate and unpack `base`. A plain list base is resolved strictly first
-  # so disallowed entries in it still error and explicit args cleanly win over it.
-  base_obj <- .unpack_base(base, group, spec, slot_defaults, disallowed, path, is_root_tree)
+  # Coerce `.base` through the group's `as_topictable_options*` generic and
+  # unpack it as an object base; disallowed fields inherited from `.base` are
+  # dropped silently below.
+  base_obj <- .unpack_base(base, group, spec)
 
-  # 3. Partition `explicit` into direct leaves, direct subgroups, and routed
-  # subgroup overrides using longest prefix matching.
+  # Partition explicit arguments into direct leaves, direct subgroups, and
+  # prefix-routed subgroup overrides using longest prefix matching.
   direct_leaves <- list()
   direct_subs <- list()
-  routed_subs <- stats::setNames(lapply(sub_names, function(s) list()), sub_names)
+  routed_subs <- stats::setNames(rep(list(list()), length(sub_names)), sub_names)
 
   for (nm in names(explicit)) {
     val <- explicit[[nm]]
@@ -431,7 +400,7 @@ as.list.topictable_options_group <- function(x, ...) {
     }
   }
 
-  # 4. Resolve each leaf in spec order.
+  # Resolve each leaf in specification order.
   out <- list()
   set_fields <- character(0)
 
@@ -469,7 +438,7 @@ as.list.topictable_options_group <- function(x, ...) {
     resolved <- .run_leaf_validator(spec$leaves[[lf]], raw_val, full_name, leaf_class = lf)
     out[lf] <- list(resolved)
 
-    if (is_root_tree) {
+    if (track_diffs_only) {
       if (!identical(resolved, eff_default)) {
         set_fields <- c(set_fields, lf)
       }
@@ -478,7 +447,7 @@ as.list.topictable_options_group <- function(x, ...) {
     }
   }
 
-  # 5. Resolve each subgroup recursively in spec order.
+  # Resolve each subgroup recursively in specification order.
   reset_subs <- character(0)
 
   for (s in sub_names) {
@@ -507,13 +476,13 @@ as.list.topictable_options_group <- function(x, ...) {
       child_slot_defaults <- .merge_slot_defaults(child_slot_defaults, slot_defaults[[s]])
     }
 
-    # Layer 2: child subgroup inherited from parent `.base`.
+    # Inherit the child subgroup from parent `.base`, preserving explicit resets.
     child_base <- if (!is.null(base_obj$values[[s]])) base_obj$values[[s]] else NULL
     if (s %in% base_obj$reset && !has_direct) {
       reset_subs <- c(reset_subs, s)
     }
 
-    # Layer 3: direct subgroup argument.
+    # Direct subgroup arguments reset, overlay, or supply explicit child options.
     direct_explicit <- list()
     if (has_direct) {
       dval <- direct_subs[[s]]
@@ -531,14 +500,19 @@ as.list.topictable_options_group <- function(x, ...) {
           c(paste0(path, s), "options")
         )
       } else if (.is_plain_list(dval)) {
-        .validate_plain_list_names(dval, paste0(path, s))
+        .validate_option_names(dval, paste0(path, s))
         direct_explicit <- dval
       } else {
         direct_explicit <- .coerce_subgroup_shorthand(dval, sub_spec$group, paste0(path, s))
+        bad_sh <- intersect(names(direct_explicit), sub_spec$disallowed)
+        bad_sh <- bad_sh[!vapply(direct_explicit[bad_sh], .is_unset, logical(1))]
+        if (length(bad_sh) > 0L) {
+          .abort_disallowed_shorthand(paste0(path, s), sub_spec$group, bad_sh[[1L]])
+        }
       }
     }
 
-    # Layer 4/5: routed overrides take precedence over direct_explicit.
+    # Prefix-routed arguments override any matching key from a direct subgroup argument.
     child_explicit <- direct_explicit
     for (rnm in names(routed)) {
       child_explicit[rnm] <- list(routed[[rnm]])
@@ -551,7 +525,8 @@ as.list.topictable_options_group <- function(x, ...) {
       slot_defaults = child_slot_defaults,
       disallowed = sub_spec$disallowed,
       path = child_path,
-      is_root_tree = is_root_tree
+      is_root_tree = is_root_tree,
+      track_diffs_only = track_diffs_only
     )
     out[s] <- list(child_val)
   }
@@ -575,48 +550,31 @@ as.list.topictable_options_group <- function(x, ...) {
 # Dispatcher helper functions
 # ==============================================================================
 
-# Validate `...` argument names: must be named, non-blank, unique, and not
-# collide with supplied formal arguments.
-.validate_dots_names <- function(dots, supplied, group) {
-  if (length(dots) == 0L) {
-    return(invisible(NULL))
-  }
-  nms <- names(dots)
-  if (is.null(nms) || any(is.na(nms) | .is_blank_string(nms))) {
-    topictable_abort("All option arguments in `...` must be named with non-blank names.", "options")
-  }
-  if (anyDuplicated(nms) > 0L) {
-    dup <- unique(nms[duplicated(nms)])
-    topictable_abort(
-      sprintf("Duplicate option argument(s): %s.", paste(encodeString(dup, quote = "\""), collapse = ", ")),
-      "options"
-    )
-  }
-  clash <- intersect(nms, supplied)
-  if (length(clash) > 0L) {
-    topictable_abort(
-      sprintf("Duplicate option argument(s): %s.", paste(encodeString(clash, quote = "\""), collapse = ", ")),
-      "options"
-    )
-  }
-  invisible(NULL)
-}
-
-# Validate names of a plain option list.
-.validate_plain_list_names <- function(x, arg) {
+# Validate names on a list of option arguments (`...` when `arg` is `NULL`, or
+# a plain option list under `arg`): every element must have a non-blank, unique
+# name that does not collide with `supplied` formals.
+.validate_option_names <- function(x, arg = NULL, supplied = character(0)) {
   if (length(x) == 0L) {
     return(invisible(NULL))
   }
   nms <- names(x)
   if (is.null(nms) || any(is.na(nms) | .is_blank_string(nms))) {
-    topictable_abort(sprintf("`%s` must be a named list with non-blank names.", arg), "options")
+    msg <- if (is.null(arg)) {
+      "All option arguments in `...` must be named with non-blank names."
+    } else {
+      sprintf("`%s` must be a named list with non-blank names.", arg)
+    }
+    topictable_abort(msg, "options")
   }
-  if (anyDuplicated(nms) > 0L) {
-    dup <- unique(nms[duplicated(nms)])
-    topictable_abort(
-      sprintf("`%s` has duplicate option name(s): %s.", arg, paste(encodeString(dup, quote = "\""), collapse = ", ")),
-      "options"
-    )
+  dup <- unique(c(nms[duplicated(nms)], intersect(nms, supplied)))
+  if (length(dup) > 0L) {
+    dup_str <- paste(encodeString(dup, quote = "\""), collapse = ", ")
+    msg <- if (is.null(arg)) {
+      sprintf("Duplicate option argument(s): %s.", dup_str)
+    } else {
+      sprintf("`%s` has duplicate option name(s): %s.", arg, dup_str)
+    }
+    topictable_abort(msg, "options")
   }
   invisible(NULL)
 }
@@ -644,49 +602,22 @@ as.list.topictable_options_group <- function(x, ...) {
   unique(unname(disallowed))
 }
 
-# Validate and unpack `.base` (NULL, matching options-group object, or plain list).
-.unpack_base <- function(base, group, spec, slot_defaults, disallowed, path, is_root_tree) {
+# Coerce `.base` through the matching `as_topictable_options*` generic and
+# unpack its values and tracking attributes.
+.unpack_base <- function(base, group, spec) {
   if (is.null(base)) {
     return(list(values = list(), set = character(0), reset = character(0)))
   }
-  if (inherits(base, spec$class)) {
-    if (!is.list(base)) {
-      topictable_abort(sprintf("`.base` is not a valid `%s` object.", spec$class), "options")
-    }
-    if (identical(group, "root")) {
-      base <- .revalidate_root_options(base)
-    }
-    base_set <- attr(base, "set")
-    if (is.null(base_set)) {
-      base_set <- character(0)
-    }
-    base_reset <- attr(base, "reset")
-    if (is.null(base_reset)) {
-      base_reset <- character(0)
-    }
-    return(list(values = unclass(base), set = base_set, reset = base_reset))
+  base_obj <- .coerce_base(base, group)
+  base_set <- attr(base_obj, "set")
+  if (is.null(base_set)) {
+    base_set <- character(0)
   }
-  if (.is_plain_list(base)) {
-    .validate_plain_list_names(base, ".base")
-    resolved <- .resolve_options_group(
-      group = group,
-      explicit = base,
-      base = NULL,
-      slot_defaults = slot_defaults,
-      disallowed = disallowed,
-      path = path,
-      is_root_tree = is_root_tree
-    )
-    return(list(
-      values = unclass(resolved),
-      set = attr(resolved, "set"),
-      reset = if (is.null(attr(resolved, "reset"))) character(0) else attr(resolved, "reset")
-    ))
+  base_reset <- attr(base_obj, "reset")
+  if (is.null(base_reset)) {
+    base_reset <- character(0)
   }
-  topictable_abort(
-    sprintf("`.base` must be NULL, a `%s` object, or a named list.", spec$class),
-    "options"
-  )
+  list(values = unclass(base_obj), set = base_set, reset = base_reset)
 }
 
 # Recursively merge nested slot default lists (`over_def` wins over `base_def`).
@@ -753,88 +684,360 @@ as.list.topictable_options_group <- function(x, ...) {
     }
   }
 
+  base_dis <- attr(base_g, "disallowed")
+  over_dis <- attr(over_g, "disallowed")
+  combined_dis <- intersect(
+    if (is.null(base_dis)) character(0) else base_dis,
+    if (is.null(over_dis)) character(0) else over_dis
+  )
+  combined_dis <- combined_dis[vapply(out[combined_dis], is.null, logical(1))]
+
   structure(
     out,
     set = combined_set,
     group = group,
     reset = if (length(combined_reset) > 0L) combined_reset else NULL,
+    disallowed = if (length(combined_dis) > 0L) combined_dis else NULL,
     class = unique(c(spec$class, "topictable_options_group"))
   )
 }
 
-# Coerce scalar or named-vector shorthands passed directly to a subgroup slot
-# into an explicit child list so the subgroup's canonical validator runs.
+# Coerce a scalar or named-vector shorthand passed directly to a subgroup slot
+# into an explicit child list using the group's `shorthand` spec entry.
 .coerce_subgroup_shorthand <- function(val, group, full_name) {
+  spec <- .option_group_specs[[group]]
+  sh <- spec$shorthand
   err_class <- unique(c(full_name, "options"))
-  if (identical(group, "rule")) {
-    if (!is.object(val) && is.logical(val) && length(val) == 1L && !is.na(val)) {
-      return(list(show = unname(val)))
+  if (!is.null(sh)) {
+    coerced <- sh$coerce(val, full_name)
+    if (!is.null(coerced)) {
+      return(coerced)
     }
     topictable_abort(
-      sprintf("`%s` must be NULL, a `topictable_options_rule` object, a named list, or a single TRUE/FALSE.", full_name),
-      err_class
-    )
-  }
-  if (identical(group, "fill")) {
-    if (inherits(val, "topictable_color") ||
-        (!is.object(val) && is.character(val) && length(val) == 1L && !is.na(val))) {
-      return(list(color = val))
-    }
-    topictable_abort(
-      sprintf("`%s` must be NULL, a `topictable_options_fill` object, a named list, or a single color.", full_name),
-      err_class
-    )
-  }
-  if (identical(group, "align")) {
-    if (!is.object(val) && is.character(val) && length(val) == 1L && !is.na(val)) {
-      return(list(horizontal = unname(val)))
-    }
-    topictable_abort(
-      sprintf("`%s` must be NULL, a `topictable_options_align` object, a named list, or a single alignment string.", full_name),
-      err_class
-    )
-  }
-  if (identical(group, "inset")) {
-    if (!is.object(val) && (is.numeric(val) || is.character(val))) {
-      if (is.null(names(val)) && length(val) == 1L) {
-        return(list(all = unname(val)))
-      }
-      if (!is.null(names(val)) && length(val) >= 1L) {
-        lst <- as.list(val)
-        .validate_plain_list_names(lst, full_name)
-        return(lst)
-      }
-    }
-    topictable_abort(
-      sprintf(
-        "`%s` must be NULL, a `topictable_options_inset` object, a named list, a single length, or a named length vector.",
-        full_name
-      ),
+      sprintf("`%s` must be NULL, a `%s` object, a named list, or %s.", full_name, spec$class, sh$expected),
       err_class
     )
   }
   topictable_abort(
-    sprintf("`%s` must be NULL, a `%s` object, or a named list.", full_name, .option_group_specs[[group]]$class),
+    sprintf("`%s` must be NULL, a `%s` object, or a named list.", full_name, spec$class),
     err_class
   )
 }
 
-# Re-validate an existing `"topictable_options"` object, catching any
-# post-construction mutations to leaves, subgroups, names, or disallowed slots.
-.revalidate_root_options <- function(x) {
-  if (!is.list(x)) {
-    topictable_abort("`x` is not a valid `topictable_options` object.", "options")
+# Find all flattened subgroup paths in the root options tree whose group
+# matches `target_group` and allows `target_leaf`.
+.find_allowed_slots <- function(target_group, target_leaf, group = "root",
+                                path = character(0), disallowed = character(0)) {
+  spec <- .option_group_specs[[group]]
+  sub_names <- setdiff(.spec_names(spec$subgroups), disallowed)
+  found <- character(0)
+  for (s in sub_names) {
+    sub_spec <- spec$subgroups[[s]]
+    full_path <- c(path, s)
+    if (identical(sub_spec$group, target_group) && !(target_leaf %in% sub_spec$disallowed)) {
+      found <- c(found, paste(full_path, collapse = "_"))
+    }
+    found <- c(
+      found,
+      .find_allowed_slots(
+        target_group, target_leaf,
+        group = sub_spec$group,
+        path = full_path,
+        disallowed = sub_spec$disallowed
+      )
+    )
   }
-  plain <- .options_to_plain_list(x)
-  .validate_plain_list_names(plain, "x")
-  .resolve_options_group(
-    group = "root",
-    explicit = plain,
-    base = NULL,
-    slot_defaults = .option_group_specs[["root"]]$defaults,
-    disallowed = character(0),
-    path = "",
-    is_root_tree = TRUE
+  found
+}
+
+# Abort with a `topictable_error_disallowed` error when a subgroup shorthand
+# targets a disallowed leaf, naming the slots where that leaf is allowed.
+.abort_disallowed_shorthand <- function(full_name, child_group, bad_leaf) {
+  slots <- .find_allowed_slots(child_group, bad_leaf)
+  slot_list <- paste(sprintf("`%s`", slots), collapse = ", ")
+  if (identical(child_group, "align") && identical(bad_leaf, "horizontal") && length(slots) > 0L) {
+    topictable_abort(
+      sprintf(
+        "`%s` does not accept a horizontal alignment shorthand (`%s_%s` is not allowed); use `align_numeric` / `align_other` for table-wide alignment, or set alignment on %s.",
+        full_name, full_name, bad_leaf, slot_list
+      ),
+      c("disallowed", "options")
+    )
+  }
+  if (length(slots) > 0L) {
+    topictable_abort(
+      sprintf(
+        "`%s` does not accept a shorthand for `%s` (`%s_%s` is not allowed); set it on %s.",
+        full_name, bad_leaf, full_name, bad_leaf, slot_list
+      ),
+      c("disallowed", "options")
+    )
+  }
+  topictable_abort(
+    sprintf("`%s_%s` is not allowed in this option group.", full_name, bad_leaf),
+    c("disallowed", "options")
+  )
+}
+
+# ==============================================================================
+# Shared S3 coercion engine and namespace registration
+# ==============================================================================
+
+# Map the active S3 generic name (from `.Generic` in `env`) back to its
+# `.option_group_specs` key.
+.generic_to_group <- function(env) {
+  if (!exists(".Generic", envir = env, inherits = FALSE)) {
+    topictable_abort("Option coercion methods must be called via their S3 generic.", "options")
+  }
+  generic <- get(".Generic", envir = env, inherits = FALSE)
+  coercers <- vapply(.option_group_specs, `[[`, character(1), "coercer")
+  idx <- match(generic, coercers)
+  if (is.na(idx)) {
+    topictable_abort(sprintf("Unknown option coercion generic `%s`.", generic), "options")
+  }
+  names(.option_group_specs)[[idx]]
+}
+
+# Coerce a non-NULL `.base` argument through the matching `as_topictable_options*`
+# generic so plain lists and pre-built objects follow the same validation path
+# before mount-level exclusions are applied.
+.coerce_base <- function(base, group) {
+  if (is.null(base)) {
+    return(NULL)
+  }
+  spec <- .option_group_specs[[group]]
+  coercer <- get(spec$coercer, envir = topenv(environment()), inherits = FALSE)
+  res <- coercer(base)
+  if (!inherits(res, spec$class)) {
+    topictable_abort(
+      sprintf("`.base` must be NULL, a `%s` object, or a named list.", spec$class),
+      "options"
+    )
+  }
+  res
+}
+
+# Shared `NULL` coercion method body.
+.as_options_null <- function(group, .base = NULL) {
+  base_opts <- .coerce_base(.base, group)
+  if (is.null(base_opts)) .resolve_group_top(group) else base_opts
+}
+
+# Shared plain-`list` coercion method body.
+.as_options_list <- function(x, group, .base = NULL) {
+  if (!.is_plain_list(x)) {
+    return(.as_options_default(x, group, .base = .base))
+  }
+  base_opts <- .coerce_base(.base, group)
+  .validate_option_names(x, "x")
+  .resolve_group_top(group, explicit = x, base = base_opts, track_diffs_only = TRUE)
+}
+
+# Shared self-class coercion method body (re-validates `x`).
+.as_options_self <- function(x, group, .base = NULL) {
+  .coerce_base(.base, group)
+  .revalidate_group_object(x, group)
+}
+
+# Shared `.default` coercion method body (handles plain lists defensively and
+# aborts on unsupported types).
+.as_options_default <- function(x, group, .base = NULL) {
+  if (.is_plain_list(x)) {
+    return(.as_options_list(x, group, .base = .base))
+  }
+  spec <- .option_group_specs[[group]]
+  if (inherits(x, "topictable_options_group")) {
+    if (identical(group, "root")) {
+      grp <- attr(x, "group")
+      root_subs <- .spec_names(.option_group_specs[["root"]]$subgroups)
+      hint <- if (is.character(grp) && length(grp) == 1L && grp %in% root_subs) {
+        sprintf(" Wrap it with `topictable_options(%s = x)`.", grp)
+      } else {
+        ""
+      }
+      topictable_abort(
+        sprintf("`x` is a subgroup options object (`%s`), not a `topictable_options` object.%s", class(x)[[1L]], hint),
+        "options"
+      )
+    }
+    topictable_abort(
+      sprintf("`x` is a `%s` object, not a `%s` object.", class(x)[[1L]], spec$class),
+      "options"
+    )
+  }
+  topictable_abort(
+    sprintf("`x` must be NULL, a `%s` object, or a named list.", spec$class),
+    "options"
+  )
+}
+
+# S3 method wrappers registered for the 13 subgroup coercion generics via `.onLoad()`.
+.as_options_group_null <- function(x, ...) {
+  .as_options_null(.generic_to_group(environment()))
+}
+
+.as_options_group_list <- function(x, ...) {
+  .as_options_list(x, .generic_to_group(environment()))
+}
+
+.as_options_group_self <- function(x, ...) {
+  .as_options_self(x, .generic_to_group(environment()))
+}
+
+.as_options_group_default <- function(x, ...) {
+  .as_options_default(x, .generic_to_group(environment()))
+}
+
+# S3 method wrappers registered for the root `as_topictable_options()` generic.
+.as_options_root_null <- function(x, .base = NULL, ...) {
+  .as_options_null("root", .base = .base)
+}
+
+.as_options_root_list <- function(x, .base = NULL, ...) {
+  .as_options_list(x, "root", .base = .base)
+}
+
+.as_options_root_self <- function(x, .base = NULL, ...) {
+  .as_options_self(x, "root", .base = .base)
+}
+
+.as_options_root_default <- function(x, .base = NULL, ...) {
+  .as_options_default(x, "root", .base = .base)
+}
+
+# Register S3 coercion methods for every option group in `.option_group_specs`.
+.onLoad <- function(libname, pkgname) {
+  ns <- asNamespace(pkgname)
+  for (g in names(.option_group_specs)) {
+    spec <- .option_group_specs[[g]]
+    generic <- spec$coercer
+    if (identical(g, "root")) {
+      registerS3method(generic, "NULL", .as_options_root_null, envir = ns)
+      registerS3method(generic, "list", .as_options_root_list, envir = ns)
+      registerS3method(generic, spec$class, .as_options_root_self, envir = ns)
+      registerS3method(generic, "default", .as_options_root_default, envir = ns)
+    } else {
+      registerS3method(generic, "NULL", .as_options_group_null, envir = ns)
+      registerS3method(generic, "list", .as_options_group_list, envir = ns)
+      registerS3method(generic, spec$class, .as_options_group_self, envir = ns)
+      registerS3method(generic, "default", .as_options_group_default, envir = ns)
+    }
+  }
+  invisible(NULL)
+}
+
+# Re-validate an existing `"topictable_options_group"` object of group `group`,
+# catching post-construction mutations to leaves, subgroups, names, or
+# disallowed child slots while preserving valid tracking metadata.
+.revalidate_group_object <- function(x, group, path = "", disallowed = character(0)) {
+  spec <- .option_group_specs[[group]]
+  arg_label <- if (nzchar(path)) sub("_$", "", path) else "x"
+  if (!inherits(x, spec$class) || !is.list(x)) {
+    topictable_abort(sprintf("`%s` is not a valid `%s` object.", arg_label, spec$class), "options")
+  }
+  obj_group <- attr(x, "group")
+  if (!is.null(obj_group) && !identical(obj_group, group)) {
+    topictable_abort(sprintf("`%s` is not a valid `%s` object.", arg_label, spec$class), "options")
+  }
+
+  leaf_names <- .spec_names(spec$leaves)
+  sub_names <- .spec_names(spec$subgroups)
+  all_names <- c(leaf_names, sub_names)
+
+  raw <- unclass(x)
+  .validate_option_names(raw, arg_label)
+
+  unknown <- setdiff(names(raw), all_names)
+  if (length(unknown) > 0L) {
+    topictable_abort(sprintf("Unknown option `%s%s`.", path, unknown[[1L]]), "options")
+  }
+  missing_fields <- setdiff(all_names, names(raw))
+  if (length(missing_fields) > 0L) {
+    topictable_abort(sprintf("`%s` is not a valid `%s` object.", arg_label, spec$class), "options")
+  }
+
+  obj_disallowed <- attr(x, "disallowed")
+  if (!is.null(obj_disallowed)) {
+    obj_disallowed <- .validate_disallowed(obj_disallowed, all_names, group)
+  } else {
+    obj_disallowed <- character(0)
+  }
+
+  out <- list()
+  for (lf in leaf_names) {
+    full_name <- paste0(path, lf)
+    raw_val <- raw[[lf]]
+    if (lf %in% disallowed) {
+      if (!.is_unset(raw_val)) {
+        topictable_abort(
+          sprintf("`%s` is not allowed in this option group.", full_name),
+          c("disallowed", "options")
+        )
+      }
+      out[lf] <- list(NULL)
+    } else {
+      out[lf] <- list(.run_leaf_validator(spec$leaves[[lf]], raw_val, full_name, leaf_class = lf))
+    }
+  }
+
+  for (s in sub_names) {
+    sub_spec <- spec$subgroups[[s]]
+    child_spec <- .option_group_specs[[sub_spec$group]]
+    child_path <- paste0(path, s, "_")
+    raw_sub <- raw[[s]]
+    if (s %in% disallowed) {
+      if (!.is_unset(raw_sub)) {
+        topictable_abort(
+          sprintf("`%s%s` is not allowed in this option group.", path, s),
+          c("disallowed", "options")
+        )
+      }
+      out[s] <- list(NULL)
+    } else if (is.null(raw_sub) && (s %in% obj_disallowed)) {
+      out[s] <- list(NULL)
+    } else if (inherits(raw_sub, child_spec$class)) {
+      out[s] <- list(.revalidate_group_object(
+        raw_sub,
+        sub_spec$group,
+        path = child_path,
+        disallowed = sub_spec$disallowed
+      ))
+    } else {
+      topictable_abort(
+        sprintf("`%s%s` must be a `%s` object.", path, s, child_spec$class),
+        c(paste0(path, s), "options")
+      )
+    }
+  }
+
+  attr_set <- attr(x, "set")
+  if (is.null(attr_set)) {
+    attr_set <- character(0)
+  } else if (!is.character(attr_set) || anyNA(attr_set) || !all(attr_set %in% leaf_names)) {
+    topictable_abort(sprintf("`%s` is not a valid `%s` object.", arg_label, spec$class), "options")
+  }
+
+  attr_reset <- attr(x, "reset")
+  if (!is.null(attr_reset) &&
+      (!is.character(attr_reset) || anyNA(attr_reset) || !all(attr_reset %in% sub_names))) {
+    topictable_abort(sprintf("`%s` is not a valid `%s` object.", arg_label, spec$class), "options")
+  }
+
+  attr_slot_defaults <- attr(x, "slot_defaults")
+  if (!is.null(attr_slot_defaults) && !is.list(attr_slot_defaults)) {
+    topictable_abort(sprintf("`%s` is not a valid `%s` object.", arg_label, spec$class), "options")
+  }
+
+  attr_disallowed <- if (length(obj_disallowed) > 0L) obj_disallowed else NULL
+
+  structure(
+    out,
+    set = attr_set,
+    group = group,
+    reset = attr_reset,
+    slot_defaults = attr_slot_defaults,
+    disallowed = attr_disallowed,
+    class = unique(c(spec$class, "topictable_options_group"))
   )
 }
 
@@ -859,19 +1062,13 @@ as.list.topictable_options_group <- function(x, ...) {
     return("NULL")
   }
   if (inherits(val, "topictable_color")) {
-    hex <- as.character(val)
-    inp <- attr(val, "input")
-    if (!is.null(inp) && is.character(inp) && length(inp) == 1L && !is.na(inp) &&
-        !startsWith(inp, "#") && !identical(tolower(inp), hex)) {
-      return(sprintf("%s (%s)", encodeString(hex, quote = "\""), encodeString(inp, quote = "\"")))
-    }
-    return(encodeString(hex, quote = "\""))
+    return(.format_color_display(val, quote_hex = TRUE))
   }
   if (is.logical(val) && length(val) == 1L) {
     return(if (val) "TRUE" else "FALSE")
   }
   if (is.numeric(val) && length(val) == 1L) {
-    return(.format_option_number(val))
+    return(.format_number(val))
   }
   if (is.character(val)) {
     nms <- names(val)
@@ -887,56 +1084,16 @@ as.list.topictable_options_group <- function(x, ...) {
   paste(deparse(val), collapse = " ")
 }
 
-# Format a pure leaf group (all standalone defaults NULL).
-.format_pure_leaf_group <- function(x, defaults, spec, disallowed, cls, all) {
-  leaf_names <- setdiff(.spec_names(spec$leaves), disallowed)
-  set_fields <- attr(x, "set")
-  if (is.null(set_fields)) {
-    set_fields <- character(0)
-  }
-  active <- leaf_names[vapply(leaf_names, function(lf) !is.null(x[[lf]]) || lf %in% set_fields, logical(1))]
-  n_set <- length(active)
-
-  if (all) {
-    header <- if (n_set > 0L) sprintf("<%s> (%d set)", cls, n_set) else sprintf("<%s> (defaults)", cls)
-    lines <- vapply(
-      leaf_names,
-      function(lf) {
-        prefix <- if (lf %in% active) "* " else "  "
-        sprintf("%s%s: %s", prefix, lf, .format_option_value(x[[lf]]))
-      },
-      character(1),
-      USE.NAMES = FALSE
-    )
-    return(c(header, lines))
-  }
-
-  if (n_set == 0L) {
-    return(c(
-      sprintf("<%s> (defaults)", cls),
-      "# All options unset (NULL); use print(x, all = TRUE) to show all options."
-    ))
-  }
-
-  header <- sprintf("<%s> (%d set)", cls, n_set)
-  lines <- vapply(
-    active,
-    function(lf) sprintf("  %s: %s", lf, .format_option_value(x[[lf]])),
-    character(1),
-    USE.NAMES = FALSE
-  )
-  c(header, lines, "# Use print(x, all = TRUE) to show all options.")
-}
-
-# Count leaves in `x` that differ from `defaults`, ignoring disallowed slots.
-.count_option_diffs <- function(x, defaults, group, disallowed) {
+# Count leaves in `x` that differ from `defaults` (or are marked in
+# `set_fields` for a standalone all-NULL leaf group), ignoring disallowed slots.
+.count_option_diffs <- function(x, defaults, group, disallowed, set_fields = character(0)) {
   spec <- .option_group_specs[[group]]
   leaf_names <- setdiff(.spec_names(spec$leaves), disallowed)
   sub_names <- setdiff(.spec_names(spec$subgroups), disallowed)
 
   n <- 0L
   for (lf in leaf_names) {
-    if (!identical(x[[lf]], defaults[[lf]])) {
+    if (!identical(x[[lf]], defaults[[lf]]) || (lf %in% set_fields)) {
       n <- n + 1L
     }
   }
@@ -947,11 +1104,13 @@ as.list.topictable_options_group <- function(x, ...) {
   n
 }
 
-# Recursively format an option tree in one of three modes:
-# - `"diff"`: only branches and leaves that differ from `defaults`
-# - `"non_null"`: only branches and leaves with non-NULL values
-# - `"all"`: every allowed leaf and subgroup, prefixing modified leaves with `*`
-.format_option_tree <- function(x, defaults, group, disallowed, indent, mode) {
+# Recursively format an option tree in one of two modes:
+# - `"diff"`: only branches and leaves that differ from `defaults` (or are
+#   marked in `set_fields` for a standalone all-NULL leaf group)
+# - `"all"`: every allowed leaf and subgroup, prefixing modified/set leaves
+#   with `*`
+.format_option_tree <- function(x, defaults, group, disallowed, indent, mode,
+                                show_default = TRUE, set_fields = character(0)) {
   spec <- .option_group_specs[[group]]
   leaf_names <- setdiff(.spec_names(spec$leaves), disallowed)
   sub_names <- setdiff(.spec_names(spec$subgroups), disallowed)
@@ -960,25 +1119,23 @@ as.list.topictable_options_group <- function(x, ...) {
   for (lf in leaf_names) {
     val <- x[[lf]]
     def <- defaults[[lf]]
-    changed <- !identical(val, def)
+    changed <- !identical(val, def) || (lf %in% set_fields)
     if (identical(mode, "diff") && !changed) {
       next
     }
-    if (identical(mode, "non_null") && is.null(val)) {
-      next
-    }
     val_str <- .format_option_value(val)
-    if (identical(mode, "diff")) {
-      lines <- c(lines, sprintf("%s%s: %s (default: %s)", indent, lf, val_str, .format_option_value(def)))
-    } else if (identical(mode, "non_null")) {
-      lines <- c(lines, sprintf("%s%s: %s", indent, lf, val_str))
+    def_suffix <- if (show_default && changed) {
+      sprintf(" (default: %s)", .format_option_value(def))
     } else {
-      if (changed) {
-        star_indent <- if (nchar(indent) >= 2L) paste0(substr(indent, 1L, nchar(indent) - 2L), "* ") else "* "
-        lines <- c(lines, sprintf("%s%s: %s (default: %s)", star_indent, lf, val_str, .format_option_value(def)))
-      } else {
-        lines <- c(lines, sprintf("%s%s: %s", indent, lf, val_str))
-      }
+      ""
+    }
+    if (identical(mode, "diff")) {
+      lines <- c(lines, sprintf("%s%s: %s%s", indent, lf, val_str, def_suffix))
+    } else if (changed) {
+      star_indent <- if (nchar(indent) >= 2L) paste0(substr(indent, 1L, nchar(indent) - 2L), "* ") else "* "
+      lines <- c(lines, sprintf("%s%s: %s%s", star_indent, lf, val_str, def_suffix))
+    } else {
+      lines <- c(lines, sprintf("%s%s: %s", indent, lf, val_str))
     }
   }
 
@@ -986,7 +1143,7 @@ as.list.topictable_options_group <- function(x, ...) {
     sub_spec <- spec$subgroups[[s]]
     sub_lines <- .format_option_tree(
       x[[s]], defaults[[s]], sub_spec$group, sub_spec$disallowed,
-      indent = paste0(indent, "  "), mode = mode
+      indent = paste0(indent, "  "), mode = mode, show_default = show_default
     )
     if (length(sub_lines) > 0L) {
       lines <- c(lines, sprintf("%s%s:", indent, s), sub_lines)

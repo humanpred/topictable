@@ -5,17 +5,20 @@
 \title{Font styling options}
 \usage{
 topictable_options_font(
+  ...,
   face = NULL,
   size = NULL,
   color = NULL,
   bold = NULL,
   italic = NULL,
-  ...,
   .base = NULL,
   .disallowed = character(0)
 )
 }
 \arguments{
+\item{...}{Additional named options; unknown names raise a
+\code{topictable_error_options} error.}
+
 \item{face}{Font family name(s): \code{NULL} or \code{NA} (default: \code{NULL}), or a
 non-empty character vector of non-blank font family names (fallback order).}
 
@@ -31,9 +34,6 @@ accepted by \code{\link[=topictable_color]{topictable_color()}}, or a \code{"top
 
 \item{italic}{Italic style: \code{NULL} or \code{NA} (default: \code{NULL}), \code{TRUE}, or
 \code{FALSE}.}
-
-\item{...}{Additional named options; unknown names raise a
-\code{topictable_error_options} error.}
 
 \item{.base}{Optional base \code{"topictable_options_font"} object or named list
 whose settings are inherited before applying explicit arguments.}

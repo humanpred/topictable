@@ -5,16 +5,19 @@
 \title{Rule styling options}
 \usage{
 topictable_options_rule(
+  ...,
   show = NULL,
   width = NULL,
   color = NULL,
   style = NULL,
-  ...,
   .base = NULL,
   .disallowed = character(0)
 )
 }
 \arguments{
+\item{...}{Additional named options; unknown names raise a
+\code{topictable_error_options} error.}
+
 \item{show}{Whether to draw the rule: \code{NULL} or \code{NA} (default: \code{NULL},
 unset / inherit), \code{TRUE}, or \code{FALSE}.}
 
@@ -28,9 +31,6 @@ accepted by \code{\link[=topictable_color]{topictable_color()}}, or a \code{"top
 
 \item{style}{Line dash style: \code{NULL} or \code{NA} (default: \code{NULL}), \code{"solid"},
 \code{"dashed"}, or \code{"dotted"}.}
-
-\item{...}{Additional named options; unknown names raise a
-\code{topictable_error_options} error.}
 
 \item{.base}{Optional base \code{"topictable_options_rule"} object or named list
 whose settings are inherited before applying explicit arguments.}

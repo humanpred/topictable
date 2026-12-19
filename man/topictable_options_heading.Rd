@@ -5,17 +5,20 @@
 \title{Topic heading-line options}
 \usage{
 topictable_options_heading(
+  ...,
   repeating = TRUE,
   sep = ", ",
   font = NULL,
   fill = NULL,
   align = NULL,
-  ...,
   .base = NULL,
   .disallowed = character(0)
 )
 }
 \arguments{
+\item{...}{Flattened child options such as \code{font_italic}, \code{fill_color}, or
+\code{align_horizontal}.}
+
 \item{repeating}{Whether the active topic heading line repeats at the top of
 continuation pages (default: \code{TRUE}).}
 
@@ -34,9 +37,6 @@ a named list, or \code{NULL} for slot defaults (\code{bold = TRUE}, other fields
 \code{vertical} disallowed): a \code{\link[=topictable_options_align]{topictable_options_align()}} object, a named
 list, a horizontal alignment shorthand, or \code{NULL} for slot defaults
 (\code{horizontal = "left"}).}
-
-\item{...}{Flattened child options such as \code{font_italic}, \code{fill_color}, or
-\code{align_horizontal}.}
 
 \item{.base}{Optional base \code{"topictable_options_heading"} object or named
 list.}

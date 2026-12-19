@@ -5,16 +5,19 @@
 \title{Special column styling options}
 \usage{
 topictable_options_column(
+  ...,
   rule = NULL,
   font = NULL,
   fill = NULL,
   align = NULL,
-  ...,
   .base = NULL,
   .disallowed = character(0)
 )
 }
 \arguments{
+\item{...}{Flattened child options such as \code{rule_width}, \code{font_bold},
+\code{fill_color}, or \code{align_vertical}.}
+
 \item{rule}{Vertical separator rule options: a \code{\link[=topictable_options_rule]{topictable_options_rule()}}
 object, a named list, a logical shorthand for \code{show}, or \code{NULL} for slot
 defaults (all \code{NULL} standalone; \code{show = TRUE} inside \code{header$column};
@@ -32,9 +35,6 @@ inside \code{topic$column}).}
 \code{\link[=topictable_options_align]{topictable_options_align()}} object, a named list, a horizontal alignment
 shorthand, or \code{NULL} for slot defaults (all \code{NULL} standalone;
 \code{horizontal = "left"} inside \code{topic$column}).}
-
-\item{...}{Flattened child options such as \code{rule_width}, \code{font_bold},
-\code{fill_color}, or \code{align_vertical}.}
 
 \item{.base}{Optional base \code{"topictable_options_column"} object or named
 list.}

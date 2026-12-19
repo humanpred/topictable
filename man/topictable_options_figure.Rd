@@ -5,15 +5,18 @@
 \title{Quarto table figure options}
 \usage{
 topictable_options_figure(
+  ...,
   breakable = TRUE,
   caption_sticky = TRUE,
   caption_position = "top",
-  ...,
   .base = NULL,
   .disallowed = character(0)
 )
 }
 \arguments{
+\item{...}{Additional named options; unknown names raise a
+\code{topictable_error_options} error.}
+
 \item{breakable}{Whether table figures are allowed to break across pages
 (default: \code{TRUE}).}
 
@@ -22,9 +25,6 @@ of the table across page breaks (default: \code{TRUE}).}
 
 \item{caption_position}{Caption placement selector: \code{"top"} (default) or
 \code{"bottom"}.}
-
-\item{...}{Additional named options; unknown names raise a
-\code{topictable_error_options} error.}
 
 \item{.base}{Optional base \code{"topictable_options_figure"} object or named
 list.}

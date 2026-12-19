@@ -1,17 +1,3 @@
-# Pattern matching characters that display no visible glyph (ASCII/Unicode
-# whitespace, control characters, and format characters).
-.option_blank_chars <- "[\\s\\p{Z}\\p{Cc}\\p{Cf}]"
-
-# Test whether a character vector's elements contain no visible characters.
-.is_blank_string <- function(x) {
-  !nzchar(.trim_blank(x))
-}
-
-# Remove leading and trailing invisible/blank characters from strings.
-.trim_blank <- function(x) {
-  gsub(sprintf("^%s+|%s+$", .option_blank_chars, .option_blank_chars), "", x, perl = TRUE)
-}
-
 # Test whether a value represents the uniform "unset" sentinel (`NULL` or a
 # plain scalar `NA`, excluding `NaN` and S3 objects).
 .is_unset <- function(x) {
@@ -27,21 +13,6 @@
 # Test whether `x` is a plain (non-S3) R list.
 .is_plain_list <- function(x) {
   is.list(x) && !is.object(x)
-}
-
-# Format a finite number cleanly with `.` as decimal mark and no scientific
-# notation or trailing fractional zeros, independent of `options(OutDec)`.
-.format_option_number <- function(x) {
-  if (x == 0) {
-    return("0")
-  }
-  s <- format(x, scientific = FALSE, trim = TRUE, decimal.mark = ".", digits = 12L, drop0trailing = TRUE)
-  s <- sub(",", ".", s, fixed = TRUE)
-  if (grepl("\\.", s)) {
-    s <- sub("0+$", "", s)
-    s <- sub("\\.$", "", s)
-  }
-  s
 }
 
 # Dispatch leaf validation by validator key, attaching error classes for the
@@ -88,7 +59,7 @@
         err_class
       )
     }
-    return(paste0(.format_option_number(as.numeric(unname(x))), "pt"))
+    return(paste0(.format_number(as.numeric(unname(x))), "pt"))
   }
   if (!is.object(x) && is.character(x) && length(x) == 1L && !is.na(x)) {
     raw <- unname(x)
@@ -98,7 +69,7 @@
       unit <- substr(raw, nchar(num_str) + 1L, nchar(raw))
       num <- suppressWarnings(as.numeric(num_str))
       if (!is.na(num) && is.finite(num) && (if (allow_zero) num >= 0 else num > 0)) {
-        return(paste0(.format_option_number(num), unit))
+        return(paste0(.format_number(num), unit))
       }
     }
   }
@@ -210,13 +181,17 @@
   x
 }
 
-# Validate a single finite number in `[0, 1]`.
-.validate_unit_interval <- function(x, arg, err_class) {
+# Validate a single finite number in `[0, 1]` (optional or required).
+.validate_unit_interval <- function(x, arg, err_class, optional = FALSE) {
+  if (optional && .is_unset(x)) {
+    return(NULL)
+  }
   if (!is.object(x) && is.numeric(x) && length(x) == 1L && !is.na(x) &&
       is.finite(x) && x >= 0 && x <= 1) {
     return(as.numeric(unname(x)))
   }
-  topictable_abort(sprintf("`%s` must be a single finite number between 0 and 1.", arg), err_class)
+  prefix <- if (optional) "NULL, NA, or a single finite number" else "a single finite number"
+  topictable_abort(sprintf("`%s` must be %s between 0 and 1.", arg, prefix), err_class)
 }
 
 # Validate `NULL`/`NA` or a single positive finite number.

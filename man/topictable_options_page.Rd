@@ -5,23 +5,23 @@
 \title{Page wrapper options}
 \usage{
 topictable_options_page(
+  ...,
   orientation = "auto",
   limit = NULL,
-  ...,
   .base = NULL,
   .disallowed = character(0)
 )
 }
 \arguments{
+\item{...}{Additional named options; unknown names raise a
+\code{topictable_error_options} error.}
+
 \item{orientation}{Requested page orientation: \code{"auto"} (default),
 \code{"portrait"}, or \code{"landscape"}.}
 
 \item{limit}{Optional positive finite numeric threshold for automatic
 orientation selection, or \code{NULL} / \code{NA} (default: \code{NULL}) for automatic
 behavior.}
-
-\item{...}{Additional named options; unknown names raise a
-\code{topictable_error_options} error.}
 
 \item{.base}{Optional base \code{"topictable_options_page"} object or named list.}
 

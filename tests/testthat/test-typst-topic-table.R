@@ -1740,10 +1740,10 @@ test_that("resolve_typst_header_cols says so when every column is a topic column
 test_that("a text with nothing to show is blank, by one definition", {
   blank <- c("", " ", "	", "
 ", " ", "   ", "  ", "​")
-  expect_identical(.typst_is_blank(blank), rep(TRUE, length(blank)))
-  expect_identical(.typst_is_blank(c("a", " a ", " a", "-", "~", ".")), rep(FALSE, 6))
-  expect_identical(.typst_is_blank(character(0)), logical(0))
-  expect_identical(.typst_trim(c(" a b ", " a b ", " ", "")), c("a b", "a b", "", ""))
+  expect_identical(.is_blank_string(blank), rep(TRUE, length(blank)))
+  expect_identical(.is_blank_string(c("a", " a ", " a", "-", "~", ".")), rep(FALSE, 6))
+  expect_identical(.is_blank_string(character(0)), logical(0))
+  expect_identical(.trim_blank(c(" a b ", " a b ", " ", "")), c("a b", "a b", "", ""))
   # The heading line, the mark and the caption all ask it: a no-break space
   # alone is a blank value and is refused as a mark or a caption.
   expect_identical(.typst_topic_pieces("Part", c("\u00a0", "S1"), labels = FALSE), c("(blank)", "S1"))

@@ -7,6 +7,29 @@
   if (is.null(nms)) character(0) else nms
 }
 
+# Independently count reachable leaf routes from `.option_group_specs` using
+# an explicit stack (separate from `.test_collect_tree_facts()`).
+.test_count_routes_from_specs <- function(specs) {
+  stack <- list(list(group = "root", disallowed = character(0)))
+  total <- 0L
+  while (length(stack) > 0L) {
+    node <- stack[[length(stack)]]
+    stack <- stack[-length(stack)]
+    spec <- specs[[node$group]]
+    allowed_leaves <- setdiff(.test_spec_names(spec$leaves), node$disallowed)
+    total <- total + length(allowed_leaves)
+    allowed_subs <- setdiff(.test_spec_names(spec$subgroups), node$disallowed)
+    for (s in allowed_subs) {
+      sub_spec <- spec$subgroups[[s]]
+      stack[[length(stack) + 1L]] <- list(
+        group = sub_spec$group,
+        disallowed = sub_spec$disallowed
+      )
+    }
+  }
+  total
+}
+
 .test_collect_tree_facts <- function(group = "root", path = character(0),
                                      disallowed = character(0),
                                      visited = character(0)) {
@@ -314,15 +337,90 @@
 # Pick an override guaranteed to differ from `default_val` for route testing.
 .test_route_override <- function(validator, default_val) {
   spec <- .test_valid_case_for_validator(validator)
+  bad <- spec$invalid[[1L]]
+  for (cand in spec$invalid) {
+    if (!topictable:::.is_unset(cand)) {
+      bad <- cand
+      break
+    }
+  }
   if (!identical(spec$expected, default_val)) {
-    return(list(raw = spec$raw, expected = spec$expected, bad = spec$invalid[[1L]]))
+    return(list(raw = spec$raw, expected = spec$expected, bad = bad))
   }
   for (alt in spec$extra) {
     if (!identical(alt$expected, default_val)) {
-      return(list(raw = alt$raw, expected = alt$expected, bad = spec$invalid[[1L]]))
+      return(list(raw = alt$raw, expected = alt$expected, bad = bad))
     }
   }
   stop("No distinct override found for validator: ", validator)
+}
+
+# Find the first allowed leaf reachable from `group` (respecting `disallowed`),
+# returning its path, leaf name, validator key, and effective default.
+.test_first_allowed_leaf <- function(group, disallowed = character(0),
+                                     slot_defaults = list()) {
+  specs <- topictable:::.option_group_specs
+  spec <- specs[[group]]
+  for (lf in setdiff(.test_spec_names(spec$leaves), disallowed)) {
+    def_val <- if (lf %in% names(slot_defaults)) slot_defaults[[lf]] else spec$defaults[[lf]]
+    return(list(
+      path = lf,
+      leaf = lf,
+      validator = spec$leaves[[lf]],
+      default = def_val
+    ))
+  }
+  for (s in setdiff(.test_spec_names(spec$subgroups), disallowed)) {
+    sub_spec <- spec$subgroups[[s]]
+    child_defaults <- sub_spec$defaults
+    if (s %in% names(slot_defaults) && is.list(slot_defaults[[s]])) {
+      child_defaults <- topictable:::.merge_slot_defaults(child_defaults, slot_defaults[[s]])
+    }
+    found <- .test_first_allowed_leaf(sub_spec$group, sub_spec$disallowed, child_defaults)
+    if (!is.null(found)) {
+      found$path <- c(s, found$path)
+      return(found)
+    }
+  }
+  NULL
+}
+
+# Build valid (nested and flattened) and invalid test lists targeting a direct
+# leaf or subgroup field `fld` of `group`.
+.test_field_case <- function(group, fld) {
+  specs <- topictable:::.option_group_specs
+  spec <- specs[[group]]
+  if (fld %in% .test_spec_names(spec$leaves)) {
+    vname <- spec$leaves[[fld]]
+    ov <- .test_route_override(vname, spec$defaults[[fld]])
+    return(list(
+      path = fld,
+      leaf = fld,
+      raw = ov$raw,
+      expected = ov$expected,
+      bad = ov$bad,
+      valid_nested = stats::setNames(list(ov$raw), fld),
+      valid_flat = stats::setNames(list(ov$raw), fld),
+      bad_nested = stats::setNames(list(ov$bad), fld),
+      bad_flat = stats::setNames(list(ov$bad), fld)
+    ))
+  }
+  sub_spec <- spec$subgroups[[fld]]
+  info <- .test_first_allowed_leaf(sub_spec$group, sub_spec$disallowed, sub_spec$defaults)
+  ov <- .test_route_override(info$validator, info$default)
+  full_path <- c(fld, info$path)
+  flat_key <- paste(full_path, collapse = "_")
+  list(
+    path = full_path,
+    leaf = info$leaf,
+    raw = ov$raw,
+    expected = ov$expected,
+    bad = ov$bad,
+    valid_nested = .test_build_nested_list(full_path, ov$raw),
+    valid_flat = stats::setNames(list(ov$raw), flat_key),
+    bad_nested = .test_build_nested_list(full_path, ov$bad),
+    bad_flat = stats::setNames(list(ov$bad), flat_key)
+  )
 }
 
 # Expected standalone defaults for all 42 distinct (group, leaf) pairs.
@@ -509,9 +607,10 @@ test_that("registry matches exported constructor formals for every group", {
     spec <- specs[[g]]
     fn <- get(spec$constructor, envir = ns)
     expected_formals <- c(
+      "...",
       .test_spec_names(spec$leaves),
       .test_spec_names(spec$subgroups),
-      "...", ".base", ".disallowed"
+      ".base", ".disallowed"
     )
     expect_identical(names(formals(fn)), expected_formals, info = g)
   }
@@ -520,7 +619,7 @@ test_that("registry matches exported constructor formals for every group", {
 test_that("option group tree is acyclic and satisfies prefix-unambiguity invariants", {
   specs <- topictable:::.option_group_specs
   facts <- .test_collect_tree_facts()
-  expect_true(length(facts$routes) > 0L)
+  expect_identical(length(facts$routes), .test_count_routes_from_specs(specs))
 
   for (g in names(specs)) {
     spec <- specs[[g]]
@@ -546,7 +645,10 @@ test_that("enumerating test tables cover 100% of leaves, routes, and disallowed 
   }
 
   facts <- .test_collect_tree_facts()
+  expected_n_routes <- .test_count_routes_from_specs(specs)
 
+  expect_identical(length(facts$routes), expected_n_routes)
+  expect_identical(length(.test_route_defaults), expected_n_routes)
   expect_setequal(names(.test_leaf_defaults), all_leaves)
   expect_setequal(names(.test_route_defaults), names(facts$routes))
   expect_setequal(names(.test_disallowed_values), names(facts$disallowed_slots))
@@ -861,9 +963,19 @@ test_that("scalar and named-vector shorthands coerce cleanly and enforce disallo
   # String length works as inset shorthand.
   expect_identical(topictable_options(inset = "0.5em")$inset$all, "0.5em")
 
-  # Disallowed shorthands error with topictable_error_disallowed.
-  expect_error(topictable_options(rule = TRUE), class = "topictable_error_disallowed")
-  expect_error(topictable_options(align = "center"), class = "topictable_error_disallowed")
+  # Disallowed shorthands error with topictable_error_disallowed and name where
+  # those options can be set.
+  err_rule <- expect_error(topictable_options(rule = TRUE), class = "topictable_error_disallowed")
+  expect_true(grepl("frame_top", conditionMessage(err_rule), fixed = TRUE))
+  expect_true(grepl("topic_rule", conditionMessage(err_rule), fixed = TRUE))
+
+  err_align <- expect_error(topictable_options(align = "center"), class = "topictable_error_disallowed")
+  expect_true(grepl("align_numeric", conditionMessage(err_align), fixed = TRUE))
+  expect_true(grepl("align_other", conditionMessage(err_align), fixed = TRUE))
+  expect_true(grepl("header_align", conditionMessage(err_align), fixed = TRUE))
+  expect_true(grepl("header_column_align", conditionMessage(err_align), fixed = TRUE))
+  expect_true(grepl("topic_column_align", conditionMessage(err_align), fixed = TRUE))
+  expect_true(grepl("topic_heading_align", conditionMessage(err_align), fixed = TRUE))
 
   # Invalid shorthand types error with topictable_error_options.
   expect_error(topictable_options(topic_rule = 5), class = "topictable_error_options")
@@ -883,11 +995,81 @@ test_that(".base and update() work at leaf, section, and root levels", {
   expect_true(f2$italic)
   expect_identical(update(f1, size = 11, italic = TRUE), f2)
 
-  # Plain list .base enforces .disallowed strictly.
+  # Plain list .base goes through the matching `as_topictable_options*()`
+  # coercer first, so it behaves identically to an object .base: mount-level
+  # disallowed fields on the target constructor are dropped silently after
+  # validation, invalid values error before exclusion, and explicit disallowed
+  # arguments or unknown names error.
+  from_list_font <- topictable_options_font(.disallowed = "face", .base = list(face = "x"))
+  expect_null(from_list_font$face)
+  expect_identical(
+    from_list_font,
+    topictable_options_font(.disallowed = "face", .base = as_topictable_options_font(list(face = "x")))
+  )
+
+  from_list_fill <- topictable_options_fill(
+    .base = list(stripe = "grey95", color = "white"),
+    .disallowed = "stripe"
+  )
+  expect_null(from_list_fill$stripe)
+  expect_identical(from_list_fill$color, topictable_color("white"))
+  expect_identical(
+    from_list_fill,
+    topictable_options_fill(
+      .base = as_topictable_options_fill(list(stripe = "grey95", color = "white")),
+      .disallowed = "stripe"
+    )
+  )
+
+  # A pre-built subgroup object inside a root list .base drops its
+  # mount-disallowed field cleanly, whereas a plain list with a field
+  # disallowed at the root mount errors identically to as_topictable_options().
+  from_list_rule_obj <- topictable_options(
+    .base = list(rule = as_topictable_options_rule(list(show = TRUE, width = 1)))
+  )
+  expect_null(from_list_rule_obj$rule$show)
+  expect_identical(from_list_rule_obj$rule$width, "1pt")
+
   expect_error(
-    topictable_options_fill(.base = list(stripe = "grey95"), .disallowed = "stripe"),
+    topictable_options(.base = list(rule = list(show = TRUE))),
     class = "topictable_error_disallowed"
   )
+  expect_error(
+    as_topictable_options(NULL, .base = list(rule = list(show = TRUE))),
+    class = "topictable_error_disallowed"
+  )
+
+  # Invalid values in a list .base error even when disallowed at the mount.
+  expect_error(
+    topictable_options_font(.disallowed = "face", .base = list(face = 123)),
+    class = "topictable_error_face"
+  )
+  expect_error(
+    topictable_options_fill(.disallowed = "stripe", .base = list(stripe = "not_a_color", color = "white")),
+    class = "topictable_error_stripe"
+  )
+
+  expect_error(
+    topictable_options_font(.disallowed = "face", .base = list(face = "x"), face = "y"),
+    class = "topictable_error_disallowed"
+  )
+  expect_error(
+    topictable_options(.disallowed = "na_text", .base = list(na_text = "--"), na_text = "--"),
+    class = "topictable_error_disallowed"
+  )
+  expect_error(
+    topictable_options(.base = list(bogus = 1)),
+    class = "topictable_error_options"
+  )
+  expect_error(
+    topictable_options(.base = list(rule = list(bogus = 1))),
+    class = "topictable_error_options"
+  )
+  expect_error(
+    topictable_options_font(.disallowed = "face", .base = list(bogus = 1)),
+    class = "topictable_error_options"
+  )
+
   # Plain list .base overridden cleanly by explicit args (nested and flattened).
   o_list_base <- topictable_options(
     .base = list(header_font_face = "Times", header_font_size = 10),
@@ -895,6 +1077,21 @@ test_that(".base and update() work at leaf, section, and root levels", {
   )
   expect_identical(o_list_base$header$font$face, "Arial")
   expect_identical(o_list_base$header$font$size, "10pt")
+
+  # NULL leaf clears that leaf; NULL group resets to slot defaults; explicit
+  # default restores a single leaf without resetting sibling leaves.
+  hf_base <- topictable_options(header_font_face = "Arial", header_font_bold = FALSE)
+  hf_cleared <- update(hf_base, header_font_bold = NULL)
+  expect_null(hf_cleared$header$font$bold)
+  expect_identical(hf_cleared$header$font$face, "Arial")
+
+  hf_reset <- update(hf_base, header_font = NULL)
+  expect_true(hf_reset$header$font$bold)
+  expect_null(hf_reset$header$font$face)
+
+  hf_restored <- update(hf_base, header_font_bold = TRUE)
+  expect_true(hf_restored$header$font$bold)
+  expect_identical(hf_restored$header$font$face, "Arial")
 
   # Section group .base and update() preserve slot defaults and disallowed rules.
   h1 <- topictable_options_header(font_face = "Arial")
@@ -965,6 +1162,118 @@ test_that("as_topictable_options(as.list(x)) round-trips identically", {
   expect_identical(as_topictable_options(NULL, .base = rich), rich)
 })
 
+test_that("as_topictable_options_<group>() generics, round-trips, and list .base parity hold for every group", {
+  specs <- topictable:::.option_group_specs
+  ns <- asNamespace("topictable")
+
+  for (g in names(specs)) {
+    spec <- specs[[g]]
+    ctor <- get(spec$constructor, envir = ns)
+    as_fn <- get(spec$coercer, envir = ns)
+
+    # S3 methods are registered for NULL, list, own class, and default.
+    for (cls in c("NULL", "list", spec$class, "default")) {
+      expect_true(is.function(utils::getS3method(spec$coercer, cls, envir = ns)), info = paste(g, cls))
+    }
+
+    # NULL and empty list return the group's defaults.
+    def_obj <- ctor()
+    expect_identical(as_fn(NULL), def_obj, info = paste("NULL:", g))
+    expect_identical(as_fn(list()), def_obj, info = paste("empty list:", g))
+    expect_identical(as_fn(as.list(def_obj)), def_obj, info = paste("default round-trip:", g))
+
+    # Unsupported types, unnamed lists, unknown names, and wrong group classes error.
+    expect_error(as_fn(123), class = "topictable_error_options")
+    expect_error(as_fn(data.frame(a = 1)), class = "topictable_error_options")
+    expect_error(as_fn(list(1)), class = "topictable_error_options")
+    expect_error(as_fn(list(bogus = 1)), class = "topictable_error_options")
+    wrong_obj <- if (identical(g, "font")) topictable_options_rule() else topictable_options_font()
+    expect_error(as_fn(wrong_obj), class = "topictable_error_options")
+
+    # Enumerate two distinct direct fields of `g` to test coercion, round-trip,
+    # list vs object `.base` parity (with and without `.disallowed`), and
+    # validation before exclusion.
+    all_fields <- c(.test_spec_names(spec$leaves), .test_spec_names(spec$subgroups))
+    fld1 <- all_fields[[1L]]
+    fld2 <- all_fields[[2L]]
+    fc1 <- .test_field_case(g, fld1)
+    fc2 <- .test_field_case(g, fld2)
+
+    two_nested <- c(fc1$valid_nested, fc2$valid_nested)
+    two_flat <- c(fc1$valid_flat, fc2$valid_flat)
+    obj <- do.call(ctor, two_nested)
+
+    # Coercion from nested and flattened lists matches constructor.
+    expect_identical(as_fn(two_nested), obj, info = paste("nested coerce:", g))
+    expect_identical(as_fn(two_flat), obj, info = paste("flat coerce:", g))
+
+    # Self-class method re-validates and catches post-construction mutations.
+    expect_identical(as_fn(obj), obj, info = paste("self re-validate:", g))
+    mut_bad <- .test_set_nested(obj, fc1$path, fc1$bad)
+    err_mut <- expect_error(as_fn(mut_bad), class = paste0("topictable_error_", fc1$leaf))
+    expect_s3_class(err_mut, "topictable_error_options")
+    mut_unknown <- obj
+    mut_unknown$bogus <- 1
+    expect_error(as_fn(mut_unknown), class = "topictable_error_options")
+
+    # Round-trip through as.list().
+    expect_identical(as_fn(as.list(obj)), obj, info = paste("round-trip:", g))
+
+    # `.base = <list>` and `.base = as_topictable_options_<g>(<list>)` match
+    # identically (without and with `.disallowed`).
+    expect_identical(
+      ctor(.base = two_nested),
+      ctor(.base = as_fn(two_nested)),
+      info = paste(".base parity:", g)
+    )
+    expect_identical(
+      ctor(.base = two_flat),
+      ctor(.base = as_fn(two_flat)),
+      info = paste(".base flat parity:", g)
+    )
+
+    dis_from_list <- ctor(.base = two_nested, .disallowed = fld1)
+    dis_from_obj <- ctor(.base = as_fn(two_nested), .disallowed = fld1)
+    expect_identical(dis_from_list, dis_from_obj, info = paste(".base disallowed parity:", g))
+    expect_null(dis_from_list[[fld1]], info = paste(".base disallowed dropped:", g, fld1))
+    expect_identical(
+      .test_get_nested(dis_from_list, fc2$path),
+      fc2$expected,
+      info = paste(".base allowed sibling kept:", g, fld2)
+    )
+
+    # Invalid value in a list `.base` errors even when that field is disallowed
+    # at the mount (validation happens before exclusion).
+    err_bad_base <- expect_error(
+      ctor(.base = fc1$bad_nested, .disallowed = fld1),
+      class = paste0("topictable_error_", fc1$leaf)
+    )
+    expect_s3_class(err_bad_base, "topictable_error_options")
+    expect_s3_class(err_bad_base, "topictable_error")
+  }
+
+  # Also verify every real mount-level disallowed slot in the options tree.
+  facts <- .test_collect_tree_facts()
+  for (d in facts$disallowed_slots) {
+    g <- d$group
+    ctor <- get(specs[[g]]$constructor, envir = ns)
+    as_fn <- get(specs[[g]]$coercer, envir = ns)
+    fc <- .test_field_case(g, d$field)
+
+    from_list <- ctor(.base = fc$valid_nested, .disallowed = d$field)
+    from_obj <- ctor(.base = as_fn(fc$valid_nested), .disallowed = d$field)
+    expect_identical(from_list, from_obj, info = paste("mount .base parity:", d$key))
+    expect_null(from_list[[d$field]], info = paste("mount .base dropped:", d$key))
+
+    err_mount <- expect_error(
+      ctor(.base = fc$bad_nested, .disallowed = d$field),
+      class = paste0("topictable_error_", fc$leaf)
+    )
+    expect_s3_class(err_mount, "topictable_error_options")
+    expect_s3_class(err_mount, "topictable_error")
+  }
+})
+
 test_that(".resolve_table_options merges plain lists onto session default and replaces with object", {
   old_opt <- options(topictable.options = NULL)
   on.exit(options(old_opt), add = TRUE)
@@ -1024,13 +1333,14 @@ test_that(".resolve_table_options merges plain lists onto session default and re
 test_that("format() and print() show compact diffs, defaults, and all = TRUE", {
   def <- topictable_options()
   def_lines <- format(def)
-  expect_identical(def_lines[[1L]], "<topictable_options> (defaults)")
-  expect_true(any(grepl("minus_sign: TRUE", def_lines, fixed = TRUE)))
-  expect_true(any(grepl("Unset (NULL) options omitted", def_lines, fixed = TRUE)))
-  expect_false(any(grepl("na_text: NULL", def_lines, fixed = TRUE)))
+  expect_length(def_lines, 1L)
+  expect_true(grepl("<topictable_options>", def_lines, fixed = TRUE))
+  expect_true(grepl("default", def_lines, fixed = TRUE))
+  expect_true(grepl("print(x, all = TRUE)", def_lines, fixed = TRUE))
 
   all_def <- format(def, all = TRUE)
   expect_identical(all_def[[1L]], "<topictable_options> (defaults)")
+  expect_true(any(grepl("minus_sign: TRUE", all_def, fixed = TRUE)))
   expect_true(any(grepl("na_text: NULL", all_def, fixed = TRUE)))
   expect_false(any(grepl("stripe:", all_def[seq(which(grepl("^  header:$", all_def)), length(all_def))], fixed = TRUE)))
 
@@ -1055,7 +1365,11 @@ test_that("format() and print() show compact diffs, defaults, and all = TRUE", {
 
   # Standalone leaf group printing.
   f_empty <- topictable_options_font()
-  expect_identical(format(f_empty)[[1L]], "<topictable_options_font> (defaults)")
+  f_empty_lines <- format(f_empty)
+  expect_length(f_empty_lines, 1L)
+  expect_true(grepl("<topictable_options_font>", f_empty_lines, fixed = TRUE))
+  expect_true(grepl("print(x, all = TRUE)", f_empty_lines, fixed = TRUE))
+
   f_set <- topictable_options_font(face = "Arial", size = 9)
   f_lines <- format(f_set)
   expect_identical(f_lines[[1L]], "<topictable_options_font> (2 set)")
@@ -1088,11 +1402,23 @@ test_that("numeric lengths and formatting are immune to options(OutDec = ',')", 
 })
 
 test_that("container, name, routing, and metadata errors signal topictable_error_options", {
-  # Unknown options at root and nested levels.
+  # Unknown options and partial formal prefixes (no partial matching because `...` is first).
   expect_error(topictable_options(bogus = 1), class = "topictable_error_options")
   expect_error(topictable_options(header_bogus = 1), class = "topictable_error_options")
   expect_error(topictable_options(header_ = 1), class = "topictable_error_options")
   expect_error(topictable_options_font(bogus = 1), class = "topictable_error_options")
+
+  err_fac <- expect_error(topictable_options_font(fac = "Z"), class = "topictable_error_options")
+  expect_s3_class(err_fac, "topictable_error")
+  expect_true(grepl("Unknown option", conditionMessage(err_fac), fixed = TRUE))
+
+  err_f <- expect_error(topictable_options(f = 1), class = "topictable_error_options")
+  expect_s3_class(err_f, "topictable_error")
+  expect_true(grepl("Unknown option", conditionMessage(err_f), fixed = TRUE))
+
+  err_label <- expect_error(topictable_options_topic(label = "x"), class = "topictable_error_options")
+  expect_s3_class(err_label, "topictable_error")
+  expect_true(grepl("Unknown option", conditionMessage(err_label), fixed = TRUE))
 
   # Unnamed / duplicate / blank names in ... and plain lists.
   expect_error(topictable_options_gutter(1, 2, 3), class = "topictable_error_options")

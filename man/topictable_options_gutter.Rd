@@ -5,14 +5,17 @@
 \title{Cell gutter options}
 \usage{
 topictable_options_gutter(
+  ...,
   column = NULL,
   row = NULL,
-  ...,
   .base = NULL,
   .disallowed = character(0)
 )
 }
 \arguments{
+\item{...}{Additional named options; unknown names raise a
+\code{topictable_error_options} error.}
+
 \item{column}{Spacing between columns: \code{NULL} or \code{NA} (default: \code{NULL}), a
 single non-negative finite number in \code{pt}, or a non-negative length string
 with unit \code{pt}, \code{mm}, \code{cm}, \verb{in}, or \code{em}.}
@@ -20,9 +23,6 @@ with unit \code{pt}, \code{mm}, \code{cm}, \verb{in}, or \code{em}.}
 \item{row}{Spacing between rows: \code{NULL} or \code{NA} (default: \code{NULL}), a single
 non-negative finite number in \code{pt}, or a non-negative length string with
 unit \code{pt}, \code{mm}, \code{cm}, \verb{in}, or \code{em}.}
-
-\item{...}{Additional named options; unknown names raise a
-\code{topictable_error_options} error.}
 
 \item{.base}{Optional base \code{"topictable_options_gutter"} object or named
 list whose settings are inherited before applying explicit arguments.}

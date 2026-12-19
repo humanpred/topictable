@@ -5,6 +5,7 @@
 \title{Column header options}
 \usage{
 topictable_options_header(
+  ...,
   repeating = TRUE,
   font = NULL,
   fill = NULL,
@@ -12,12 +13,14 @@ topictable_options_header(
   inset = NULL,
   rule = NULL,
   column = NULL,
-  ...,
   .base = NULL,
   .disallowed = character(0)
 )
 }
 \arguments{
+\item{...}{Flattened child options such as \code{font_face}, \code{fill_color},
+\code{rule_width}, or \code{column_rule_width}.}
+
 \item{repeating}{Whether the column header repeats at the top of each page
 (default: \code{TRUE}).}
 
@@ -44,9 +47,6 @@ defaults (all \code{NULL}).}
 \item{column}{Row-header column styling (\code{header_cols}): a
 \code{\link[=topictable_options_column]{topictable_options_column()}} object, a named list, or \code{NULL} for slot
 defaults (\code{rule$show = TRUE}, other fields \code{NULL}).}
-
-\item{...}{Flattened child options such as \code{font_face}, \code{fill_color},
-\code{rule_width}, or \code{column_rule_width}.}
 
 \item{.base}{Optional base \code{"topictable_options_header"} object or named
 list.}

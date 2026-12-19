@@ -5,6 +5,7 @@
 \title{Topic column and group options}
 \usage{
 topictable_options_topic(
+  ...,
   layout = "column",
   labels = FALSE,
   label_sep = ": ",
@@ -16,12 +17,14 @@ topictable_options_topic(
   rule = NULL,
   column = NULL,
   heading = NULL,
-  ...,
   .base = NULL,
   .disallowed = character(0)
 )
 }
 \arguments{
+\item{...}{Flattened child options such as \code{rule_show}, \code{rule_width},
+\code{column_font_italic}, or \code{heading_fill_color}.}
+
 \item{layout}{Where each topic column is shown: \code{"column"} (default),
 \code{"header"}, \code{"auto"}, or a character vector of \code{"header"} and \code{"column"}
 values (unnamed with \code{"header"} before \code{"column"}, or named by topic
@@ -63,9 +66,6 @@ disallowed): a \code{\link[=topictable_options_column]{topictable_options_column
 \code{\link[=topictable_options_heading]{topictable_options_heading()}} object, a named list, or \code{NULL} for slot
 defaults (\code{repeating = TRUE}, \code{sep = ", "}, \code{font$bold = TRUE},
 \code{align$horizontal = "left"}).}
-
-\item{...}{Flattened child options such as \code{rule_show}, \code{rule_width},
-\code{column_font_italic}, or \code{heading_fill_color}.}
 
 \item{.base}{Optional base \code{"topictable_options_topic"} object or named
 list.}

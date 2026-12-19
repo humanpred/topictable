@@ -5,6 +5,7 @@
 \title{Cell inset (padding) options}
 \usage{
 topictable_options_inset(
+  ...,
   all = NULL,
   x = NULL,
   y = NULL,
@@ -12,12 +13,14 @@ topictable_options_inset(
   bottom = NULL,
   left = NULL,
   right = NULL,
-  ...,
   .base = NULL,
   .disallowed = character(0)
 )
 }
 \arguments{
+\item{...}{Additional named options; unknown names raise a
+\code{topictable_error_options} error.}
+
 \item{all}{Uniform padding on all sides: \code{NULL} or \code{NA} (default: \code{NULL}),
 a single non-negative finite number in \code{pt}, or a non-negative length
 string with unit \code{pt}, \code{mm}, \code{cm}, \verb{in}, or \code{em}.}
@@ -39,9 +42,6 @@ non-negative length.}
 
 \item{right}{Right padding: \code{NULL} or \code{NA} (default: \code{NULL}), or a
 non-negative length.}
-
-\item{...}{Additional named options; unknown names raise a
-\code{topictable_error_options} error.}
 
 \item{.base}{Optional base \code{"topictable_options_inset"} object or named list
 whose settings are inherited before applying explicit arguments.}

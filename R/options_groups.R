@@ -1,11 +1,54 @@
+# Coerce a logical scalar shorthand to `list(show = ...)`.
+.shorthand_rule <- function(val, full_name) {
+  if (!is.object(val) && is.logical(val) && length(val) == 1L && !is.na(val)) {
+    return(list(show = unname(val)))
+  }
+  NULL
+}
+
+# Coerce a color string or `"topictable_color"` shorthand to `list(color = ...)`.
+.shorthand_fill <- function(val, full_name) {
+  if (inherits(val, "topictable_color") ||
+      (!is.object(val) && is.character(val) && length(val) == 1L && !is.na(val))) {
+    return(list(color = val))
+  }
+  NULL
+}
+
+# Coerce a horizontal alignment string shorthand to `list(horizontal = ...)`.
+.shorthand_align <- function(val, full_name) {
+  if (!is.object(val) && is.character(val) && length(val) == 1L && !is.na(val)) {
+    return(list(horizontal = unname(val)))
+  }
+  NULL
+}
+
+# Coerce an unnamed scalar length to `list(all = ...)` or a named length vector
+# to a named list of inset sides.
+.shorthand_inset <- function(val, full_name) {
+  if (!is.object(val) && (is.numeric(val) || is.character(val))) {
+    if (is.null(names(val)) && length(val) == 1L) {
+      return(list(all = unname(val)))
+    }
+    if (!is.null(names(val)) && length(val) >= 1L) {
+      lst <- as.list(val)
+      .validate_option_names(lst, full_name)
+      return(lst)
+    }
+  }
+  NULL
+}
+
 # Single specification table for all 14 option groups (6 reusable leaf groups,
 # 7 section groups, and the root). Each entry declares its S3 class, exported
-# constructor name, leaf validator keys, standalone defaults, and child
-# subgroups with slot-level default overrides and disallowed keys.
+# constructor and coercer names, leaf validator keys, standalone defaults,
+# optional scalar or vector shorthand coercion, and child subgroups with
+# slot-level default overrides and disallowed keys.
 .option_group_specs <- list(
   rule = list(
     class = "topictable_options_rule",
     constructor = "topictable_options_rule",
+    coercer = "as_topictable_options_rule",
     leaves = c(
       show = "opt_flag",
       width = "pos_length",
@@ -18,11 +61,16 @@
       color = NULL,
       style = NULL
     ),
+    shorthand = list(
+      coerce = .shorthand_rule,
+      expected = "a single TRUE/FALSE"
+    ),
     subgroups = list()
   ),
   font = list(
     class = "topictable_options_font",
     constructor = "topictable_options_font",
+    coercer = "as_topictable_options_font",
     leaves = c(
       face = "font_face",
       size = "pos_length",
@@ -42,6 +90,7 @@
   fill = list(
     class = "topictable_options_fill",
     constructor = "topictable_options_fill",
+    coercer = "as_topictable_options_fill",
     leaves = c(
       color = "color",
       stripe = "color"
@@ -50,11 +99,16 @@
       color = NULL,
       stripe = NULL
     ),
+    shorthand = list(
+      coerce = .shorthand_fill,
+      expected = "a single color"
+    ),
     subgroups = list()
   ),
   align = list(
     class = "topictable_options_align",
     constructor = "topictable_options_align",
+    coercer = "as_topictable_options_align",
     leaves = c(
       numeric = "halign",
       other = "halign",
@@ -67,11 +121,16 @@
       horizontal = NULL,
       vertical = NULL
     ),
+    shorthand = list(
+      coerce = .shorthand_align,
+      expected = "a single alignment string"
+    ),
     subgroups = list()
   ),
   inset = list(
     class = "topictable_options_inset",
     constructor = "topictable_options_inset",
+    coercer = "as_topictable_options_inset",
     leaves = c(
       all = "nonneg_length",
       x = "nonneg_length",
@@ -90,11 +149,16 @@
       left = NULL,
       right = NULL
     ),
+    shorthand = list(
+      coerce = .shorthand_inset,
+      expected = "a single length, or a named length vector"
+    ),
     subgroups = list()
   ),
   gutter = list(
     class = "topictable_options_gutter",
     constructor = "topictable_options_gutter",
+    coercer = "as_topictable_options_gutter",
     leaves = c(
       column = "nonneg_length",
       row = "nonneg_length"
@@ -108,6 +172,7 @@
   frame = list(
     class = "topictable_options_frame",
     constructor = "topictable_options_frame",
+    coercer = "as_topictable_options_frame",
     leaves = character(0),
     defaults = list(),
     subgroups = list(
@@ -118,6 +183,7 @@
   column = list(
     class = "topictable_options_column",
     constructor = "topictable_options_column",
+    coercer = "as_topictable_options_column",
     leaves = character(0),
     defaults = list(),
     subgroups = list(
@@ -130,6 +196,7 @@
   header = list(
     class = "topictable_options_header",
     constructor = "topictable_options_header",
+    coercer = "as_topictable_options_header",
     leaves = c(
       repeating = "flag"
     ),
@@ -148,6 +215,7 @@
   heading = list(
     class = "topictable_options_heading",
     constructor = "topictable_options_heading",
+    coercer = "as_topictable_options_heading",
     leaves = c(
       repeating = "flag",
       sep = "text"
@@ -165,6 +233,7 @@
   topic = list(
     class = "topictable_options_topic",
     constructor = "topictable_options_topic",
+    coercer = "as_topictable_options_topic",
     leaves = c(
       layout = "topic_layout",
       labels = "flag",
@@ -198,6 +267,7 @@
   page = list(
     class = "topictable_options_page",
     constructor = "topictable_options_page",
+    coercer = "as_topictable_options_page",
     leaves = c(
       orientation = "page_orientation",
       limit = "pos_number"
@@ -211,6 +281,7 @@
   figure = list(
     class = "topictable_options_figure",
     constructor = "topictable_options_figure",
+    coercer = "as_topictable_options_figure",
     leaves = c(
       breakable = "flag",
       caption_sticky = "flag",
@@ -226,6 +297,7 @@
   root = list(
     class = "topictable_options",
     constructor = "topictable_options",
+    coercer = "as_topictable_options",
     leaves = c(
       na_text = "opt_text",
       minus_sign = "flag"
@@ -287,8 +359,8 @@
 #' topictable_options_rule(width = 0.5, color = "grey60")
 #' topictable_options_rule(show = TRUE, style = "dashed")
 #' @export
-topictable_options_rule <- function(show = NULL, width = NULL, color = NULL,
-                                    style = NULL, ..., .base = NULL,
+topictable_options_rule <- function(..., show = NULL, width = NULL,
+                                    color = NULL, style = NULL, .base = NULL,
                                     .disallowed = character(0)) {
   .options_group_entry("rule", match.call(), environment(), list(...), .base, .disallowed)
 }
@@ -324,8 +396,8 @@ topictable_options_rule <- function(show = NULL, width = NULL, color = NULL,
 #' topictable_options_font(face = "Arial", size = 9)
 #' topictable_options_font(bold = TRUE, color = "#1f2937")
 #' @export
-topictable_options_font <- function(face = NULL, size = NULL, color = NULL,
-                                    bold = NULL, italic = NULL, ...,
+topictable_options_font <- function(..., face = NULL, size = NULL,
+                                    color = NULL, bold = NULL, italic = NULL,
                                     .base = NULL, .disallowed = character(0)) {
   .options_group_entry("font", match.call(), environment(), list(...), .base, .disallowed)
 }
@@ -362,7 +434,7 @@ topictable_options_font <- function(face = NULL, size = NULL, color = NULL,
 #' topictable_options_fill(color = "white", stripe = "grey95")
 #' topictable_options_fill(color = topictable_color("steelblue", alpha = 0.1))
 #' @export
-topictable_options_fill <- function(color = NULL, stripe = NULL, ...,
+topictable_options_fill <- function(..., color = NULL, stripe = NULL,
                                     .base = NULL, .disallowed = character(0)) {
   .options_group_entry("fill", match.call(), environment(), list(...), .base, .disallowed)
 }
@@ -398,8 +470,8 @@ topictable_options_fill <- function(color = NULL, stripe = NULL, ...,
 #' topictable_options_align(numeric = "right", other = "left")
 #' topictable_options_align(horizontal = "center", vertical = "middle")
 #' @export
-topictable_options_align <- function(numeric = NULL, other = NULL,
-                                     horizontal = NULL, vertical = NULL, ...,
+topictable_options_align <- function(..., numeric = NULL, other = NULL,
+                                     horizontal = NULL, vertical = NULL,
                                      .base = NULL, .disallowed = character(0)) {
   .options_group_entry("align", match.call(), environment(), list(...), .base, .disallowed)
 }
@@ -442,9 +514,9 @@ topictable_options_align <- function(numeric = NULL, other = NULL,
 #' topictable_options_inset(all = 4)
 #' topictable_options_inset(x = 6, y = "3pt")
 #' @export
-topictable_options_inset <- function(all = NULL, x = NULL, y = NULL,
+topictable_options_inset <- function(..., all = NULL, x = NULL, y = NULL,
                                      top = NULL, bottom = NULL, left = NULL,
-                                     right = NULL, ..., .base = NULL,
+                                     right = NULL, .base = NULL,
                                      .disallowed = character(0)) {
   .options_group_entry("inset", match.call(), environment(), list(...), .base, .disallowed)
 }
@@ -472,7 +544,7 @@ topictable_options_inset <- function(all = NULL, x = NULL, y = NULL,
 #' @examples
 #' topictable_options_gutter(column = 4, row = 2)
 #' @export
-topictable_options_gutter <- function(column = NULL, row = NULL, ...,
+topictable_options_gutter <- function(..., column = NULL, row = NULL,
                                       .base = NULL, .disallowed = character(0)) {
   .options_group_entry("gutter", match.call(), environment(), list(...), .base, .disallowed)
 }
@@ -499,7 +571,7 @@ topictable_options_gutter <- function(column = NULL, row = NULL, ...,
 #' topictable_options_frame()
 #' topictable_options_frame(top_width = 1.2, bottom = FALSE)
 #' @export
-topictable_options_frame <- function(top = NULL, bottom = NULL, ...,
+topictable_options_frame <- function(..., top = NULL, bottom = NULL,
                                      .base = NULL, .disallowed = character(0)) {
   .options_group_entry("frame", match.call(), environment(), list(...), .base, .disallowed)
 }
@@ -536,8 +608,8 @@ topictable_options_frame <- function(top = NULL, bottom = NULL, ...,
 #' @examples
 #' topictable_options_column(font_bold = TRUE, rule_width = 1)
 #' @export
-topictable_options_column <- function(rule = NULL, font = NULL, fill = NULL,
-                                      align = NULL, ..., .base = NULL,
+topictable_options_column <- function(..., rule = NULL, font = NULL,
+                                      fill = NULL, align = NULL, .base = NULL,
                                       .disallowed = character(0)) {
   .options_group_entry("column", match.call(), environment(), list(...), .base, .disallowed)
 }
@@ -579,9 +651,9 @@ topictable_options_column <- function(rule = NULL, font = NULL, fill = NULL,
 #' topictable_options_header()
 #' topictable_options_header(fill = "grey95", column_rule_width = 1)
 #' @export
-topictable_options_header <- function(repeating = TRUE, font = NULL,
+topictable_options_header <- function(..., repeating = TRUE, font = NULL,
                                       fill = NULL, align = NULL, inset = NULL,
-                                      rule = NULL, column = NULL, ...,
+                                      rule = NULL, column = NULL,
                                       .base = NULL, .disallowed = character(0)) {
   .options_group_entry("header", match.call(), environment(), list(...), .base, .disallowed)
 }
@@ -618,9 +690,9 @@ topictable_options_header <- function(repeating = TRUE, font = NULL,
 #' topictable_options_heading()
 #' topictable_options_heading(sep = " | ", fill = "grey95")
 #' @export
-topictable_options_heading <- function(repeating = TRUE, sep = ", ",
+topictable_options_heading <- function(..., repeating = TRUE, sep = ", ",
                                        font = NULL, fill = NULL, align = NULL,
-                                       ..., .base = NULL,
+                                       .base = NULL,
                                        .disallowed = character(0)) {
   .options_group_entry("heading", match.call(), environment(), list(...), .base, .disallowed)
 }
@@ -674,7 +746,7 @@ topictable_options_heading <- function(repeating = TRUE, sep = ", ",
 #' topictable_options_topic()
 #' topictable_options_topic(layout = "auto", rule = TRUE, continued = NULL)
 #' @export
-topictable_options_topic <- function(layout = "column", labels = FALSE,
+topictable_options_topic <- function(..., layout = "column", labels = FALSE,
                                      label_sep = ": ",
                                      continued = "(continued)",
                                      missing_text = "(missing)",
@@ -682,7 +754,7 @@ topictable_options_topic <- function(layout = "column", labels = FALSE,
                                      keep_groups = TRUE,
                                      keep_groups_min_fill = 0.5,
                                      rule = NULL, column = NULL,
-                                     heading = NULL, ..., .base = NULL,
+                                     heading = NULL, .base = NULL,
                                      .disallowed = character(0)) {
   .options_group_entry("topic", match.call(), environment(), list(...), .base, .disallowed)
 }
@@ -708,7 +780,7 @@ topictable_options_topic <- function(layout = "column", labels = FALSE,
 #' topictable_options_page()
 #' topictable_options_page(orientation = "landscape")
 #' @export
-topictable_options_page <- function(orientation = "auto", limit = NULL, ...,
+topictable_options_page <- function(..., orientation = "auto", limit = NULL,
                                     .base = NULL, .disallowed = character(0)) {
   .options_group_entry("page", match.call(), environment(), list(...), .base, .disallowed)
 }
@@ -736,9 +808,89 @@ topictable_options_page <- function(orientation = "auto", limit = NULL, ...,
 #' topictable_options_figure()
 #' topictable_options_figure(caption_position = "bottom")
 #' @export
-topictable_options_figure <- function(breakable = TRUE, caption_sticky = TRUE,
-                                      caption_position = "top", ...,
+topictable_options_figure <- function(..., breakable = TRUE,
+                                      caption_sticky = TRUE,
+                                      caption_position = "top",
                                       .base = NULL,
                                       .disallowed = character(0)) {
   .options_group_entry("figure", match.call(), environment(), list(...), .base, .disallowed)
 }
+
+#' Coerce a list or object to a `topictable` option group
+#'
+#' S3 generics converting `NULL` (group defaults), an existing object of the
+#' target option-group class (re-validated), or a plain named list (nested,
+#' flattened, or mixed) into the corresponding `"topictable_options_group"`
+#' object.
+#'
+#' Coercion builds and validates every field of the target group without
+#' applying top-level `.disallowed` exclusions (exclusions belong to the slot
+#' where a group is mounted, not to the group itself). Plain-list `.base`
+#' arguments passed to option constructors are coerced through the matching
+#' `as_topictable_options_*()` generic first, so invalid values always error
+#' before any mount-level exclusions drop disallowed fields.
+#'
+#' @param x `NULL`, an existing option-group object of the matching class, or a
+#'   plain named list of options (nested, flattened, or mixed).
+#' @param ... Additional arguments passed to S3 methods (currently unused).
+#' @returns A validated option-group object of the matching class inheriting
+#'   from `"topictable_options_group"`.
+#' @seealso [as_topictable_options()] for the root options tree.
+#' @examples
+#' as_topictable_options_font(list(face = "Arial", size = 9))
+#' as_topictable_options_fill(list(color = "white", stripe = "grey95"))
+#' as_topictable_options_rule(NULL)
+#'
+#' f <- topictable_options_font(face = "Arial", size = 9)
+#' identical(as_topictable_options_font(as.list(f)), f)
+#' @rdname as_topictable_options_group
+#' @export
+as_topictable_options_rule <- function(x, ...) UseMethod("as_topictable_options_rule")
+
+#' @rdname as_topictable_options_group
+#' @export
+as_topictable_options_font <- function(x, ...) UseMethod("as_topictable_options_font")
+
+#' @rdname as_topictable_options_group
+#' @export
+as_topictable_options_fill <- function(x, ...) UseMethod("as_topictable_options_fill")
+
+#' @rdname as_topictable_options_group
+#' @export
+as_topictable_options_align <- function(x, ...) UseMethod("as_topictable_options_align")
+
+#' @rdname as_topictable_options_group
+#' @export
+as_topictable_options_inset <- function(x, ...) UseMethod("as_topictable_options_inset")
+
+#' @rdname as_topictable_options_group
+#' @export
+as_topictable_options_gutter <- function(x, ...) UseMethod("as_topictable_options_gutter")
+
+#' @rdname as_topictable_options_group
+#' @export
+as_topictable_options_frame <- function(x, ...) UseMethod("as_topictable_options_frame")
+
+#' @rdname as_topictable_options_group
+#' @export
+as_topictable_options_column <- function(x, ...) UseMethod("as_topictable_options_column")
+
+#' @rdname as_topictable_options_group
+#' @export
+as_topictable_options_header <- function(x, ...) UseMethod("as_topictable_options_header")
+
+#' @rdname as_topictable_options_group
+#' @export
+as_topictable_options_heading <- function(x, ...) UseMethod("as_topictable_options_heading")
+
+#' @rdname as_topictable_options_group
+#' @export
+as_topictable_options_topic <- function(x, ...) UseMethod("as_topictable_options_topic")
+
+#' @rdname as_topictable_options_group
+#' @export
+as_topictable_options_page <- function(x, ...) UseMethod("as_topictable_options_page")
+
+#' @rdname as_topictable_options_group
+#' @export
+as_topictable_options_figure <- function(x, ...) UseMethod("as_topictable_options_figure")

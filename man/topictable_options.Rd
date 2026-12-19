@@ -5,6 +5,7 @@
 \title{Create a complete \code{topictable} options tree}
 \usage{
 topictable_options(
+  ...,
   na_text = NULL,
   minus_sign = TRUE,
   rule = NULL,
@@ -19,12 +20,15 @@ topictable_options(
   topic = NULL,
   page = NULL,
   figure = NULL,
-  ...,
   .base = NULL,
   .disallowed = character(0)
 )
 }
 \arguments{
+\item{...}{Flattened options routed by subgroup prefix (for example
+\code{font_face = "Arial"}, \code{topic_rule = TRUE}, \code{header_column_rule_width = 1}).
+Placed first so option names are matched exactly without partial matching.}
+
 \item{na_text}{Display text for \code{NA} body cells: \code{NULL} or \code{NA} (default:
 \code{NULL}, empty cell), or a single non-blank string.}
 
@@ -85,11 +89,9 @@ object, a named list, or \code{NULL} for defaults (\code{orientation = "auto"},
 object, a named list, or \code{NULL} for defaults (\code{breakable = TRUE},
 \code{caption_sticky = TRUE}, \code{caption_position = "top"}).}
 
-\item{...}{Flattened options routed by subgroup prefix (for example
-\code{font_face = "Arial"}, \code{topic_rule = TRUE}, \code{header_column_rule_width = 1}).}
-
 \item{.base}{Optional base \code{"topictable_options"} object or named list whose
-values are inherited before applying explicit arguments.}
+values are inherited before applying explicit arguments. Disallowed options
+present in \code{.base} are ignored.}
 
 \item{.disallowed}{Character vector of root option or subgroup names
 disallowed in this call (default: \code{character(0)}).}
@@ -109,8 +111,14 @@ named lists, as scalar shorthands (such as \code{topic_rule = TRUE} or
 \details{
 When the same option is specified at multiple levels (for example inside a
 nested group object and again as a flattened argument in an outer call), the
-outermost call always wins, including when the outer call passes an explicit
-\code{NULL} to clear a leaf or reset a subgroup.
+outermost call always wins. Passing \code{NULL} (or \code{NA}) for a nullable leaf
+clears that leaf to \code{NULL} (unset / inherit), while passing \code{NULL} for a
+subgroup (such as \code{header_font = NULL} or \code{header = NULL}) resets that
+subgroup to its slot defaults (for example, \code{header_font = NULL} restores
+\code{header$font$bold = TRUE} and clears the other header font fields). To
+restore a single leaf to its default without resetting sibling leaves in its
+group, pass its default value explicitly (for example
+\code{header_font_bold = TRUE}).
 
 Session-wide defaults can be configured with
 \code{options(topictable.options = topictable_options(...))} (or a plain named
@@ -122,8 +130,19 @@ topictable_options(font_face = "Arial", font_size = 9, topic_rule = TRUE)
 
 house <- topictable_options(
   font = topictable_options_font(face = "Arial", size = 9.5),
+  header_font_face = "Arial",
+  header_font_bold = FALSE,
   header_fill = "grey95",
   header_column_rule_width = 1
 )
 update(house, font_size = 8.5, topic_rule = TRUE)
+
+# Clear a single leaf with NULL (unset / inherit):
+update(house, header_font_bold = NULL)
+
+# Reset a whole subgroup back to its slot defaults:
+update(house, header_font = NULL)
+
+# Restore one leaf to its default without resetting sibling leaves:
+update(house, header_font_bold = TRUE)
 }

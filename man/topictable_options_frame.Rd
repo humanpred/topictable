@@ -5,14 +5,17 @@
 \title{Table frame rule options}
 \usage{
 topictable_options_frame(
+  ...,
   top = NULL,
   bottom = NULL,
-  ...,
   .base = NULL,
   .disallowed = character(0)
 )
 }
 \arguments{
+\item{...}{Flattened child options such as \code{top_width}, \code{top_color},
+\code{bottom_show}, or \code{bottom_style}.}
+
 \item{top}{Top rule options: a \code{\link[=topictable_options_rule]{topictable_options_rule()}} object, a named
 list, a logical shorthand for \code{show}, or \code{NULL} for slot defaults
 (\code{show = TRUE}, other fields \code{NULL}).}
@@ -20,9 +23,6 @@ list, a logical shorthand for \code{show}, or \code{NULL} for slot defaults
 \item{bottom}{Bottom rule options: a \code{\link[=topictable_options_rule]{topictable_options_rule()}} object, a
 named list, a logical shorthand for \code{show}, or \code{NULL} for slot defaults
 (\code{show = TRUE}, other fields \code{NULL}).}
-
-\item{...}{Flattened child options such as \code{top_width}, \code{top_color},
-\code{bottom_show}, or \code{bottom_style}.}
 
 \item{.base}{Optional base \code{"topictable_options_frame"} object or named list.}
 

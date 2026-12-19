@@ -5,16 +5,19 @@
 \title{Alignment options}
 \usage{
 topictable_options_align(
+  ...,
   numeric = NULL,
   other = NULL,
   horizontal = NULL,
   vertical = NULL,
-  ...,
   .base = NULL,
   .disallowed = character(0)
 )
 }
 \arguments{
+\item{...}{Additional named options; unknown names raise a
+\code{topictable_error_options} error.}
+
 \item{numeric}{Default horizontal alignment for numeric data columns:
 \code{NULL} or \code{NA} (default: \code{NULL}), \code{"left"}, \code{"center"}, or \code{"right"}.}
 
@@ -26,9 +29,6 @@ topictable_options_align(
 
 \item{vertical}{Vertical alignment: \code{NULL} or \code{NA} (default: \code{NULL}),
 \code{"top"}, \code{"middle"}, or \code{"bottom"}.}
-
-\item{...}{Additional named options; unknown names raise a
-\code{topictable_error_options} error.}
 
 \item{.base}{Optional base \code{"topictable_options_align"} object or named list
 whose settings are inherited before applying explicit arguments.}

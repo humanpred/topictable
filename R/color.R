@@ -134,24 +134,17 @@ topictable_color <- function(x, alpha = NULL, palette = c("auto", "r", "typst"))
   if (identical(palette, c("auto", "r", "typst"))) {
     return("auto")
   }
-  if (is.object(palette) || !is.character(palette) || length(palette) != 1L ||
-      is.na(palette) || !(palette %in% c("auto", "r", "typst"))) {
-    topictable_abort("`palette` must be \"auto\", \"r\", or \"typst\".", err_class)
-  }
-  unname(palette)
+  .validate_choice(palette, c("auto", "r", "typst"), "palette", err_class, optional = FALSE)
 }
 
 # Validate the `alpha` argument to `topictable_color()`, returning a 2-digit
 # lowercase hex byte or `NULL` when unset.
 .validate_color_alpha <- function(alpha, err_class) {
-  if (.is_unset(alpha)) {
+  val <- .validate_unit_interval(alpha, "alpha", err_class, optional = TRUE)
+  if (is.null(val)) {
     return(NULL)
   }
-  if (is.object(alpha) || !is.numeric(alpha) || length(alpha) != 1L ||
-      is.na(alpha) || !is.finite(alpha) || alpha < 0 || alpha > 1) {
-    topictable_abort("`alpha` must be NULL, NA, or a single finite number between 0 and 1.", err_class)
-  }
-  sprintf("%02x", as.integer(round(alpha * 255)))
+  sprintf("%02x", as.integer(round(val * 255)))
 }
 
 # Parse a non-blank color string into a lowercase `#rrggbbaa` string.
@@ -248,7 +241,20 @@ topictable_color <- function(x, alpha = NULL, palette = c("auto", "r", "typst"))
 # @returns A single Typst color expression string.
 # @keywords internal
 .typst_color <- function(col) {
-  sprintf("rgb(\"%s\")", as.character(col))
+  sprintf("rgb(%s)", .typst_string(as.character(col)))
+}
+
+# Format a `"topictable_color"` object as `#rrggbbaa` (optionally quoted),
+# appending the original non-hex input name or `luma()` string when present.
+.format_color_display <- function(x, quote_hex = FALSE) {
+  hex <- as.character(x)
+  hex_disp <- if (quote_hex) encodeString(hex, quote = "\"") else hex
+  inp <- attr(x, "input")
+  if (!is.null(inp) && is.character(inp) && length(inp) == 1L && !is.na(inp) &&
+      !startsWith(inp, "#") && !identical(tolower(inp), hex)) {
+    return(sprintf("%s (%s)", hex_disp, encodeString(inp, quote = "\"")))
+  }
+  hex_disp
 }
 
 #' Format, print, and convert a `topictable_color`
@@ -278,13 +284,7 @@ as.character.topictable_color <- function(x, ...) {
 #' @rdname as.character.topictable_color
 #' @export
 format.topictable_color <- function(x, ...) {
-  hex <- as.character(x)
-  inp <- attr(x, "input")
-  if (!is.null(inp) && is.character(inp) && length(inp) == 1L && !is.na(inp) &&
-      !startsWith(inp, "#") && !identical(tolower(inp), hex)) {
-    return(sprintf("%s (%s)", hex, encodeString(inp, quote = "\"")))
-  }
-  hex
+  .format_color_display(x, quote_hex = FALSE)
 }
 
 #' @rdname as.character.topictable_color

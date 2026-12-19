@@ -5,14 +5,17 @@
 \title{Fill styling options}
 \usage{
 topictable_options_fill(
+  ...,
   color = NULL,
   stripe = NULL,
-  ...,
   .base = NULL,
   .disallowed = character(0)
 )
 }
 \arguments{
+\item{...}{Additional named options; unknown names raise a
+\code{topictable_error_options} error.}
+
 \item{color}{Background fill color: \code{NULL} or \code{NA} (default: \code{NULL}), a
 color string accepted by \code{\link[=topictable_color]{topictable_color()}}, or a \code{"topictable_color"}
 object.}
@@ -20,9 +23,6 @@ object.}
 \item{stripe}{Alternating body-row fill color: \code{NULL} or \code{NA} (default:
 \code{NULL}), a color string accepted by \code{\link[=topictable_color]{topictable_color()}}, or a
 \code{"topictable_color"} object. Allowed only on table-wide \code{fill}.}
-
-\item{...}{Additional named options; unknown names raise a
-\code{topictable_error_options} error.}
 
 \item{.base}{Optional base \code{"topictable_options_fill"} object or named list
 whose settings are inherited before applying explicit arguments.}

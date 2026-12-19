@@ -183,7 +183,7 @@ resolve_typst_page_limit <- function(limit = NULL) {
   if (!is.numeric(limit) || length(limit) != 1 || is.na(limit) || !is.finite(limit) || limit <= 0) {
     topictable_abort("`limit` must be a single positive, finite number.", "page_limit")
   }
-  format(limit, digits = 15, decimal.mark = ".")
+  .format_number(limit)
 }
 
 #' Wrap a sequence of topic tables in a Typst page-orientation decision
@@ -380,7 +380,7 @@ validate_page_labels <- function(labels, n) {
   labels <- lapply(labels, function(lbl) {
     if (is.null(lbl) || (is.atomic(lbl) && length(lbl) == 1 && is.na(lbl))) {
       NULL
-    } else if (is.character(lbl) && length(lbl) == 1 && !.typst_is_blank(lbl)) {
+    } else if (is.character(lbl) && length(lbl) == 1 && !.is_blank_string(lbl)) {
       lbl
     } else {
       topictable_abort("Each element of `labels` must be a non-empty string, NA, or NULL.", "labels")
