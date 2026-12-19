@@ -61,7 +61,7 @@ test_that("topic_table validates every argument at creation time with topictable
   expect_error(topic_table(d, caption = c("a", "b")), class = "topictable_error_caption")
   expect_error(topic_table(d, topic_labels = "yes"), class = "topictable_error_topic_labels")
   expect_error(topic_table(d, topic_cols = "Subject", topic_layout = "bad"), class = "topictable_error_topic_layout")
-  expect_error(topic_table(d, topic_cols = "Subject", topic_continued = NA_character_), class = "topictable_error_topic_continued")
+  expect_error(topic_table(d, topic_cols = "Subject", topic_continued = ""), class = "topictable_error_topic_continued")
   expect_error(topic_table(d, align = "middle"), class = "topictable_error_align")
   expect_error(topic_table(d, widths = c("wide", "auto")), class = "topictable_error_widths")
   expect_error(topic_table(d, header_cols = 5), class = "topictable_error_header_cols")
@@ -109,6 +109,23 @@ test_that("topic_table treats NA and NULL captions as no caption and refuses emp
       "`caption` must have visible text; use NULL or NA for no caption.",
       fixed = TRUE,
       class = "topictable_error_caption"
+    )
+  }
+})
+
+test_that("topic_table treats NA as no mark and refuses empty or blank topic_continued", {
+  d <- data.frame(g = c("A", "A"), v = 1:2)
+  for (none in list(NA, NA_character_, NA_real_)) {
+    tbl <- topic_table(d, "g", topic_continued = none)
+    expect_identical(tbl$topic_continued, "")
+  }
+  expect_identical(topic_table(d, "g", topic_continued = NULL)$topic_continued, "(continued)")
+  for (blank in list("", " ", "\u00a0")) {
+    expect_error(
+      topic_table(d, "g", topic_continued = blank),
+      "`topic_continued` must have visible text; use NA for no mark or NULL for the default.",
+      fixed = TRUE,
+      class = "topictable_error_topic_continued"
     )
   }
 })

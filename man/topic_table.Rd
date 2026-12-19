@@ -43,8 +43,9 @@ shown as a column is named in the column header and does not read it.}
 value for each (named by topic column or in their order, with
 \code{"header"} values first), or \code{"auto"} for all the topic columns.}
 
-\item{topic_continued}{\code{NULL} (the default mark, \code{"(continued)"}), or a
-single string for another continuation mark, or \code{""} for no mark.}
+\item{topic_continued}{\code{NULL} (the default mark, \code{"(continued)"}), \code{NA}
+for no mark, or a single string with visible text for another
+continuation mark. Empty or blank strings are refused.}
 
 \item{align}{\code{NULL} (numeric data columns right-aligned, everything else
 left), or a character vector of \code{"left"}, \code{"right"}, or \code{"center"} for
@@ -139,9 +140,11 @@ tall that it leaves no room for a row under it on a page runs off the
 page.
 }
 
-The continuation mark is "(continued)". \code{topic_continued} gives another,
-as a single string, or \code{""} for no mark: a repeated value is then the
-value alone. The mark costs a table nothing: with the mark every row is
+The continuation mark is "(continued)" (when \code{topic_continued} is \code{NULL},
+the default). \code{topic_continued} gives another, as a single string with
+visible text, or \code{NA} for no mark: a repeated value is then the value
+alone. Empty or blank strings are refused. The mark costs a table nothing:
+with the mark every row is
 as tall, and every page holds the same rows, as without it, and no table
 is refused because of it. (The last point below has the one exception to
 the rows, in a document with rules for rows by their number.)
@@ -173,7 +176,7 @@ without their mark. Where they are wider, a table can ask for room it
 has not: Typst then narrows its columns as it does those of any table
 wider than its place, and a cell can wrap that does not without the
 mark. Nothing is refused or runs out of the table in either case;
-\code{topic_continued = ""} keeps the layout from depending on it.
+\code{topic_continued = NA} keeps the layout from depending on it.
 }
 
 Topic columns and the mark cost compile time, and how much depends on
@@ -187,7 +190,7 @@ measured once more in each of the passes in which Typst lays a document
 out. With every topic column in the heading line the table takes about
 as long as a plain table, and with the mark one and a half to two times
 as long, under either version. A short table differs less.
-\code{topic_continued = ""} avoids the mark's part.
+\code{topic_continued = NA} avoids the mark's part.
 
 The three forms this gives:
 \itemize{

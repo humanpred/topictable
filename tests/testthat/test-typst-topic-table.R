@@ -630,7 +630,7 @@ test_that("topic_table marks a repeated value in a topic column: by default, wit
   expect_identical(custom[-2], default[-2])
   # No mark: a repeated value is the value alone, and the table has no room
   # to ask for: it is only told which of its rows start a page.
-  none <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "subject", topic_continued = "")))
+  none <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "subject", topic_continued = NA)))
   expect_identical(none$defs, c(.typst_topic_shared_defs("", "subject"), .typst_topic_column_defs("([S1], [S2],)", "()")))
   expect_identical(none$data, parts$data)
   expect_identical(none$builder, parts$builder)
@@ -700,7 +700,7 @@ test_that("topic_table marks a repeated heading line: by default, with another m
   expect_identical(custom[-2], default[-2])
   # No mark: the heading line is its text alone, which Typst repeats as it
   # is, and there is no function of its mark.
-  none <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "Part", topic_layout = "header", topic_continued = "")))
+  none <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "Part", topic_layout = "header", topic_continued = NA)))
   expect_identical(none$defs, .typst_topic_shared_defs("", "Part"))
   expect_identical(none$data, parts$data)
   expect_identical(none$call, .typst_topic_call(1L, 1L, marked_lines = FALSE, asks = FALSE, rows = 3L, asked = "header"))
@@ -790,7 +790,7 @@ test_that("topic_table writes a mixed layout as the form with its outermost topi
     topic_cols = topics,
     topic_layout = c("header", "header", "column"),
     topic_labels = TRUE,
-    topic_continued = "",
+    topic_continued = NA,
     header_cols = 1,
     widths = c(Parameter = "3cm", value = "auto")
   )))
@@ -818,13 +818,13 @@ test_that("topic_table writes a mixed layout as the form with its outermost topi
 test_that("a heading line needs a column under it", {
   d <- data.frame(part = "A", subject = "S1")
   expect_error(
-    topic_table(d, topic_cols = c("part", "subject"), topic_layout = "header", topic_continued = ""),
+    topic_table(d, topic_cols = c("part", "subject"), topic_layout = "header", topic_continued = NA),
     regexp = "`topic_layout = \"header\"` needs at least one column that is not a topic column",
     class = "topictable_error_topic_layout"
   )
   # A topic column shown as a column is one.
   parts <- typst_parts(typst_block_lines(topic_table(
-    d, topic_cols = c("part", "subject"), topic_layout = c("header", "column"), topic_continued = ""
+    d, topic_cols = c("part", "subject"), topic_layout = c("header", "column"), topic_continued = NA
   )))
   expect_identical(parts$data[10:12], c("#let topictable-topic-rows = (", "  (1, (0, 0,), ()),", ")"))
   expect_identical(
@@ -836,7 +836,7 @@ test_that("a heading line needs a column under it", {
 test_that("topic_table writes the values of a heading line with their column's name, or as (blank) and (missing)", {
   d <- data.frame(Part = c("A", "A", "A", "B"), Subject = c("", NA, "S_1", "S_1"), value = 1:4)
   parts <- typst_parts(typst_block_lines(topic_table(
-    d, topic_cols = c("Part", "Subject"), topic_layout = "header", topic_continued = ""
+    d, topic_cols = c("Part", "Subject"), topic_layout = "header", topic_continued = NA
   )))
   # A missing and an empty value are two values, and read differently. A
   # row is a group's first also where only the outer value changes.
@@ -856,7 +856,7 @@ test_that("topic_table writes the values of a heading line with their column's n
     )
   )
   labelled <- typst_parts(typst_block_lines(topic_table(
-    d, topic_cols = c("Part", "Subject"), topic_layout = "header", topic_labels = TRUE, topic_continued = ""
+    d, topic_cols = c("Part", "Subject"), topic_layout = "header", topic_labels = TRUE, topic_continued = NA
   )))
   expect_identical(
     labelled$data[7:8],
@@ -873,7 +873,7 @@ test_that("topic_table escapes Typst-significant characters in cell and topic te
   # In a heading line, with its column's name.
   expect_identical(
     typst_parts(typst_block_lines(topic_table(
-      d, topic_cols = "Sub_ject", topic_layout = "header", topic_labels = TRUE, topic_continued = ""
+      d, topic_cols = "Sub_ject", topic_layout = "header", topic_labels = TRUE, topic_continued = NA
     )))$data[6],
     "  ([Sub\\_ject: S1\\*],),"
   )
@@ -896,7 +896,7 @@ test_that("topic_table escapes Typst-significant characters in cell and topic te
 
 test_that("topic_table writes the minus of a numeric column, a topic column among them", {
   d <- data.frame(dose = c(-1.5, -1.5), label = c("-1.5", "a-b"), change = c(-2L, 3L))
-  parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "dose", topic_continued = "")))
+  parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "dose", topic_continued = NA)))
   expect_identical(
     parts$data[c(3, 9:10)],
     c(
@@ -908,7 +908,7 @@ test_that("topic_table writes the minus of a numeric column, a topic column amon
   # The word the column must be wide enough for is the number as shown.
   expect_identical(sum(parts$defs == "  ([\\u{2212}1.5],),"), 1L)
   expect_identical(
-    typst_parts(typst_block_lines(topic_table(d, topic_cols = "dose", topic_layout = "header", topic_continued = "")))$data[6],
+    typst_parts(typst_block_lines(topic_table(d, topic_cols = "dose", topic_layout = "header", topic_continued = NA)))$data[6],
     "  ([\\u{2212}1.5],),"
   )
 })
@@ -1127,7 +1127,7 @@ test_that("topic_table writes an \"auto\" table with what every form of it needs
   # for the cells.
   plain <- typst_parts(typst_block_lines(topic_table(
     d, topic_cols = topics, topic_layout = "auto", topic_labels = TRUE,
-    topic_continued = "", widths = c("1fr", "auto")
+    topic_continued = NA, widths = c("1fr", "auto")
   )))
   expect_identical(
     plain$defs,
@@ -1210,24 +1210,34 @@ test_that("a caption with a newline and backticks cannot close the Typst fence",
 test_that("the continuation mark is \"(continued)\" by default, another text, or none", {
   expect_identical(resolve_typst_topic_continued(NULL), "(continued)")
   expect_identical(resolve_typst_topic_continued("(cont.)"), "(cont.)")
-  expect_identical(resolve_typst_topic_continued(""), "")
-  # The mark follows a value after one space: spaces around it are dropped,
-  # and a mark of only spaces is no mark.
+  for (none in list(NA, NA_character_, NA_real_, NA_integer_)) {
+    expect_identical(resolve_typst_topic_continued(none), "")
+  }
+  # The mark follows a value after one space: spaces around it are dropped.
   expect_identical(resolve_typst_topic_continued("  more "), "more")
-  expect_identical(resolve_typst_topic_continued("  "), "")
   # The mark is text, escaped like a cell.
   expect_identical(resolve_typst_topic_continued("*cont_d*"), "\\*cont\\_d\\*")
-  for (bad in list(1, NA_character_, c("a", "b"), character(0), TRUE)) {
+  for (blank in list("", " ", "  ", "\u00a0")) {
+    expect_error(
+      resolve_typst_topic_continued(blank),
+      "`topic_continued` must have visible text; use NA for no mark or NULL for the default.",
+      fixed = TRUE,
+      class = "topictable_error_topic_continued"
+    )
+  }
+  for (bad in list(1, c("a", "b"), character(0), TRUE, c(NA, NA), list(NA))) {
     expect_error(
       resolve_typst_topic_continued(bad),
-      regexp = "`topic_continued` must be a single string",
+      "`topic_continued` must be NULL, NA, or a single string.",
+      fixed = TRUE,
       class = "topictable_error_topic_continued"
     )
   }
   d <- data.frame(subject = c("S1", "S1"), value = 1:2)
   expect_error(
-    topic_table(d, topic_cols = "subject", topic_continued = NA_character_),
-    regexp = "must be a single string \\(\"\" for no mark\\)",
+    topic_table(d, topic_cols = "subject", topic_continued = ""),
+    "`topic_continued` must have visible text; use NA for no mark or NULL for the default.",
+    fixed = TRUE,
     class = "topictable_error_topic_continued"
   )
 })
@@ -1612,7 +1622,7 @@ test_that("topic_table refuses a topic_labels that is not a single TRUE or FALSE
   }
   expect_identical(
     typst_parts(typst_block_lines(
-      topic_table(d, topic_cols = "subject", topic_labels = FALSE, topic_layout = "header", topic_continued = "")
+      topic_table(d, topic_cols = "subject", topic_labels = FALSE, topic_layout = "header", topic_continued = NA)
     ))$data[6],
     "  ([S1],),"
   )
@@ -1635,9 +1645,14 @@ test_that("a text with nothing to show is blank, by one definition", {
   expect_identical(.typst_is_blank(character(0)), logical(0))
   expect_identical(.typst_trim(c(" a b ", " a b ", " ", "")), c("a b", "a b", "", ""))
   # The heading line, the mark and the caption all ask it: a no-break space
-  # alone is a blank value, no mark, and refused as a caption.
+  # alone is a blank value and is refused as a mark or a caption.
   expect_identical(.typst_topic_pieces("Part", c("\u00a0", "S1"), labels = FALSE), c("(blank)", "S1"))
-  expect_identical(resolve_typst_topic_continued(" "), "")
+  expect_error(
+    resolve_typst_topic_continued("\u00a0"),
+    "`topic_continued` must have visible text; use NA for no mark or NULL for the default.",
+    fixed = TRUE,
+    class = "topictable_error_topic_continued"
+  )
   expect_identical(resolve_typst_topic_continued(" more "), "more")
   expect_error(
     resolve_typst_caption(" "),
@@ -1686,7 +1701,7 @@ test_that("topic_table writes blank topic values as empty cells in topictable-to
 
 test_that("topic_table groups NaN and NA together as one missing group in a numeric topic column", {
   d <- data.frame(g = c(1, NaN, NA), v = 1:3)
-  parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "g", topic_layout = "header", topic_continued = "")))
+  parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "g", topic_layout = "header", topic_continued = NA)))
   expect_identical(
     parts$data[5:12],
     c(

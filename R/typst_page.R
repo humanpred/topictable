@@ -308,10 +308,11 @@ resolve_typst_page_limit <- function(limit = NULL) {
 #' 0.15.1; it has not been checked with a validator.
 #'
 #' @param tables A non-empty list of [topic_table()] objects.
-#' @param labels `NULL` (no labels), a character vector of the same length
-#'   as `tables` (`NA` for none), or a list of the same length whose
-#'   elements are non-empty strings, `NA`, or `NULL`. Empty or blank strings
-#'   are refused.
+#' @param labels `NULL` (no labels), a character vector (or all-`NA` atomic
+#'   vector) of the same length as `tables`, or a list of the same length
+#'   whose elements are non-empty strings, `NA`, or `NULL`. `NA` (in a vector
+#'   or as a list element) means no label; empty or blank strings are
+#'   refused.
 #' @param page How the wrapper chooses page orientation: `"auto"` (the
 #'   default), `"portrait"`, or `"landscape"`.
 #' @param limit The wrap limit of `"auto"`: a single positive, finite
@@ -352,8 +353,8 @@ topic_table_page_open <- function(tables, labels = NULL, page = "auto", limit = 
 
 # Validate and normalize `labels` for `topic_table_page_open()`.
 #
-# @param labels `NULL`, a character vector, or a list of non-empty strings,
-#   `NA`, or `NULL`.
+# @param labels `NULL`, a character or all-`NA` atomic vector, or a list of
+#   non-empty strings, `NA`, or `NULL`.
 # @param n The number of tables.
 # @returns A list of length `n`, each element a non-empty string or `NULL`.
 # @keywords internal
@@ -361,8 +362,8 @@ validate_page_labels <- function(labels, n) {
   if (is.null(labels)) {
     return(rep(list(NULL), n))
   }
-  if (is.logical(labels) && length(labels) > 0 && all(is.na(labels))) {
-    labels <- as.character(labels)
+  if (is.atomic(labels) && !is.character(labels) && length(labels) > 0 && all(is.na(labels))) {
+    labels <- rep(NA_character_, length(labels))
   }
   if (is.character(labels)) {
     if (length(labels) != n) {
@@ -377,7 +378,7 @@ validate_page_labels <- function(labels, n) {
     topictable_abort("`labels` must be NULL or have the same length as `tables`.", "labels")
   }
   labels <- lapply(labels, function(lbl) {
-    if (is.null(lbl) || ((is.character(lbl) || is.logical(lbl)) && length(lbl) == 1 && is.na(lbl))) {
+    if (is.null(lbl) || (is.atomic(lbl) && length(lbl) == 1 && is.na(lbl))) {
       NULL
     } else if (is.character(lbl) && length(lbl) == 1 && !.typst_is_blank(lbl)) {
       lbl
