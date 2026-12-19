@@ -1,11 +1,11 @@
-test_that("a table's source is its definitions and its call, written as render_typst_table() writes it", {
+test_that("a table's source is its definitions and its call, written as topic_table() writes it", {
   d <- data.frame(Part = rep(c("A", "B"), each = 3), Subject = sprintf("S%d", 1:6), x = 1:6)
   for (layout in list(NULL, "header", "auto", c("header", "column"))) {
     for (topics in list(character(0), c("Part", "Subject"))) {
       topic_layout <- if (length(topics)) layout
-      parts <- .typst_table_parts(d, topics, caption = "Listing", topic_layout = topic_layout)
+      parts <- .typst_table_parts(topic_table(d, topics, caption = "Listing", topic_layout = topic_layout))
       expect_identical(
-        capture.output(render_typst_table(d, topics, caption = "Listing", topic_layout = topic_layout)),
+        typst_block_lines(topic_table(d, topics, caption = "Listing", topic_layout = topic_layout)),
         c("```{=typst}", parts$defs, parts$call, "```")
       )
     }
@@ -14,7 +14,7 @@ test_that("a table's source is its definitions and its call, written as render_t
 
 test_that("the facts a page wrapper reads of a table are its forms, columns and words", {
   d <- data.frame(Part = rep(c("A", "B"), each = 3), Subject = sprintf("S%d", 1:6), `x y` = 1:6, check.names = FALSE)
-  m <- .typst_table_parts(d, c("Part", "Subject"), topic_layout = "auto")$member
+  m <- .typst_table_parts(topic_table(d, c("Part", "Subject"), topic_layout = "auto"))$member
   expect_identical(m[c("n_topic", "first", "last", "auto", "rows")], list(n_topic = 2L, first = 0L, last = 2L, auto = TRUE, rows = 6L))
   expect_identical(m$topic_cols, c("Part", "Subject"))
   expect_identical(m$data_cols, "x y")
@@ -25,15 +25,15 @@ test_that("the facts a page wrapper reads of a table are its forms, columns and 
   expect_identical(m$line_words, c("([*A*], [*B*],)", "([*S1*], [*S2*], [*S3*], [*S4*], [*S5*], [*S6*],)"))
   # A raw column's cells are markup: only its header's words.
   raw <- data.frame(a = c("#strong[one two]", "x"), b = 1:2)
-  expect_identical(.typst_table_parts(raw, raw_cols = "a")$member$data_words[[1]], "()")
+  expect_identical(.typst_table_parts(topic_table(raw, raw_cols = "a"))$member$data_words[[1]], "()")
   # A layout given is one form; a table whose every column is a topic
   # column keeps the innermost one a column.
-  expect_identical(.typst_table_parts(d, c("Part", "Subject"), topic_layout = c("header", "column"))$member[c("first", "last")], list(first = 1L, last = 1L))
+  expect_identical(.typst_table_parts(topic_table(d, c("Part", "Subject"), topic_layout = c("header", "column")))$member[c("first", "last")], list(first = 1L, last = 1L))
   topics_only <- d[1:2]
-  expect_identical(.typst_table_parts(topics_only, c("Part", "Subject"), topic_layout = "auto")$member[c("first", "last")], list(first = 0L, last = 1L))
+  expect_identical(.typst_table_parts(topic_table(topics_only, c("Part", "Subject"), topic_layout = "auto"))$member[c("first", "last")], list(first = 0L, last = 1L))
   # Without rows or topic columns the table is plain, and its columns are the
   # topic columns not in a heading line, then the others.
-  plain <- .typst_table_parts(d[0, ], c("Part", "Subject"), topic_layout = c("header", "column"))$member
+  plain <- .typst_table_parts(topic_table(d[0, ], c("Part", "Subject"), topic_layout = c("header", "column")))$member
   expect_identical(plain[c("n_topic", "first", "last")], list(n_topic = 0L, first = 0L, last = 0L))
   expect_identical(plain$data_cols, c("Subject", "x y"))
 })
@@ -41,7 +41,7 @@ test_that("the facts a page wrapper reads of a table are its forms, columns and 
 test_that("a plain table's member binds the table and writes it as it is", {
   d <- data.frame(a = c("x y", "z"), n = c(1.5, -2))
   expect_identical(
-    .typst_page_member(.typst_table_parts(d, caption = "T"), "m", "tbl-t"),
+    .typst_page_member(.typst_table_parts(topic_table(d, caption = "T")), "m", "tbl-t"),
     c(
       "#let m = {",
       "  let whole = table(",
@@ -65,12 +65,12 @@ test_that("a plain table's member binds the table and writes it as it is", {
       "}"
     )
   )
-  expect_true("    caption: none, label: none," %in% .typst_page_member(.typst_table_parts(d), "m"))
+  expect_true("    caption: none, label: none," %in% .typst_page_member(.typst_table_parts(topic_table(d)), "m"))
 })
 
 test_that("a topic table's member binds its own definitions and writes it in the form decided", {
   d <- data.frame(Part = rep(c("A", "B"), each = 3), x = 1:6)
-  parts <- .typst_table_parts(d, "Part", topic_layout = "auto")
+  parts <- .typst_table_parts(topic_table(d, "Part", topic_layout = "auto"))
   member <- .typst_page_member(parts, "m")
   # Each definition, as the table has it at the top level, is a `let` in the
   # member's block.
@@ -94,7 +94,7 @@ test_that("a topic table's member binds its own definitions and writes it in the
     )
   )
   # A table that can have no topic column as a column has no words for one.
-  expect_true("    topic-words: (), topic-values: topictable-topic-values," %in% .typst_page_member(.typst_table_parts(d, "Part", topic_layout = "header"), "m"))
+  expect_true("    topic-words: (), topic-values: topictable-topic-values," %in% .typst_page_member(.typst_table_parts(topic_table(d, "Part", topic_layout = "header")), "m"))
 })
 
 test_that("a member's call writes the decided form, and plain cells for a topic column in the last resort", {
@@ -156,7 +156,7 @@ test_that("a member's call writes the decided form, and plain cells for a topic 
 test_that("a member written with a decision is the table in that form, and in the last resort is never refused", {
   skip_typst_compile_tests()
   d <- data.frame(Part = rep(c("A", "B"), each = 12), Subject = rep(sprintf("S%02d", 1:6), each = 4), x = 1:24, id = sprintf("r%03d", 1:24))
-  member <- .typst_page_member(.typst_table_parts(d, c("Part", "Subject"), topic_layout = "auto"), "m")
+  member <- .typst_page_member(.typst_table_parts(topic_table(d, c("Part", "Subject"), topic_layout = "auto")), "m")
   page <- c("#set page(width: 10cm, height: 7cm, margin: 0.8cm)", "#set text(size: 9pt)")
   written <- function(decision) {
     compiled <- compile_typst(c(page, member, sprintf("#(m.write)(%s)", decision)))
@@ -172,7 +172,7 @@ test_that("a member written with a decision is the table in that form, and in th
   # The last resort writes the topic columns that are columns with plain
   # cells: every row has its value, and nothing is checked.
   narrow <- data.frame(Subject = rep(c("Averyveryverylongsubjectname", "B"), each = 3), id = sprintf("r%d", 1:6))
-  member <- .typst_page_member(.typst_table_parts(narrow, "Subject", topic_layout = "auto"), "m")
+  member <- .typst_page_member(.typst_table_parts(topic_table(narrow, "Subject", topic_layout = "auto")), "m")
   refused <- compile_typst(c("#set page(width: 3cm, height: 6cm, margin: 0.5cm)", member, "#(m.write)((form: 0))"))
   expect_true(refused$status != 0L)
   lenient <- compile_typst(c("#set page(width: 3cm, height: 6cm, margin: 0.5cm)", member, "#(m.write)((form: 0, lenient: true))"))

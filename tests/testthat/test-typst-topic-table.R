@@ -1,4 +1,4 @@
-# The parts of the source render_typst_table() wrote for a table with topic
+# The parts of the source topic_table() wrote for a table with topic
 # columns: the fence around it, the Typst functions (`defs`), the table's
 # data (`data`), the function that builds the table (`builder`) and its
 # call (`call`).
@@ -500,14 +500,14 @@ test_that(".typst_content_array writes each text once, and no text as an empty a
   expect_identical(.typst_content_array(character(0)), "()")
 })
 
-test_that("render_typst_table writes a table with topic columns as its functions, its data, its builder and its call", {
+test_that("topic_table writes a table with topic columns as its functions, its data, its builder and its call", {
   d <- data.frame(
     subject = c("S1", "S1", "S1", "S1", "S2"),
     analyte = c("X", "X", "X", "Y", "X"),
     time    = c(0, 1, 2, 0, 0),
     value   = c(1.5, 2.5, 3.5, 4.5, 5.5)
   )
-  out <- capture.output(render_typst_table(d, topic_cols = c("subject", "analyte")))
+  out <- typst_block_lines(topic_table(d, topic_cols = c("subject", "analyte")))
   parts <- typst_parts(out)
   expect_identical(parts$fence, c("```{=typst}", "```"))
   # Both columns have a group of more than one row: the values that can be
@@ -554,14 +554,14 @@ test_that("render_typst_table writes a table with topic columns as its functions
   # "column" is the default layout, and it does not read the topic labels:
   # the column header names each topic column.
   expect_identical(
-    capture.output(render_typst_table(d, topic_cols = c("subject", "analyte"), topic_layout = "column", topic_labels = TRUE)),
+    typst_block_lines(topic_table(d, topic_cols = c("subject", "analyte"), topic_layout = "column", topic_labels = TRUE)),
     out
   )
 })
 
-test_that("render_typst_table writes the column topic layout for one row, no rows, a missing value, and only topic columns", {
+test_that("topic_table writes the column topic layout for one row, no rows, a missing value, and only topic columns", {
   # One row: no cell can be repeated, so the table asks for no room.
-  one <- typst_parts(capture.output(render_typst_table(data.frame(subject = "S1", value = 1), topic_cols = "subject")))
+  one <- typst_parts(typst_block_lines(topic_table(data.frame(subject = "S1", value = 1), topic_cols = "subject")))
   expect_identical(
     one$defs,
     c(.typst_topic_shared_defs("(continued)", "subject"), .typst_topic_column_defs("([S1],)", "()"))
@@ -569,7 +569,7 @@ test_that("render_typst_table writes the column topic layout for one row, no row
   expect_identical(one$data[c(3, 9)], c("  ([S1],),", "  (1, (0,), ([1],)),"))
   expect_identical(one$call, .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = FALSE, rows = 1L, asked = "column"))
   # Without rows there is no group to show, so the table is a plain one.
-  none <- capture.output(render_typst_table(data.frame(subject = character(0), value = numeric(0)), topic_cols = "subject"))
+  none <- typst_block_lines(topic_table(data.frame(subject = character(0), value = numeric(0)), topic_cols = "subject"))
   expect_identical(
     none,
     c(
@@ -585,8 +585,8 @@ test_that("render_typst_table writes the column topic layout for one row, no row
   )
   # A missing value is an empty cell, in a group of its own. Its repeat is
   # as empty, so the table has no mark to ask room for.
-  missing_value <- typst_parts(capture.output(
-    render_typst_table(data.frame(subject = c(NA, NA), value = 1:2), topic_cols = "subject")
+  missing_value <- typst_parts(typst_block_lines(
+    topic_table(data.frame(subject = c(NA, NA), value = 1:2), topic_cols = "subject")
   ))
   expect_identical(
     missing_value$defs,
@@ -598,8 +598,8 @@ test_that("render_typst_table writes the column topic layout for one row, no row
     .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = FALSE, rows = 2L, asked = "column")
   )
   # Every column a topic column: rows without data cells.
-  only_topics <- typst_parts(capture.output(
-    render_typst_table(data.frame(part = c("A", "A"), subject = c("S1", "S2")), topic_cols = c("part", "subject"))
+  only_topics <- typst_parts(typst_block_lines(
+    topic_table(data.frame(part = c("A", "A"), subject = c("S1", "S2")), topic_cols = c("part", "subject"))
   ))
   expect_identical(only_topics$data[11:12], c("  (1, (0, 0,), ()),", "  (2, (0, 1,), ()),"))
   expect_identical(only_topics$builder, .typst_topic_builder(2L, "(auto,) * 0", character(0), 0L, character(0)))
@@ -609,9 +609,9 @@ test_that("render_typst_table writes the column topic layout for one row, no row
   )
 })
 
-test_that("render_typst_table marks a repeated value in a topic column: by default, with another mark, with none", {
+test_that("topic_table marks a repeated value in a topic column: by default, with another mark, with none", {
   d <- data.frame(subject = c("S1", "S1", "S2"), value = 1:3)
-  default <- capture.output(render_typst_table(d, topic_cols = "subject"))
+  default <- typst_block_lines(topic_table(d, topic_cols = "subject"))
   parts <- typst_parts(default)
   # The mark, and the value that can be repeated, which a table with room
   # for it is wide enough for with the mark.
@@ -625,24 +625,24 @@ test_that("render_typst_table marks a repeated value in a topic column: by defau
   )
   expect_identical(parts$call, .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = TRUE, rows = 3L, asked = "column"))
   # Another mark changes its definition, and nothing else.
-  custom <- capture.output(render_typst_table(d, topic_cols = "subject", topic_continued = "(more to come)"))
+  custom <- typst_block_lines(topic_table(d, topic_cols = "subject", topic_continued = "(more to come)"))
   expect_identical(custom[2], "#let topictable-topic-continued = [ (more to come)]")
   expect_identical(custom[-2], default[-2])
   # No mark: a repeated value is the value alone, and the table has no room
   # to ask for: it is only told which of its rows start a page.
-  none <- typst_parts(capture.output(render_typst_table(d, topic_cols = "subject", topic_continued = NA)))
+  none <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "subject", topic_continued = NA)))
   expect_identical(none$defs, c(.typst_topic_shared_defs("", "subject"), .typst_topic_column_defs("([S1], [S2],)", "()")))
   expect_identical(none$data, parts$data)
   expect_identical(none$builder, parts$builder)
   expect_identical(none$call, .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = FALSE, rows = 3L, asked = "column"))
 })
 
-test_that("render_typst_table asks for room for the marks only where every column's width is its content's or a length", {
+test_that("topic_table asks for room for the marks only where every column's width is its content's or a length", {
   d <- data.frame(subject = c("S1", "S1", "S2"), time = c("a", "b", "c"), value = 1:3)
   asking <- .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = TRUE, rows = 3L, asked = "column")
   told <- .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = FALSE, rows = 3L, asked = "column")
   for (widths in list(NULL, c("auto", "3cm"), c(time = "2.5em", value = ".5in"), c("12pt", "30mm"))) {
-    parts <- typst_parts(capture.output(render_typst_table(d, topic_cols = "subject", widths = widths)))
+    parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "subject", widths = widths)))
     expect_identical(parts$call, asking)
     expect_identical(sum(parts$defs == "#let topictable-topic-width(whole) = {"), 1L)
     expect_identical(sum(parts$defs == "  ([S1],),"), 1L)
@@ -650,25 +650,25 @@ test_that("render_typst_table asks for room for the marks only where every colum
   # A share of the table's width has no width to measure: the table is only
   # told its rows, and has no value to be wide enough for.
   for (widths in list(c("1fr", "auto"), c("auto", "40%"), c(time = "2cm", value = "2.5fr"))) {
-    parts <- typst_parts(capture.output(render_typst_table(d, topic_cols = "subject", widths = widths)))
+    parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "subject", widths = widths)))
     expect_identical(parts$call, told)
     expect_false(any(grepl("topictable-topic-width", parts$defs, fixed = TRUE)))
     expect_identical(parts$defs, c(.typst_topic_shared_defs("(continued)", "subject"), .typst_topic_column_defs("([S1], [S2],)", "()")))
   }
   # The heading line the same.
   expect_identical(
-    typst_parts(capture.output(render_typst_table(d, topic_cols = "subject", topic_layout = "header", widths = NULL)))$call,
+    typst_parts(typst_block_lines(topic_table(d, topic_cols = "subject", topic_layout = "header", widths = NULL)))$call,
     .typst_topic_call(1L, 1L, marked_lines = TRUE, asks = TRUE, rows = 3L, asked = "header")
   )
   expect_identical(
-    typst_parts(capture.output(render_typst_table(d, topic_cols = "subject", topic_layout = "header", widths = c("1fr", "auto"))))$call,
+    typst_parts(typst_block_lines(topic_table(d, topic_cols = "subject", topic_layout = "header", widths = c("1fr", "auto"))))$call,
     .typst_topic_call(1L, 1L, marked_lines = TRUE, asks = FALSE, rows = 3L, asked = "header")
   )
 })
 
-test_that("render_typst_table marks a repeated heading line: by default, with another mark, with none", {
+test_that("topic_table marks a repeated heading line: by default, with another mark, with none", {
   d <- data.frame(Part = c("P1", "P1", "P2"), value = 1:3)
-  default <- capture.output(render_typst_table(d, topic_cols = "Part", topic_layout = "header"))
+  default <- typst_block_lines(topic_table(d, topic_cols = "Part", topic_layout = "header"))
   parts <- typst_parts(default)
   # No topic column is a column, so the functions are those of the mark and
   # of the heading line, and the values are written as a line shows them.
@@ -695,18 +695,18 @@ test_that("render_typst_table marks a repeated heading line: by default, with an
   )
   expect_identical(parts$builder, .typst_topic_builder(1L, "(auto,) * 1", "right", 0L, "[*value*]"))
   expect_identical(parts$call, .typst_topic_call(1L, 1L, marked_lines = TRUE, asks = TRUE, rows = 3L, asked = "header"))
-  custom <- capture.output(render_typst_table(d, topic_cols = "Part", topic_layout = "header", topic_continued = "(cont.)"))
+  custom <- typst_block_lines(topic_table(d, topic_cols = "Part", topic_layout = "header", topic_continued = "(cont.)"))
   expect_identical(custom[2], "#let topictable-topic-continued = [ (cont.)]")
   expect_identical(custom[-2], default[-2])
   # No mark: the heading line is its text alone, which Typst repeats as it
   # is, and there is no function of its mark.
-  none <- typst_parts(capture.output(render_typst_table(d, topic_cols = "Part", topic_layout = "header", topic_continued = NA)))
+  none <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "Part", topic_layout = "header", topic_continued = NA)))
   expect_identical(none$defs, .typst_topic_shared_defs("", "Part"))
   expect_identical(none$data, parts$data)
   expect_identical(none$call, .typst_topic_call(1L, 1L, marked_lines = FALSE, asks = FALSE, rows = 3L, asked = "header"))
 })
 
-test_that("render_typst_table writes a mixed layout as the form with its outermost topic columns in the heading line", {
+test_that("topic_table writes a mixed layout as the form with its outermost topic columns in the heading line", {
   d <- data.frame(
     Part = c("P1", "P1", "P1", "P2"),
     Treatment = c("10 mg", "10 mg", "20 mg", "10 mg"),
@@ -715,7 +715,7 @@ test_that("render_typst_table writes a mixed layout as the form with its outermo
     value = 1:4
   )
   topics <- c("Part", "Treatment", "Subject")
-  parts <- typst_parts(capture.output(render_typst_table(
+  parts <- typst_parts(typst_block_lines(topic_table(
     d,
     topic_cols = topics,
     topic_layout = c("header", "column", "column"),
@@ -773,7 +773,7 @@ test_that("render_typst_table writes a mixed layout as the form with its outermo
   )
   # Named by topic column, in any order, it is the same table.
   expect_identical(
-    typst_parts(capture.output(render_typst_table(
+    typst_parts(typst_block_lines(topic_table(
       d,
       topic_cols = topics,
       topic_layout = c(Subject = "column", Part = "header", Treatment = "column"),
@@ -785,7 +785,7 @@ test_that("render_typst_table writes a mixed layout as the form with its outermo
   )
   # Two topic columns in the heading line: their values as the line shows
   # them, and the form 2.
-  two <- typst_parts(capture.output(render_typst_table(
+  two <- typst_parts(typst_block_lines(topic_table(
     d,
     topic_cols = topics,
     topic_layout = c("header", "header", "column"),
@@ -818,12 +818,12 @@ test_that("render_typst_table writes a mixed layout as the form with its outermo
 test_that("a heading line needs a column under it", {
   d <- data.frame(part = "A", subject = "S1")
   expect_error(
-    render_typst_table(d, topic_cols = c("part", "subject"), topic_layout = "header", topic_continued = NA),
+    topic_table(d, topic_cols = c("part", "subject"), topic_layout = "header", topic_continued = NA),
     regexp = "`topic_layout = \"header\"` needs at least one column that is not a topic column",
     class = "topictable_error_topic_layout"
   )
   # A topic column shown as a column is one.
-  parts <- typst_parts(capture.output(render_typst_table(
+  parts <- typst_parts(typst_block_lines(topic_table(
     d, topic_cols = c("part", "subject"), topic_layout = c("header", "column"), topic_continued = NA
   )))
   expect_identical(parts$data[10:12], c("#let topictable-topic-rows = (", "  (1, (0, 0,), ()),", ")"))
@@ -833,9 +833,9 @@ test_that("a heading line needs a column under it", {
   )
 })
 
-test_that("render_typst_table writes the values of a heading line with their column's name, or as (blank) and (missing)", {
+test_that("topic_table writes the values of a heading line with their column's name, or as (blank) and (missing)", {
   d <- data.frame(Part = c("A", "A", "A", "B"), Subject = c("", NA, "S_1", "S_1"), value = 1:4)
-  parts <- typst_parts(capture.output(render_typst_table(
+  parts <- typst_parts(typst_block_lines(topic_table(
     d, topic_cols = c("Part", "Subject"), topic_layout = "header", topic_continued = NA
   )))
   # A missing and an empty value are two values, and read differently. A
@@ -855,7 +855,7 @@ test_that("render_typst_table writes the values of a heading line with their col
       ")"
     )
   )
-  labelled <- typst_parts(capture.output(render_typst_table(
+  labelled <- typst_parts(typst_block_lines(topic_table(
     d, topic_cols = c("Part", "Subject"), topic_layout = "header", topic_labels = TRUE, topic_continued = NA
   )))
   expect_identical(
@@ -865,14 +865,14 @@ test_that("render_typst_table writes the values of a heading line with their col
   expect_identical(labelled$data[-(7:8)], parts$data[-(7:8)])
 })
 
-test_that("render_typst_table escapes Typst-significant characters in cell and topic text, and in column names", {
+test_that("topic_table escapes Typst-significant characters in cell and topic text, and in column names", {
   d <- data.frame(`Sub_ject` = c("S1*", "S1*"), `AUC*` = c("a_b", "c"), `Cmax#1` = 1:2, check.names = FALSE)
-  parts <- typst_parts(capture.output(render_typst_table(d, topic_cols = "Sub_ject")))
+  parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "Sub_ject")))
   expect_identical(parts$data[c(1, 3, 9)], c("#let topictable-topic-heads = ([*Sub\\_ject*],)", "  ([S1\\*],),", "  (1, (0,), ([a\\_b], [1],)),"))
   expect_identical(parts$builder, .typst_topic_builder(1L, "(auto,) * 2", c("left", "right"), 0L, c("[*AUC\\**]", "[*Cmax\\#1*]")))
   # In a heading line, with its column's name.
   expect_identical(
-    typst_parts(capture.output(render_typst_table(
+    typst_parts(typst_block_lines(topic_table(
       d, topic_cols = "Sub_ject", topic_layout = "header", topic_labels = TRUE, topic_continued = NA
     )))$data[6],
     "  ([Sub\\_ject: S1\\*],),"
@@ -880,7 +880,7 @@ test_that("render_typst_table escapes Typst-significant characters in cell and t
   # The name and the caption in the error messages, and in what the table
   # says of itself, are Typst strings, escaped as such.
   d_quote <- data.frame(`Sub"ject\\` = "S1", value = 1, check.names = FALSE)
-  out <- capture.output(render_typst_table(d_quote, topic_cols = "Sub\"ject\\", caption = "A \"quoted\" \\ caption"))
+  out <- typst_block_lines(topic_table(d_quote, topic_cols = "Sub\"ject\\", caption = "A \"quoted\" \\ caption"))
   expect_identical(
     out[12:13],
     c(
@@ -894,9 +894,9 @@ test_that("render_typst_table escapes Typst-significant characters in cell and t
   )
 })
 
-test_that("render_typst_table writes the minus of a numeric column, a topic column among them", {
+test_that("topic_table writes the minus of a numeric column, a topic column among them", {
   d <- data.frame(dose = c(-1.5, -1.5), label = c("-1.5", "a-b"), change = c(-2L, 3L))
-  parts <- typst_parts(capture.output(render_typst_table(d, topic_cols = "dose", topic_continued = NA)))
+  parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "dose", topic_continued = NA)))
   expect_identical(
     parts$data[c(3, 9:10)],
     c(
@@ -908,26 +908,26 @@ test_that("render_typst_table writes the minus of a numeric column, a topic colu
   # The word the column must be wide enough for is the number as shown.
   expect_identical(sum(parts$defs == "  ([\\u{2212}1.5],),"), 1L)
   expect_identical(
-    typst_parts(capture.output(render_typst_table(d, topic_cols = "dose", topic_layout = "header", topic_continued = NA)))$data[6],
+    typst_parts(typst_block_lines(topic_table(d, topic_cols = "dose", topic_layout = "header", topic_continued = NA)))$data[6],
     "  ([\\u{2212}1.5],),"
   )
 })
 
-test_that("render_typst_table writes raw_cols columns as given, in a table with topic columns too", {
+test_that("topic_table writes raw_cols columns as given, in a table with topic columns too", {
   d <- data.frame(subject = c("S1", "S1"), Parameter = c("r_sq", "k"), Name = c("$r^2$", "$k$"))
-  parts <- typst_parts(capture.output(render_typst_table(d, topic_cols = "subject", raw_cols = "Name")))
+  parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "subject", raw_cols = "Name")))
   expect_identical(parts$data[9:10], c("  (1, (0,), ([r\\_sq], [$r^2$],)),", "  (2, (0,), ([k], [$k$],)),"))
 })
 
-test_that("render_typst_table uses caption to name the table in a refusal and in what it says of itself", {
+test_that("topic_table uses caption to name the table in a refusal and in what it says of itself", {
   d <- data.frame(subject = c("S1", "S1"), value = 1:2)
-  out <- capture.output(render_typst_table(d, topic_cols = "subject", caption = "Listing of things"))
+  out <- typst_block_lines(topic_table(d, topic_cols = "subject", caption = "Listing of things"))
   expect_identical(out[13], "#let topictable-topic-where = \"in the table \\\"Listing of things\\\", \"")
   expect_identical(sum(typst_parts(out)$call == .typst_topic_record("0", "column", "Listing of things")), 1L)
   # The caption is not written with the table: Quarto's wrapper has it.
   expect_identical(sum(grepl("Listing of things", out, fixed = TRUE)), 2L)
   # Without a caption the messages name no table.
-  plain <- capture.output(render_typst_table(d, topic_cols = "subject"))
+  plain <- typst_block_lines(topic_table(d, topic_cols = "subject"))
   expect_identical(plain[13], "#let topictable-topic-where = \"\"")
   expect_identical(sum(typst_parts(plain)$call == .typst_topic_record("0", "column")), 1L)
 })
@@ -1061,13 +1061,13 @@ test_that("\"auto\" is a layout for all the topic columns of a table", {
   }
   d <- data.frame(Part = "A", Subject = "S1", value = 1)
   expect_error(
-    render_typst_table(d, topic_cols = c("Part", "Subject"), topic_layout = c("auto", "header")),
+    topic_table(d, topic_cols = c("Part", "Subject"), topic_layout = c("auto", "header")),
     regexp = "Give it alone",
     class = "topictable_error_topic_layout"
   )
 })
 
-test_that("render_typst_table writes an \"auto\" table with what every form of it needs", {
+test_that("topic_table writes an \"auto\" table with what every form of it needs", {
   d <- data.frame(
     Part = c("P1", "P1", "P1", "P2"),
     Subject = c("S1", "S1", NA, "S1"),
@@ -1075,7 +1075,7 @@ test_that("render_typst_table writes an \"auto\" table with what every form of i
     value = 1:4
   )
   topics <- c("Part", "Subject")
-  parts <- typst_parts(capture.output(render_typst_table(
+  parts <- typst_parts(typst_block_lines(topic_table(
     d, topic_cols = topics, caption = "Listing 1", topic_layout = "auto", topic_labels = TRUE
   )))
   # Either topic column can be a column or in the heading line: the words
@@ -1125,7 +1125,7 @@ test_that("render_typst_table writes an \"auto\" table with what every form of i
   # Without a mark, and with a width that is a share of the table's: no
   # function of the mark's, no room to ask for; the width functions stay,
   # for the cells.
-  plain <- typst_parts(capture.output(render_typst_table(
+  plain <- typst_parts(typst_block_lines(topic_table(
     d, topic_cols = topics, topic_layout = "auto", topic_labels = TRUE,
     topic_continued = NA, widths = c("1fr", "auto")
   )))
@@ -1141,7 +1141,7 @@ test_that("render_typst_table writes an \"auto\" table with what every form of i
     plain$call,
     c(.typst_topic_auto_defs(2L, 2L), .typst_topic_auto_call(marked_lines = FALSE, asks = FALSE, rows = 4L))
   )
-  shared <- typst_parts(capture.output(render_typst_table(
+  shared <- typst_parts(typst_block_lines(topic_table(
     d, topic_cols = topics, topic_layout = "auto", topic_labels = TRUE, widths = c("1fr", "auto")
   )))
   expect_identical(
@@ -1152,19 +1152,19 @@ test_that("render_typst_table writes an \"auto\" table with what every form of i
 
 test_that("an \"auto\" table keeps a column: with only topic columns the innermost one is never in the heading line", {
   d <- data.frame(Part = c("A", "A"), Subject = c("S1", "S2"))
-  parts <- typst_parts(capture.output(render_typst_table(d, topic_cols = c("Part", "Subject"), topic_layout = "auto")))
+  parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = c("Part", "Subject"), topic_layout = "auto")))
   # The last form has one topic column in the heading line, of two.
   expect_identical(parts$call[seq_along(.typst_topic_auto_defs(2L, 1L))], .typst_topic_auto_defs(2L, 1L))
   expect_identical(parts$data[6:9], c("#let topictable-topic-pieces = (", "  ([A],),", "  (),", ")"))
   # One topic column and nothing else: it stays a column, and the table is
   # written as one that finds its form among the one it has.
   one <- data.frame(Subject = c("S1", "S1"))
-  parts_one <- typst_parts(capture.output(render_typst_table(one, topic_cols = "Subject", topic_layout = "auto")))
+  parts_one <- typst_parts(typst_block_lines(topic_table(one, topic_cols = "Subject", topic_layout = "auto")))
   expect_identical(parts_one$call[seq_along(.typst_topic_auto_defs(1L, 0L))], .typst_topic_auto_defs(1L, 0L))
   # Without rows the table is a plain one, with its topic columns as
   # columns.
   expect_identical(
-    capture.output(render_typst_table(d[0, ], topic_cols = c("Part", "Subject"), topic_layout = "auto"))[5],
+    typst_block_lines(topic_table(d[0, ], topic_cols = c("Part", "Subject"), topic_layout = "auto"))[5],
     "  table.header(repeat: true, [*Part*], [*Subject*], table.hline(),),"
   )
 })
@@ -1202,7 +1202,7 @@ test_that(".typst_string quotes a string for Typst code", {
 
 test_that("a caption with a newline and backticks cannot close the Typst fence", {
   d <- data.frame(g = c("A", "B"), v = 1:2)
-  out <- capture.output(render_typst_table(d, "g", caption = "x\n```"))
+  out <- typst_block_lines(topic_table(d, "g", caption = "x\n```"))
   expect_identical(which(startsWith(out, "```")), c(1L, length(out)))
   expect_true(any(grepl("in the table \\\"x\\n```\\\"", out, fixed = TRUE)))
 })
@@ -1235,7 +1235,7 @@ test_that("the continuation mark is \"(continued)\" by default, another text, or
   }
   d <- data.frame(subject = c("S1", "S1"), value = 1:2)
   expect_error(
-    render_typst_table(d, topic_cols = "subject", topic_continued = ""),
+    topic_table(d, topic_cols = "subject", topic_continued = ""),
     "`topic_continued` must have visible text; use NA for no mark or NULL for the default.",
     fixed = TRUE,
     class = "topictable_error_topic_continued"
@@ -1271,7 +1271,7 @@ test_that("resolve_typst_topic_layout refuses values that are not a layout, or n
       class = "topictable_error_topic_layout"
     )
     expect_error(
-      render_typst_table(d, topic_cols = topics, topic_layout = bad),
+      topic_table(d, topic_cols = topics, topic_layout = bad),
       regexp = "`topic_layout` must be \"column\" or \"header\"",
       class = "topictable_error_topic_layout"
     )
@@ -1325,15 +1325,15 @@ test_that("only the outermost topic columns can be in the heading line", {
   )
   d <- data.frame(Part = "A", Subject = "S1", value = 1)
   expect_error(
-    render_typst_table(d, topic_cols = c("Part", "Subject"), topic_layout = c("column", "header")),
+    topic_table(d, topic_cols = c("Part", "Subject"), topic_layout = c("column", "header")),
     regexp = "\\(\"header\" values first, then \"column\"\\)",
     class = "topictable_error_topic_layout"
   )
 })
 
-test_that("render_typst_table emits an ordinary repeating-header table without topic_cols", {
+test_that("topic_table emits an ordinary repeating-header table without topic_cols", {
   d <- data.frame(x = 1:2, y = c("a", "b"))
-  out <- capture.output(render_typst_table(d))
+  out <- typst_block_lines(topic_table(d))
   expect_identical(
     out,
     c(
@@ -1352,22 +1352,22 @@ test_that("render_typst_table emits an ordinary repeating-header table without t
   expect_no_match(paste(out, collapse = "\n"), "table.header(level:", fixed = TRUE)
 })
 
-test_that("render_typst_table right-aligns numeric columns and left-aligns others by default", {
+test_that("topic_table right-aligns numeric columns and left-aligns others by default", {
   d <- data.frame(n = 1, s = "a")
-  out <- capture.output(render_typst_table(d))
+  out <- typst_block_lines(topic_table(d))
   expect_match(out[4], "align: \\(right, left,\\)")
 })
 
-test_that("render_typst_table honors an explicit named align argument", {
+test_that("topic_table honors an explicit named align argument", {
   d <- data.frame(n = 1, s = "a")
-  out <- capture.output(render_typst_table(d, align = c(n = "center", s = "right")))
+  out <- typst_block_lines(topic_table(d, align = c(n = "center", s = "right")))
   expect_match(out[4], "align: \\(center, right,\\)")
 })
 
-test_that("render_typst_table errors on an invalid align value", {
+test_that("topic_table errors on an invalid align value", {
   d <- data.frame(n = 1)
   expect_error(
-    render_typst_table(d, align = c(n = "sideways")),
+    topic_table(d, align = c(n = "sideways")),
     regexp = "must be",
     class = "topictable_error_align"
   )
@@ -1457,9 +1457,9 @@ test_that(".typst_header_cell(bold = FALSE) omits the bold markers", {
   expect_identical(.typst_header_cell("x", bold = FALSE), "[x]")
 })
 
-test_that("render_typst_table handles NA cells as empty", {
+test_that("topic_table handles NA cells as empty", {
   d <- data.frame(x = c(1, NA))
-  out <- paste(capture.output(render_typst_table(d)), collapse = "\n")
+  out <- paste(typst_block_lines(topic_table(d)), collapse = "\n")
   expect_match(out, "[]", fixed = TRUE)
 })
 
@@ -1495,8 +1495,8 @@ test_that("emit_typst_figure_rules emits the figure rules as one raw block", {
   )
 })
 
-test_that("render_typst_table frames the data with a rule under the header and one at the end, even with no rows", {
-  out <- capture.output(render_typst_table(data.frame(x = numeric(0))))
+test_that("topic_table frames the data with a rule under the header and one at the end, even with no rows", {
+  out <- typst_block_lines(topic_table(data.frame(x = numeric(0))))
   expect_identical(
     out,
     c(
@@ -1512,9 +1512,9 @@ test_that("render_typst_table frames the data with a rule under the header and o
   )
 })
 
-test_that("render_typst_table separates the row-header columns with a vertical rule", {
+test_that("topic_table separates the row-header columns with a vertical rule", {
   d <- data.frame(Option = c("a", "b"), Value = 1:2, Default = 1:2)
-  out <- capture.output(render_typst_table(d, header_cols = 1))
+  out <- typst_block_lines(topic_table(d, header_cols = 1))
   expect_identical(
     out[3:6],
     c(
@@ -1525,42 +1525,42 @@ test_that("render_typst_table separates the row-header columns with a vertical r
     )
   )
   # None, the default, writes no vertical rule.
-  expect_no_match(paste(capture.output(render_typst_table(d, header_cols = 0)), collapse = "\n"), "vline", fixed = TRUE)
+  expect_no_match(paste(typst_block_lines(topic_table(d, header_cols = 0)), collapse = "\n"), "vline", fixed = TRUE)
 })
 
-test_that("render_typst_table refuses a header_cols that is not a count of leading data columns", {
+test_that("topic_table refuses a header_cols that is not a count of leading data columns", {
   d <- data.frame(a = 1, b = 2)
   for (bad in list(2, -1, 1.5, NA_real_, c(1, 1), "1")) {
     expect_error(
-      render_typst_table(d, header_cols = bad),
+      topic_table(d, header_cols = bad),
       regexp = "`header_cols` must be a single whole number from 0 to 1",
       class = "topictable_error_header_cols"
     )
   }
 })
 
-test_that("render_typst_table sets column widths from widths, named or in order", {
+test_that("topic_table sets column widths from widths, named or in order", {
   d <- data.frame(Option = "a", Description = "b")
-  expect_identical(capture.output(render_typst_table(d, widths = c(Description = "1fr", Option = "auto")))[3], "  columns: (auto, 1fr,),")
-  expect_identical(capture.output(render_typst_table(d, widths = c("3cm", "40%")))[3], "  columns: (3cm, 40%,),")
+  expect_identical(typst_block_lines(topic_table(d, widths = c(Description = "1fr", Option = "auto")))[3], "  columns: (auto, 1fr,),")
+  expect_identical(typst_block_lines(topic_table(d, widths = c("3cm", "40%")))[3], "  columns: (3cm, 40%,),")
   # Widths are for the data columns. A topic column shown as a column takes
   # its automatic width, and one in the heading line takes none: the
   # table's builder puts an automatic track before the data columns' for
   # each topic column that the form has as a column.
   d_topic <- data.frame(subject = "S1", Option = "a", Description = "b")
   for (layout in c("column", "header")) {
-    builder <- typst_parts(capture.output(
-      render_typst_table(d_topic, topic_cols = "subject", topic_layout = layout, widths = c("3cm", "2.5fr"))
+    builder <- typst_parts(typst_block_lines(
+      topic_table(d_topic, topic_cols = "subject", topic_layout = layout, widths = c("3cm", "2.5fr"))
     ))$builder
     expect_identical(sum(builder == "    columns: (auto,) * (1 - form) + (3cm, 2.5fr,),"), 1L)
   }
   # A table with no rows, which is a plain one, has them written out.
   expect_identical(
-    capture.output(render_typst_table(d_topic[0, ], topic_cols = "subject", topic_layout = "column", widths = c("3cm", "2.5fr")))[3],
+    typst_block_lines(topic_table(d_topic[0, ], topic_cols = "subject", topic_layout = "column", widths = c("3cm", "2.5fr")))[3],
     "  columns: (auto, 3cm, 2.5fr,),"
   )
   expect_identical(
-    capture.output(render_typst_table(d_topic[0, ], topic_cols = "subject", topic_layout = "header", widths = c("3cm", "2.5fr")))[3],
+    typst_block_lines(topic_table(d_topic[0, ], topic_cols = "subject", topic_layout = "header", widths = c("3cm", "2.5fr")))[3],
     "  columns: (3cm, 2.5fr,),"
   )
 })
@@ -1611,18 +1611,18 @@ test_that("resolve_typst_widths accepts lengths and fractions with or without a 
   expect_error(resolve_typst_widths(d, c("5.cm", "1fr", "1fr", "1fr")), regexp = "'5.cm'", class = "topictable_error_widths")
 })
 
-test_that("render_typst_table refuses a topic_labels that is not a single TRUE or FALSE", {
+test_that("topic_table refuses a topic_labels that is not a single TRUE or FALSE", {
   d <- data.frame(subject = "S1", value = 1)
   for (bad in list("yes", 1, NA, c(TRUE, TRUE), logical(0))) {
     expect_error(
-      render_typst_table(d, topic_cols = "subject", topic_labels = bad),
+      topic_table(d, topic_cols = "subject", topic_labels = bad),
       regexp = "`topic_labels` must be a single TRUE or FALSE",
       class = "topictable_error_topic_labels"
     )
   }
   expect_identical(
-    typst_parts(capture.output(
-      render_typst_table(d, topic_cols = "subject", topic_labels = FALSE, topic_layout = "header", topic_continued = NA)
+    typst_parts(typst_block_lines(
+      topic_table(d, topic_cols = "subject", topic_labels = FALSE, topic_layout = "header", topic_continued = NA)
     ))$data[6],
     "  ([S1],),"
   )
@@ -1631,7 +1631,7 @@ test_that("render_typst_table refuses a topic_labels that is not a single TRUE o
 test_that("resolve_typst_header_cols says so when every column is a topic column", {
   d <- data.frame(subject = "S1")
   expect_error(
-    render_typst_table(d, topic_cols = "subject", header_cols = 1),
+    topic_table(d, topic_cols = "subject", header_cols = 1),
     regexp = "`header_cols` cannot be set on a table whose every column is a topic column",
     class = "topictable_error_header_cols"
   )
@@ -1662,27 +1662,27 @@ test_that("a text with nothing to show is blank, by one definition", {
   )
 })
 
-test_that("render_typst_table writes raw_cols columns as given and escapes the others", {
+test_that("topic_table writes raw_cols columns as given and escapes the others", {
   d <- data.frame(Parameter = "r_sq", Name = "$r^2$")
-  out <- capture.output(render_typst_table(d, raw_cols = "Name"))
+  out <- typst_block_lines(topic_table(d, raw_cols = "Name"))
   expect_identical(out[6], "  [r\\_sq], [$r^2$],")
-  expect_identical(capture.output(render_typst_table(d))[6], "  [r\\_sq], [\\$r\\^2\\$],")
+  expect_identical(typst_block_lines(topic_table(d))[6], "  [r\\_sq], [\\$r\\^2\\$],")
 })
 
-test_that("render_typst_table refuses duplicate column names, zero columns, and widths on all-topic tables", {
+test_that("topic_table refuses duplicate column names, zero columns, and widths on all-topic tables", {
   dup <- data.frame(a = c("*1*", "*2*"), a = c("*3*", "*4*"), check.names = FALSE)
   expect_error(
-    render_typst_table(dup),
+    topic_table(dup),
     regexp = "`x` has duplicate column name\\(s\\): 'a'",
     class = "topictable_error_data_frame"
   )
   expect_error(
-    render_typst_table(data.frame()),
+    topic_table(data.frame()),
     regexp = "`x` must have at least one column",
     class = "topictable_error_data_frame"
   )
   expect_error(
-    render_typst_table(data.frame(g = c("A", "B")), topic_cols = "g", widths = character(0)),
+    topic_table(data.frame(g = c("A", "B")), topic_cols = "g", widths = character(0)),
     regexp = "`widths` cannot be set on a table whose every column is a topic column",
     class = "topictable_error_widths"
   )
@@ -1693,15 +1693,15 @@ test_that("render_typst_table refuses duplicate column names, zero columns, and 
   )
 })
 
-test_that("render_typst_table writes blank topic values as empty cells in topictable-topic-values", {
+test_that("topic_table writes blank topic values as empty cells in topictable-topic-values", {
   d <- data.frame(Subject = c("\u00a0", "\u00a0", "\u200b", "\u200b"), v = 1:4)
-  parts <- typst_parts(capture.output(render_typst_table(d, topic_cols = "Subject")))
+  parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "Subject")))
   expect_identical(parts$data[2:4], c("#let topictable-topic-values = (", "  ([], [],),", ")"))
 })
 
-test_that("render_typst_table groups NaN and NA together as one missing group in a numeric topic column", {
+test_that("topic_table groups NaN and NA together as one missing group in a numeric topic column", {
   d <- data.frame(g = c(1, NaN, NA), v = 1:3)
-  parts <- typst_parts(capture.output(render_typst_table(d, topic_cols = "g", topic_layout = "header", topic_continued = NA)))
+  parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "g", topic_layout = "header", topic_continued = NA)))
   expect_identical(
     parts$data[5:12],
     c(
@@ -1717,15 +1717,15 @@ test_that("render_typst_table groups NaN and NA together as one missing group in
   )
 })
 
-test_that("render_typst_table refuses raw_cols columns that are not data columns", {
+test_that("topic_table refuses raw_cols columns that are not data columns", {
   d <- data.frame(subject = "S1", Name = "$x$")
   expect_error(
-    render_typst_table(d, topic_cols = "subject", raw_cols = c("Name", "subject")),
+    topic_table(d, topic_cols = "subject", raw_cols = c("Name", "subject")),
     regexp = "not data columns: 'subject'",
     class = "topictable_error_raw_cols"
   )
   expect_error(
-    render_typst_table(d, raw_cols = "missing"),
+    topic_table(d, raw_cols = "missing"),
     regexp = "not data columns: 'missing'",
     class = "topictable_error_raw_cols"
   )

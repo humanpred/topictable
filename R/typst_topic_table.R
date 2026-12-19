@@ -1675,43 +1675,10 @@ knit_print.topic_table <- function(x, ...) {
   knitr::asis_output(paste(c("```{=typst}", format(x), "```"), collapse = "\n"))
 }
 
-# Thin internal wrapper over `topic_table` that emits a fenced `{=typst}`
-# raw block with `cat()`.
-#
-# @keywords internal
-render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
-                               topic_labels = NULL, topic_layout = NULL,
-                               topic_continued = NULL, align = NULL,
-                               widths = NULL, header_cols = NULL,
-                               raw_cols = character(0), ...) {
-  tt <- if (inherits(x, "topic_table")) {
-    x
-  } else {
-    topic_table(
-      x = x,
-      topic_cols = topic_cols,
-      caption = caption,
-      topic_labels = topic_labels,
-      topic_layout = topic_layout,
-      topic_continued = topic_continued,
-      align = align,
-      widths = widths,
-      header_cols = header_cols,
-      raw_cols = raw_cols
-    )
-  }
-  cat("```{=typst}\n")
-  cat(c(format(tt), "```"), sep = "\n")
-  invisible(NULL)
-}
-
 # The Typst source of a table, in two parts, and what a page wrapper needs to
 # know of it (see `.typst_page_member()`).
 #
-# @param x A `topic_table` object, or a data.frame.
-# @param topic_cols,caption,topic_labels,topic_layout,topic_continued,align,widths,header_cols,raw_cols
-#   Used when `x` is a data.frame; ignored when `x` is already a
-#   `topic_table`.
+# @param x A `topic_table` object.
 # @returns A list of `defs`, the top-level definitions written before the
 #   table (`#let` lines; none for a table without topic columns); `call`, the
 #   source that writes the table (the `#table(` of a plain table, or the call
@@ -1721,27 +1688,9 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
 #   `marked_lines`, `asks`, `caption`, the column names (`topic_cols`,
 #   `data_cols`) and the words of each data column (`data_words`).
 # @keywords internal
-.typst_table_parts <- function(x, topic_cols = character(0), caption = NULL,
-                               topic_labels = NULL, topic_layout = NULL,
-                               topic_continued = NULL, align = NULL,
-                               widths = NULL, header_cols = NULL,
-                               raw_cols = character(0)) {
-  tt <- if (inherits(x, "topic_table")) {
-    x
-  } else {
-    topic_table(
-      x = x,
-      topic_cols = topic_cols,
-      caption = caption,
-      topic_labels = topic_labels,
-      topic_layout = topic_layout,
-      topic_continued = topic_continued,
-      align = align,
-      widths = widths,
-      header_cols = header_cols,
-      raw_cols = raw_cols
-    )
-  }
+.typst_table_parts <- function(x) {
+  stopifnot(inherits(x, "topic_table"))
+  tt <- x
   x <- tt$x
   topic_cols <- tt$topic_cols
   caption <- tt$caption
