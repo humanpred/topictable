@@ -1,5 +1,9 @@
 # topictable
 
+<!-- badges: start -->
+[![R-CMD-check](https://github.com/humanpred/topictable/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/humanpred/topictable/actions/workflows/R-CMD-check.yaml)
+<!-- badges: end -->
+
 `topictable` formats a data frame as raw Typst `#table(...)` source with repeating column headers and optional repeating topic columns whose group values reappear at the top of each page a group continues onto. It supports:
 
 - **Topic layouts**: keep topic columns at the left of the table (`"column"`, reproducing LaTeX's `TopicLongTable`), place them in a repeating heading line (`"header"`), mix outer heading lines with inner topic columns, or let Typst choose automatically (`"auto"`).
