@@ -808,7 +808,7 @@
 # @returns A character vector, one string of Typst source per name.
 # @keywords internal
 .typst_header_words <- function(names) {
-  vapply(escape_typst(names), .typst_strong_word_array, character(1), USE.NAMES = FALSE)
+  vapply(typst_escape(names), .typst_strong_word_array, character(1), USE.NAMES = FALSE)
 }
 
 # Texts as a Typst array of content, each text once.
@@ -847,7 +847,7 @@
   if (raw) {
     return(text)
   }
-  text <- escape_typst(text)
+  text <- typst_escape(text)
   if (is.numeric(x)) {
     text <- gsub("\\-", "\\u{2212}", text, fixed = TRUE)
   }
@@ -940,39 +940,72 @@
   sprintf("\"%s\"", x)
 }
 
+# Validate names on a column-named argument (`align`, `widths`): every element
+# must be named (no blank or NA names), no column may be named more than once,
+# and every name must refer to a data column in `cols`.
+#
+# @param arg_names The non-NULL `names()` vector of the argument.
+# @param cols The valid data column names.
+# @param arg The argument name (used in error messages and the error class).
+# @param item Noun for each element in the partial-naming message (default
+#   `"value"`).
+# @returns `invisible(NULL)`.
+# @keywords internal
+validate_column_names <- function(arg_names, cols, arg, item = "value") {
+  if (any(is.na(arg_names) | !nzchar(arg_names))) {
+    topictable_abort(sprintf("`%s` must name every %s or none of them.", arg, item), arg)
+  }
+  dup <- unique(arg_names[duplicated(arg_names)])
+  if (length(dup) > 0) {
+    topictable_abort(
+      sprintf("`%s` names column(s) more than once: %s", arg, paste(sQuote(dup), collapse = ", ")),
+      arg
+    )
+  }
+  unknown <- setdiff(arg_names, cols)
+  if (length(unknown) > 0) {
+    topictable_abort(
+      sprintf("`%s` names column(s) that are not data columns: %s", arg, paste(sQuote(unknown), collapse = ", ")),
+      arg
+    )
+  }
+  invisible(NULL)
+}
+
 #' Resolve per-column Typst table alignment
 #'
 #' @param x A data.frame (the data columns only, i.e. with any `topic_cols`
 #'   already removed).
 #' @param align `NULL` to use the default (numeric columns right-aligned,
 #'   everything else left), or the `align` argument: a character vector of
-#'   `"left"`/`"right"`/`"center"`, either named by column or in column
-#'   order.
+#'   `"left"`/`"right"`/`"center"`, either named by column or unnamed in
+#'   column order. Unlike `widths`, a named `align` may omit data columns
+#'   (omitted columns take the default), while unknown, duplicate, blank, or
+#'   `NA` names are refused.
 #' @returns A character vector of Typst alignment keywords, one per column
 #'   of `x`.
 #' @keywords internal
 resolve_typst_align <- function(x, align = NULL) {
   cols <- names(x)
+  default <- vapply(x, function(col) if (is.numeric(col)) "right" else "left", character(1))
   if (is.null(align)) {
-    return(vapply(x, function(col) if (is.numeric(col)) "right" else "left", character(1)))
+    return(unname(default))
   }
   if (!is.character(align)) {
     topictable_abort("`align` values must be \"left\", \"right\", or \"center\".", "align")
   }
-  if (!is.null(names(align))) {
-    missing_cols <- setdiff(cols, names(align))
-    if (length(missing_cols) > 0) {
-      topictable_abort(
-        sprintf("`align` is missing an entry for column(s): %s", paste(sQuote(missing_cols), collapse = ", ")),
-        "align"
-      )
-    }
-    align <- align[cols]
+  align_names <- names(align)
+  if (!is.null(align_names)) {
+    validate_column_names(align_names, cols, "align")
   } else if (length(align) != length(cols)) {
     topictable_abort("`align` must be named, or the same length as the number of (non-topic) columns.", "align")
   }
   if (!all(align %in% c("left", "right", "center"))) {
     topictable_abort("`align` values must be \"left\", \"right\", or \"center\".", "align")
+  }
+  if (!is.null(align_names)) {
+    default[align_names] <- align
+    return(unname(default))
   }
   unname(align)
 }
@@ -1004,7 +1037,8 @@ resolve_typst_align <- function(x, align = NULL) {
 #'   argument: Typst track sizes (`"auto"`, a length such as `"3cm"`,
 #'   `".5in"`, or `"40%"`, or a fraction such as `"2fr"`), either all named
 #'   by column (each column once, no other names) or none named, in column
-#'   order.
+#'   order. Unlike `align`, a named `widths` must name every data column once
+#'   (no data column may be omitted).
 #' @param n_lead The number of columns written before the data columns
 #'   (topic columns shown as columns); each takes its automatic width.
 #' @returns The Typst `columns:` value: the number of columns when `widths`
@@ -1026,23 +1060,7 @@ resolve_typst_widths <- function(x, widths = NULL, n_lead = 0L) {
   }
   width_names <- names(widths)
   if (!is.null(width_names)) {
-    if (any(is.na(width_names) | !nzchar(width_names))) {
-      topictable_abort("`widths` must name every width or none of them.", "widths")
-    }
-    dup <- unique(width_names[duplicated(width_names)])
-    if (length(dup) > 0) {
-      topictable_abort(
-        sprintf("`widths` names column(s) more than once: %s", paste(sQuote(dup), collapse = ", ")),
-        "widths"
-      )
-    }
-    unknown <- setdiff(width_names, cols)
-    if (length(unknown) > 0) {
-      topictable_abort(
-        sprintf("`widths` names column(s) that are not data columns: %s", paste(sQuote(unknown), collapse = ", ")),
-        "widths"
-      )
-    }
+    validate_column_names(width_names, cols, "widths", item = "width")
     missing_cols <- setdiff(cols, width_names)
     if (length(missing_cols) > 0) {
       topictable_abort(
@@ -1224,25 +1242,36 @@ resolve_typst_topic_layout <- function(topic_layout = NULL, topic_cols = charact
 
 #' Resolve the mark that follows a topic value repeated on a later page
 #'
-#' @param topic_continued `NULL` (the default mark, `"(continued)"`), or the
-#'   `topic_continued` argument: a single string, the mark; `""` for no mark.
+#' @param topic_continued `NULL` (the default mark, `"(continued)"`), `NA`
+#'   for no mark, or a single string with visible text. Empty or blank
+#'   strings are refused.
 #' @returns The mark, escaped for Typst, or `""` for none.
 #' @keywords internal
 resolve_typst_topic_continued <- function(topic_continued = NULL) {
   if (is.null(topic_continued)) {
     return("(continued)")
   }
-  if (!is.character(topic_continued) || length(topic_continued) != 1 || is.na(topic_continued)) {
-    topictable_abort("`topic_continued` must be a single string (\"\" for no mark).", "topic_continued")
+  if (is.atomic(topic_continued) && length(topic_continued) == 1 && is.na(topic_continued)) {
+    return("")
   }
-  escape_typst(.typst_trim(topic_continued))
+  if (!is.character(topic_continued) || length(topic_continued) != 1) {
+    topictable_abort("`topic_continued` must be NULL, NA, or a single string.", "topic_continued")
+  }
+  if (.typst_is_blank(topic_continued)) {
+    topictable_abort(
+      "`topic_continued` must have visible text; use NA for no mark or NULL for the default.",
+      "topic_continued"
+    )
+  }
+  typst_escape(.typst_trim(topic_continued))
 }
 
 #' Resolve the caption that names a table in its compile errors
 #'
-#' @param caption `NULL`, or the table's caption.
+#' @param caption `NULL`, `NA`, or the table's caption (a single string with
+#'   visible text).
 #' @returns The caption as a single string, or `NULL` when the table has
-#'   none (`NULL`, missing, or nothing but spaces).
+#'   none (`NULL` or `NA`).
 #' @keywords internal
 resolve_typst_caption <- function(caption = NULL) {
   if (is.null(caption)) {
@@ -1255,8 +1284,11 @@ resolve_typst_caption <- function(caption = NULL) {
   if (length(caption) != 1) {
     topictable_abort("`caption` must be a single string.", "caption")
   }
-  if (is.na(caption) || .typst_is_blank(caption)) {
+  if (is.na(caption)) {
     return(NULL)
+  }
+  if (.typst_is_blank(caption)) {
+    topictable_abort("`caption` must have visible text; use NULL or NA for no caption.", "caption")
   }
   caption
 }
@@ -1274,10 +1306,14 @@ resolve_typst_caption <- function(caption = NULL) {
 #'
 #' When `topic_cols` is non-empty, the values of those columns are printed
 #' once for each group of rows that shares them, and again at the top of
-#' each page the group continues onto; `x` must already be sorted by
-#' `topic_cols`. A topic column is shown in one of two places, and
-#' `topic_layout` says which, for all the topic columns at once or for each
-#' (or leaves it to the table, with `"auto"`; see below):
+#' each page the group continues onto. The rows of each topic group must be
+#' contiguous (every distinct combination of the first `k` topic columns,
+#' outer to inner, must form a single run of rows, with consecutive `NA` and
+#' `NaN` values forming one missing group); the groups may appear in any
+#' order, and the check does not depend on locale. A topic column is shown
+#' in one of two places, and `topic_layout` says which, for all the topic
+#' columns at once or for each (or leaves it to the table, with `"auto"`;
+#' see below):
 #'
 #' * `"column"` (the default) keeps the topic column as a column, at the
 #'   left of the table and left-aligned, as LaTeX's TopicLongTable does. A
@@ -1323,10 +1359,12 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   tall that it leaves no room for a row under it on a page runs off the
 #'   page.
 #'
-#' The continuation mark is "(continued)". `topic_continued` gives another,
-#' as a single string, or `""` for no mark: a repeated value is then the
-#' value alone. The mark costs a table nothing: with the mark every row is
-#' as tall, and every page holds the same rows, as without it, and no table
+#' The continuation mark is "(continued)" (when `topic_continued` is `NULL`,
+#' the default). `topic_continued` gives another, as a single string with
+#' visible text, or `NA` for no mark: a repeated value is then the value
+#' alone. Empty or blank strings are refused. The mark costs a table nothing:
+#' with the mark every row is as tall, and every page holds the same rows, as
+#' without it, and no table
 #' is refused because of it. (The last point below has the one exception to
 #' the rows, in a document with rules for rows by their number.)
 #'
@@ -1358,7 +1396,7 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   has not: Typst then narrows its columns as it does those of any table
 #'   wider than its place, and a cell can wrap that does not without the
 #'   mark. Nothing is refused or runs out of the table in either case;
-#'   `topic_continued = ""` keeps the layout from depending on it.
+#'   `topic_continued = NA` keeps the layout from depending on it.
 #'
 #' Topic columns and the mark cost compile time, and how much depends on
 #' the Typst version, the machine and the table. Of a long listing, a table
@@ -1371,7 +1409,7 @@ resolve_typst_caption <- function(caption = NULL) {
 #' out. With every topic column in the heading line the table takes about
 #' as long as a plain table, and with the mark one and a half to two times
 #' as long, under either version. A short table differs less.
-#' `topic_continued = ""` avoids the mark's part.
+#' `topic_continued = NA` avoids the mark's part.
 #'
 #' The three forms this gives:
 #'
@@ -1458,7 +1496,7 @@ resolve_typst_caption <- function(caption = NULL) {
 #' the same caption, or without one, are told apart by their order in the
 #' document.
 #'
-#' Cell text is escaped (see [escape_typst()]), so a cell shows the
+#' Cell text is escaped (see [typst_escape()]), so a cell shows the
 #' characters of its text, and column names, in the column header and in
 #' the heading line, are escaped like cell text. A number is the exception:
 #' in a cell of a numeric column (`is.numeric()`, the columns that are
@@ -1472,12 +1510,14 @@ resolve_typst_caption <- function(caption = NULL) {
 #' @param x A data.frame.
 #' @param topic_cols Character vector of column names (outer to inner) whose
 #'   values group the rows and repeat on each page, or `character(0)` (the
-#'   default) for an ordinary table. `x` must already be sorted by
-#'   `topic_cols`.
-#' @param caption The table's caption, or `NULL`. It is not written with
-#'   the table (Quarto's crossref wrapper has it); it names the table in the
-#'   compile errors that refuse it and in its `<topictable-topic-form>`
-#'   metadata.
+#'   default) for an ordinary table. Rows belonging to each topic group
+#'   (every combination of the first `k` topic columns, outer to inner) must
+#'   be contiguous; groups may appear in any order.
+#' @param caption The table's caption (a single string with visible text),
+#'   or `NULL` or `NA` for no caption. Empty or blank strings are refused.
+#'   It is not written with the table (Quarto's crossref wrapper has it); it
+#'   names the table in the compile errors that refuse it and in its
+#'   `<topictable-topic-form>` metadata.
 #' @param topic_labels `NULL` or `FALSE` (the default), or `TRUE` for the
 #'   heading line to show each topic value as `"<column name>: <value>"`
 #'   instead of the value alone, so the line says what it is
@@ -1487,16 +1527,21 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   `"header"`, either a single value for all the topic columns or one
 #'   value for each (named by topic column or in their order, with
 #'   `"header"` values first), or `"auto"` for all the topic columns.
-#' @param topic_continued `NULL` (the default mark, `"(continued)"`), or a
-#'   single string for another continuation mark, or `""` for no mark.
+#' @param topic_continued `NULL` (the default mark, `"(continued)"`), `NA`
+#'   for no mark, or a single string with visible text for another
+#'   continuation mark. Empty or blank strings are refused.
 #' @param align `NULL` (numeric data columns right-aligned, everything else
 #'   left), or a character vector of `"left"`, `"right"`, or `"center"` for
 #'   the data columns (the columns not in `topic_cols`), either named by
-#'   column or in column order.
+#'   column or unnamed in column order. Unlike `widths`, a named `align` may
+#'   omit data columns (omitted columns take the default), while unknown,
+#'   duplicate, blank, or `NA` names are refused.
 #' @param widths `NULL` (Typst's automatic column widths), or a character
 #'   vector of Typst track sizes (`"auto"`, a length such as `"3cm"`,
 #'   `".5in"`, or `"40%"`, or a fraction such as `"2fr"`) for the data
 #'   columns, either all named by column or none named, in column order.
+#'   Unlike `align`, a named `widths` must name every data column once (no
+#'   data column may be omitted).
 #' @param header_cols `NULL` or `0` (none), or the number of leading data
 #'   columns that label their rows; a vertical rule (`table.vline()`)
 #'   separates them from the other columns.
@@ -1519,30 +1564,6 @@ topic_table <- function(x, topic_cols = character(0), caption = NULL,
                         topic_continued = NULL, align = NULL,
                         widths = NULL, header_cols = NULL,
                         raw_cols = character(0)) {
-  .new_topic_table(
-    x = x,
-    topic_cols = topic_cols,
-    caption = caption,
-    topic_labels = topic_labels,
-    topic_layout = topic_layout,
-    topic_continued = topic_continued,
-    align = align,
-    widths = widths,
-    header_cols = header_cols,
-    raw_cols = raw_cols,
-    check_sorted = TRUE
-  )
-}
-
-# Internal constructor shared by `topic_table()` and internal helpers.
-#
-# @param check_sorted Whether to verify that `x` is sorted by `topic_cols`.
-# @keywords internal
-.new_topic_table <- function(x, topic_cols = character(0), caption = NULL,
-                             topic_labels = NULL, topic_layout = NULL,
-                             topic_continued = NULL, align = NULL,
-                             widths = NULL, header_cols = NULL,
-                             raw_cols = character(0), check_sorted = TRUE) {
   if (!is.data.frame(x)) {
     topictable_abort("`x` must be a data.frame.", "data_frame")
   }
@@ -1556,7 +1577,7 @@ topic_table <- function(x, topic_cols = character(0), caption = NULL,
       "data_frame"
     )
   }
-  topic_cols <- validate_topic_cols(x, topic_cols, check_sorted = check_sorted)
+  topic_cols <- validate_topic_cols(x, topic_cols)
   caption <- resolve_typst_caption(caption)
   if (is.null(raw_cols)) {
     raw_cols <- character(0)
@@ -1666,7 +1687,7 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
   tt <- if (inherits(x, "topic_table")) {
     x
   } else {
-    .new_topic_table(
+    topic_table(
       x = x,
       topic_cols = topic_cols,
       caption = caption,
@@ -1676,8 +1697,7 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
       align = align,
       widths = widths,
       header_cols = header_cols,
-      raw_cols = raw_cols,
-      check_sorted = FALSE
+      raw_cols = raw_cols
     )
   }
   cat("```{=typst}\n")
@@ -1709,7 +1729,7 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
   tt <- if (inherits(x, "topic_table")) {
     x
   } else {
-    .new_topic_table(
+    topic_table(
       x = x,
       topic_cols = topic_cols,
       caption = caption,
@@ -1719,8 +1739,7 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
       align = align,
       widths = widths,
       header_cols = header_cols,
-      raw_cols = raw_cols,
-      check_sorted = FALSE
+      raw_cols = raw_cols
     )
   }
   x <- tt$x
@@ -1741,8 +1760,8 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
   form <- sum(topic_layout == "header")
   data_cols <- setdiff(names(x), topic_cols)
   n_data <- length(data_cols)
-  heads <- vapply(escape_typst(data_cols), .typst_header_cell, character(1))
-  topic_heads <- vapply(escape_typst(topic_cols), .typst_header_cell, character(1))
+  heads <- vapply(typst_escape(data_cols), .typst_header_cell, character(1))
+  topic_heads <- vapply(typst_escape(topic_cols), .typst_header_cell, character(1))
   n_row <- nrow(x)
   # Each row's data cells.
   cells <- lapply(seq_len(n_row), function(i) {
@@ -1843,7 +1862,7 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
         return("()")
       }
       .typst_array(.typst_cell(
-        .typst_topic_pieces(escape_typst(topic_cols[[lvl]]), distinct[[lvl]]$text, topic_labels, distinct[[lvl]]$missing)
+        .typst_topic_pieces(typst_escape(topic_cols[[lvl]]), distinct[[lvl]]$text, topic_labels, distinct[[lvl]]$missing)
       ))
     },
     character(1)
@@ -1883,7 +1902,7 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
         return("()")
       }
       .typst_strong_word_array(
-        .typst_topic_pieces(escape_typst(topic_cols[[lvl]]), distinct[[lvl]]$text, topic_labels, distinct[[lvl]]$missing)
+        .typst_topic_pieces(typst_escape(topic_cols[[lvl]]), distinct[[lvl]]$text, topic_labels, distinct[[lvl]]$missing)
       )
     },
     character(1)

@@ -411,10 +411,10 @@ test_that("a family takes one form, the first that every member fits", {
   # word, and it fits only with the subject in the line too.
   member <- function(subject, k) {
     d <- page_fixture(if (k == 10) "heading" else "heading_wide")$d
-    d$Subject <- rep(subject, length.out = nrow(d))
+    d$Subject <- rep(subject, each = 5, length.out = nrow(d))
     d <- d[c("Group", "Subject", setdiff(names(d), c("Group", "Subject")))]
     d$id <- sprintf("%s%03d", substr(subject[[1]], 1, 2), seq_len(nrow(d)))
-    .new_topic_table(d, topic_cols = c("Group", "Subject"), topic_layout = "auto", check_sorted = FALSE)
+    topic_table(d, topic_cols = c("Group", "Subject"), topic_layout = "auto")
   }
   for (k in c(10, 13)) {
     short <- member(c("S1", "S2"), k)
@@ -568,7 +568,7 @@ test_that("topic_table_page_open, slot, and close emit the page wrapper and vali
   expect_identical(topic_table_page_slot(1), "#metadata(0)<topictable-page-slot>")
   expect_identical(topic_table_page_slot(2), "#metadata(1)<topictable-page-slot>")
   expect_identical(topic_table_page_close(), "]")
-  # Labels may be NULL, a character vector (with NA for none), or a list of strings/NULL.
+  # Labels may be NULL, a character vector (with NA for none), or a list of non-empty strings, NA, or NULL.
   no_labels <- topic_table_page_open(list(t1, t2))
   expect_true(any(grepl("caption: \"First table\", label: none,", no_labels, fixed = TRUE)))
   list_labels <- topic_table_page_open(list(t1, t2), labels = list("tbl-first", NULL))
@@ -576,13 +576,59 @@ test_that("topic_table_page_open, slot, and close emit the page wrapper and vali
   expect_true(any(grepl("caption: \"Second table\", label: none,", list_labels, fixed = TRUE)))
   na_labels <- topic_table_page_open(list(t1, t2), labels = c("tbl-first", NA_character_))
   expect_identical(na_labels, list_labels)
+  expect_identical(topic_table_page_open(list(t1, t2), labels = list("tbl-first", NA)), list_labels)
+  expect_identical(topic_table_page_open(list(t1, t2), labels = list("tbl-first", NA_character_)), list_labels)
+  expect_identical(topic_table_page_open(list(t1, t2), labels = list("tbl-first", NA_real_)), list_labels)
+  expect_identical(topic_table_page_open(list(t1, t2), labels = list("tbl-first", NA_integer_)), list_labels)
+  expect_identical(topic_table_page_open(list(t1, t2), labels = c(NA, NA)), no_labels)
+  expect_identical(topic_table_page_open(list(t1, t2), labels = c(NA_real_, NA_real_)), no_labels)
+  expect_identical(topic_table_page_open(list(t1, t2), labels = c(NA_integer_, NA_integer_)), no_labels)
+  expect_identical(topic_table_page_open(list(t1, t2), labels = list(NA, NA)), no_labels)
+  expect_identical(validate_page_labels(list("a", NA_real_), 2L), list("a", NULL))
+  expect_identical(validate_page_labels(list(NA_integer_, "b"), 2L), list(NULL, "b"))
+  expect_identical(validate_page_labels(c(NA_real_, NA_real_), 2L), list(NULL, NULL))
+  expect_identical(validate_page_labels(c(NA_integer_, NA_integer_), 2L), list(NULL, NULL))
+  expect_identical(validate_page_labels(c(NA, NA), 2L), list(NULL, NULL))
+  expect_identical(validate_page_labels(c(NA_character_, NA_character_), 2L), list(NULL, NULL))
+  expect_error(validate_page_labels(NA_real_, 2L), class = "topictable_error_labels")
   # Validation errors carry topictable_error classes.
   expect_error(topic_table_page_open(list()), class = "topictable_error_tables")
   expect_error(topic_table_page_open(t1), class = "topictable_error_tables")
   expect_error(topic_table_page_open(list(data.frame(x = 1))), class = "topictable_error_tables")
   expect_error(topic_table_page_open(list(t1, t2), labels = "tbl-only-one"), class = "topictable_error_labels")
   expect_error(topic_table_page_open(list(t1), labels = 1), class = "topictable_error_labels")
-  expect_error(topic_table_page_open(list(t1), labels = list(1)), class = "topictable_error_labels")
+  expect_error(
+    topic_table_page_open(list(t1), labels = list(1)),
+    "Each element of `labels` must be a non-empty string, NA, or NULL.",
+    fixed = TRUE,
+    class = "topictable_error_labels"
+  )
+  for (blank in c("", " ", " \u00a0", "\t\n", "\u200b")) {
+    expect_error(
+      validate_page_labels(c("tbl-first", blank), 2L),
+      "Each element of `labels` must be a non-empty string, NA, or NULL.",
+      fixed = TRUE,
+      class = "topictable_error_labels"
+    )
+    expect_error(
+      validate_page_labels(list("tbl-first", blank), 2L),
+      "Each element of `labels` must be a non-empty string, NA, or NULL.",
+      fixed = TRUE,
+      class = "topictable_error_labels"
+    )
+    expect_error(
+      topic_table_page_open(list(t1, t2), labels = c("tbl-first", blank)),
+      "Each element of `labels` must be a non-empty string, NA, or NULL.",
+      fixed = TRUE,
+      class = "topictable_error_labels"
+    )
+    expect_error(
+      topic_table_page_open(list(t1, t2), labels = list("tbl-first", blank)),
+      "Each element of `labels` must be a non-empty string, NA, or NULL.",
+      fixed = TRUE,
+      class = "topictable_error_labels"
+    )
+  }
   expect_error(
     topic_table_page_open(list(t1, t2), labels = c("tbl-a", "tbl-a")),
     "`labels` names a label more than once: ",

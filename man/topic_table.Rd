@@ -22,13 +22,15 @@ topic_table(
 
 \item{topic_cols}{Character vector of column names (outer to inner) whose
 values group the rows and repeat on each page, or \code{character(0)} (the
-default) for an ordinary table. \code{x} must already be sorted by
-\code{topic_cols}.}
+default) for an ordinary table. Rows belonging to each topic group
+(every combination of the first \code{k} topic columns, outer to inner) must
+be contiguous; groups may appear in any order.}
 
-\item{caption}{The table's caption, or \code{NULL}. It is not written with
-the table (Quarto's crossref wrapper has it); it names the table in the
-compile errors that refuse it and in its \verb{<topictable-topic-form>}
-metadata.}
+\item{caption}{The table's caption (a single string with visible text),
+or \code{NULL} or \code{NA} for no caption. Empty or blank strings are refused.
+It is not written with the table (Quarto's crossref wrapper has it); it
+names the table in the compile errors that refuse it and in its
+\verb{<topictable-topic-form>} metadata.}
 
 \item{topic_labels}{\code{NULL} or \code{FALSE} (the default), or \code{TRUE} for the
 heading line to show each topic value as \code{"<column name>: <value>"}
@@ -41,18 +43,23 @@ shown as a column is named in the column header and does not read it.}
 value for each (named by topic column or in their order, with
 \code{"header"} values first), or \code{"auto"} for all the topic columns.}
 
-\item{topic_continued}{\code{NULL} (the default mark, \code{"(continued)"}), or a
-single string for another continuation mark, or \code{""} for no mark.}
+\item{topic_continued}{\code{NULL} (the default mark, \code{"(continued)"}), \code{NA}
+for no mark, or a single string with visible text for another
+continuation mark. Empty or blank strings are refused.}
 
 \item{align}{\code{NULL} (numeric data columns right-aligned, everything else
 left), or a character vector of \code{"left"}, \code{"right"}, or \code{"center"} for
 the data columns (the columns not in \code{topic_cols}), either named by
-column or in column order.}
+column or unnamed in column order. Unlike \code{widths}, a named \code{align} may
+omit data columns (omitted columns take the default), while unknown,
+duplicate, blank, or \code{NA} names are refused.}
 
 \item{widths}{\code{NULL} (Typst's automatic column widths), or a character
 vector of Typst track sizes (\code{"auto"}, a length such as \code{"3cm"},
 \code{".5in"}, or \code{"40\%"}, or a fraction such as \code{"2fr"}) for the data
-columns, either all named by column or none named, in column order.}
+columns, either all named by column or none named, in column order.
+Unlike \code{align}, a named \code{widths} must name every data column once (no
+data column may be omitted).}
 
 \item{header_cols}{\code{NULL} or \code{0} (none), or the number of leading data
 columns that label their rows; a vertical rule (\code{table.vline()})
@@ -79,10 +86,14 @@ repeating-header table.
 \details{
 When \code{topic_cols} is non-empty, the values of those columns are printed
 once for each group of rows that shares them, and again at the top of
-each page the group continues onto; \code{x} must already be sorted by
-\code{topic_cols}. A topic column is shown in one of two places, and
-\code{topic_layout} says which, for all the topic columns at once or for each
-(or leaves it to the table, with \code{"auto"}; see below):
+each page the group continues onto. The rows of each topic group must be
+contiguous (every distinct combination of the first \code{k} topic columns,
+outer to inner, must form a single run of rows, with consecutive \code{NA} and
+\code{NaN} values forming one missing group); the groups may appear in any
+order, and the check does not depend on locale. A topic column is shown
+in one of two places, and \code{topic_layout} says which, for all the topic
+columns at once or for each (or leaves it to the table, with \code{"auto"};
+see below):
 \itemize{
 \item \code{"column"} (the default) keeps the topic column as a column, at the
 left of the table and left-aligned, as LaTeX's TopicLongTable does. A
@@ -129,10 +140,12 @@ tall that it leaves no room for a row under it on a page runs off the
 page.
 }
 
-The continuation mark is "(continued)". \code{topic_continued} gives another,
-as a single string, or \code{""} for no mark: a repeated value is then the
-value alone. The mark costs a table nothing: with the mark every row is
-as tall, and every page holds the same rows, as without it, and no table
+The continuation mark is "(continued)" (when \code{topic_continued} is \code{NULL},
+the default). \code{topic_continued} gives another, as a single string with
+visible text, or \code{NA} for no mark: a repeated value is then the value
+alone. Empty or blank strings are refused. The mark costs a table nothing:
+with the mark every row is as tall, and every page holds the same rows, as
+without it, and no table
 is refused because of it. (The last point below has the one exception to
 the rows, in a document with rules for rows by their number.)
 \itemize{
@@ -163,7 +176,7 @@ without their mark. Where they are wider, a table can ask for room it
 has not: Typst then narrows its columns as it does those of any table
 wider than its place, and a cell can wrap that does not without the
 mark. Nothing is refused or runs out of the table in either case;
-\code{topic_continued = ""} keeps the layout from depending on it.
+\code{topic_continued = NA} keeps the layout from depending on it.
 }
 
 Topic columns and the mark cost compile time, and how much depends on
@@ -177,7 +190,7 @@ measured once more in each of the passes in which Typst lays a document
 out. With every topic column in the heading line the table takes about
 as long as a plain table, and with the mark one and a half to two times
 as long, under either version. A short table differs less.
-\code{topic_continued = ""} avoids the mark's part.
+\code{topic_continued = NA} avoids the mark's part.
 
 The three forms this gives:
 \itemize{
@@ -267,7 +280,7 @@ writes the label, with the figure around the table), so two tables with
 the same caption, or without one, are told apart by their order in the
 document.
 
-Cell text is escaped (see \code{\link[=escape_typst]{escape_typst()}}), so a cell shows the
+Cell text is escaped (see \code{\link[=typst_escape]{typst_escape()}}), so a cell shows the
 characters of its text, and column names, in the column header and in
 the heading line, are escaped like cell text. A number is the exception:
 in a cell of a numeric column (\code{is.numeric()}, the columns that are

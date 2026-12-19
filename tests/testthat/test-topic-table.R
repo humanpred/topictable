@@ -55,13 +55,13 @@ test_that("topic_table validates every argument at creation time with topictable
   expect_error(topic_table(d, topic_cols = 1), class = "topictable_error_topic_cols")
   expect_error(topic_table(d, topic_cols = "Missing"), class = "topictable_error_topic_cols")
   expect_error(
-    topic_table(data.frame(Subject = c("S2", "S1"), Value = 1:2), topic_cols = "Subject"),
-    class = "topictable_error_topic_cols_unsorted"
+    topic_table(data.frame(Subject = c("S1", "S2", "S1"), Value = 1:3), topic_cols = "Subject"),
+    class = "topictable_error_topic_cols_split"
   )
   expect_error(topic_table(d, caption = c("a", "b")), class = "topictable_error_caption")
   expect_error(topic_table(d, topic_labels = "yes"), class = "topictable_error_topic_labels")
   expect_error(topic_table(d, topic_cols = "Subject", topic_layout = "bad"), class = "topictable_error_topic_layout")
-  expect_error(topic_table(d, topic_cols = "Subject", topic_continued = NA_character_), class = "topictable_error_topic_continued")
+  expect_error(topic_table(d, topic_cols = "Subject", topic_continued = ""), class = "topictable_error_topic_continued")
   expect_error(topic_table(d, align = "middle"), class = "topictable_error_align")
   expect_error(topic_table(d, widths = c("wide", "auto")), class = "topictable_error_widths")
   expect_error(topic_table(d, header_cols = 5), class = "topictable_error_header_cols")
@@ -96,10 +96,120 @@ test_that("topic_table refuses duplicate column names, zero-column frames, and w
   )
 })
 
-test_that("topic_table treats an NA caption as no caption", {
+test_that("topic_table treats NA and NULL captions as no caption and refuses empty or blank captions", {
   d <- data.frame(Subject = c("S1", "S1"), Value = 1:2)
-  tbl <- topic_table(d, topic_cols = "Subject", caption = NA_character_)
-  expect_null(tbl$caption)
-  expect_true(any(grepl("caption: none,", format(tbl), fixed = TRUE)))
-  expect_null(topic_table(d, caption = NA)$caption)
+  for (none in list(NULL, NA, NA_character_)) {
+    tbl <- topic_table(d, topic_cols = "Subject", caption = none)
+    expect_null(tbl$caption)
+    expect_true(any(grepl("caption: none,", format(tbl), fixed = TRUE)))
+  }
+  for (blank in list("", " \u00a0", "\u200b")) {
+    expect_error(
+      topic_table(d, topic_cols = "Subject", caption = blank),
+      "`caption` must have visible text; use NULL or NA for no caption.",
+      fixed = TRUE,
+      class = "topictable_error_caption"
+    )
+  }
+})
+
+test_that("topic_table treats NA as no mark and refuses empty or blank topic_continued", {
+  d <- data.frame(g = c("A", "A"), v = 1:2)
+  for (none in list(NA, NA_character_, NA_real_)) {
+    tbl <- topic_table(d, "g", topic_continued = none)
+    expect_identical(tbl$topic_continued, "")
+  }
+  expect_identical(topic_table(d, "g", topic_continued = NULL)$topic_continued, "(continued)")
+  for (blank in list("", " ", "\u00a0", "\u200b")) {
+    expect_error(
+      topic_table(d, "g", topic_continued = blank),
+      "`topic_continued` must have visible text; use NA for no mark or NULL for the default.",
+      fixed = TRUE,
+      class = "topictable_error_topic_continued"
+    )
+  }
+})
+
+test_that("topic_table accepts non-sorted contiguous groups and renders them in input order", {
+  d <- data.frame(Group = c("B", "B", "A", "A"), Value = 1:4)
+  extract_data <- function(lines) {
+    heads <- which(startsWith(lines, "#let topictable-topic-heads = "))
+    builder <- which(lines == "#let topictable-topic-table(form, first, more, head, line) = {")
+    lines[heads:(builder - 1L)]
+  }
+  tbl <- topic_table(d, topic_cols = "Group")
+  expect_identical(
+    extract_data(format(tbl)),
+    c(
+      "#let topictable-topic-heads = ([*Group*],)",
+      "#let topictable-topic-values = (",
+      "  ([B], [A],),",
+      ")",
+      "#let topictable-topic-pieces = (",
+      "  (),",
+      ")",
+      "#let topictable-topic-rows = (",
+      "  (1, (0,), ([1],)),",
+      "  (2, (0,), ([2],)),",
+      "  (1, (1,), ([3],)),",
+      "  (2, (1,), ([4],)),",
+      ")"
+    )
+  )
+  tbl_header <- topic_table(d, topic_cols = "Group", topic_layout = "header")
+  expect_identical(
+    extract_data(format(tbl_header)),
+    c(
+      "#let topictable-topic-heads = ([*Group*],)",
+      "#let topictable-topic-values = (",
+      "  (),",
+      ")",
+      "#let topictable-topic-pieces = (",
+      "  ([B], [A],),",
+      ")",
+      "#let topictable-topic-rows = (",
+      "  (1, (0,), ([1],)),",
+      "  (2, (0,), ([2],)),",
+      "  (1, (1,), ([3],)),",
+      "  (2, (1,), ([4],)),",
+      ")"
+    )
+  )
+  d_locale <- data.frame(g = c("b", "B", "a"), Value = 1:3)
+  tbl_locale <- topic_table(d_locale, topic_cols = "g")
+  expect_identical(
+    extract_data(format(tbl_locale))[2:4],
+    c(
+      "#let topictable-topic-values = (",
+      "  ([b], [B], [a],),",
+      ")"
+    )
+  )
+  d_nested <- data.frame(
+    Group = c("A", "A", "B", "B"),
+    Subject = c("S01", "S01", "S01", "S01"),
+    Value = 1:4
+  )
+  tbl_nested <- topic_table(d_nested, topic_cols = c("Group", "Subject"))
+  expect_identical(tbl_nested$topic_cols, c("Group", "Subject"))
+  expect_identical(
+    extract_data(format(tbl_nested)),
+    c(
+      "#let topictable-topic-heads = ([*Group*], [*Subject*],)",
+      "#let topictable-topic-values = (",
+      "  ([A], [B],),",
+      "  ([S01],),",
+      ")",
+      "#let topictable-topic-pieces = (",
+      "  (),",
+      "  (),",
+      ")",
+      "#let topictable-topic-rows = (",
+      "  (1, (0, 0,), ([1],)),",
+      "  (3, (0, 0,), ([2],)),",
+      "  (1, (1, 0,), ([3],)),",
+      "  (3, (1, 0,), ([4],)),",
+      ")"
+    )
+  )
 })

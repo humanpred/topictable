@@ -7,11 +7,12 @@
 resolve_typst_caption(caption = NULL)
 }
 \arguments{
-\item{caption}{\code{NULL}, or the table's caption.}
+\item{caption}{\code{NULL}, \code{NA}, or the table's caption (a single string with
+visible text).}
 }
 \value{
 The caption as a single string, or \code{NULL} when the table has
-none (\code{NULL}, missing, or nothing but spaces).
+none (\code{NULL} or \code{NA}).
 }
 \description{
 Resolve the caption that names a table in its compile errors

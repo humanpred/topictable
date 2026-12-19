@@ -1,14 +1,13 @@
 # Validate `topic_cols` against a single data.frame: every named column must
-# exist in `x`, and (when `check_sorted` is `TRUE`) `x` must already be
-# sorted by `topic_cols`.
+# exist in `x`, and each topic group (a distinct combination of the first `k`
+# topic columns, outer to inner) must form a single contiguous run of rows.
 #
 # @param x A data.frame.
 # @param topic_cols A character vector of column names (outer to inner), or
 #   `NULL` (treated as `character(0)`).
-# @param check_sorted Whether to check that `x` is sorted by `topic_cols`.
 # @returns A validated character vector of column names.
 # @keywords internal
-validate_topic_cols <- function(x, topic_cols, check_sorted = TRUE) {
+validate_topic_cols <- function(x, topic_cols) {
   if (!is.data.frame(x)) {
     topictable_abort("`x` must be a data.frame.", "data_frame")
   }
@@ -36,20 +35,67 @@ validate_topic_cols <- function(x, topic_cols, check_sorted = TRUE) {
         "topic_cols"
       )
     }
-    if (check_sorted && nrow(x) > 0) {
-      ord <- do.call(order, unname(as.list(x[topic_cols])))
-      if (!identical(ord, seq_len(nrow(x)))) {
-        topictable_abort(
-          sprintf(
-            "`x` is not sorted by `topic_cols` (%s); sort the data before calling `topic_table()`.",
-            paste(topic_cols, collapse = ", ")
-          ),
-          "topic_cols_unsorted"
-        )
+    if (nrow(x) > 1) {
+      changes <- topic_group_changes(x, topic_cols)
+      keys <- lapply(unname(topic_cols), function(cn) topic_col_key(x[[cn]]))
+      for (lvl in seq_along(topic_cols)) {
+        starts <- which(changes[, lvl])
+        if (length(starts) <= 1L) {
+          next
+        }
+        dup <- if (lvl == 1L) {
+          anyDuplicated(keys[[1L]][starts])
+        } else {
+          run_keys <- lapply(keys[seq_len(lvl)], `[`, starts)
+          anyDuplicated(do.call(mapply, c(list(FUN = list, SIMPLIFY = FALSE, USE.NAMES = FALSE), run_keys)))
+        }
+        if (dup > 0L) {
+          row <- starts[[dup]]
+          lvl_cols <- topic_cols[seq_len(lvl)]
+          vals <- vapply(lvl_cols, function(cn) format_topic_value(x[[cn]], row), character(1))
+          topictable_abort(
+            sprintf(
+              "`x` has rows of one topic group in separate runs (%s); put each group's rows together before calling `topic_table()`.",
+              paste(sprintf("%s = %s", lvl_cols, vals), collapse = ", ")
+            ),
+            "topic_cols_split"
+          )
+        }
       }
     }
   }
   topic_cols
+}
+
+# Canonical character key for a single topic column, matching the grouping in
+# `topic_group_changes()`: every missing value (`NA` and `NaN`) maps to
+# `NA_character_`, while non-missing values (including `""` and `"NA"`) keep
+# their `as.character()` representation.
+#
+# @param col A column vector from a data.frame.
+# @returns A character vector of the same length as `col`.
+# @keywords internal
+topic_col_key <- function(col) {
+  val <- as.character(col)
+  val[is.na(col)] <- NA_character_
+  val
+}
+
+# Format one topic column value for a split-group error message.
+#
+# @param col A column vector from a data.frame.
+# @param i A single row index.
+# @returns A single formatted string (`NA` for missing, unquoted for numeric
+#   and logical values, double-quoted otherwise).
+# @keywords internal
+format_topic_value <- function(col, i) {
+  if (is.na(col[i])) {
+    "NA"
+  } else if (is.numeric(col) || is.logical(col)) {
+    as.character(col[i])
+  } else {
+    encodeString(as.character(col[i]), quote = "\"")
+  }
 }
 
 # Which rows need a new topic-group header emitted, at each topic level.
@@ -69,9 +115,8 @@ topic_group_changes <- function(x, topic_cols) {
   changed <- matrix(FALSE, nrow = n, ncol = length(topic_cols))
   above <- rep(FALSE, n) # no outer level above the first; its own row-1 TRUE (below) starts the cascade
   for (lvl in seq_along(topic_cols)) {
-    col <- x[[topic_cols[[lvl]]]]
-    val <- as.character(col)
-    missing_val <- is.na(col)
+    val <- topic_col_key(x[[topic_cols[[lvl]]]])
+    missing_val <- is.na(val)
     val[missing_val] <- ""
     own <- rep(TRUE, n) # row 1 always starts a group
     if (n > 1) {
