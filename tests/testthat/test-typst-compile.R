@@ -24,19 +24,22 @@ long_value <- function(k) {
 
 test_that("a topic value repeats on a page that starts on its group's last row, and not after a group that fills a page", {
   skip_typst_compile_tests()
-  # Page 1 is filled by the first group exactly; the second group's last
-  # row starts page 3, and the fifth group's last row starts page 4, which
-  # the sixth group then fills; in between are two groups of one row.
+  # Page 1 is filled by the first group (7 rows) exactly; the second group
+  # (8 rows) is longer than a page and repeats on its last row at the top of
+  # page 3; S05 (5), S06 (6) and S07 (2) each fit a page and move whole to
+  # the next page.
   d <- subject_groups(c(7, 8, 1, 1, 5, 6, 2))
   pages <- compile_typst_table(d, "Subject", page = seven_row_page)
   rows_per_page <- expect_topic_lines(pages, d, "Subject", continued = "(continued)")
-  expect_identical(rows_per_page, c(7L, 7L, 7L, 7L, 2L))
+  expect_identical(rows_per_page, c(7L, 7L, 3L, 5L, 6L, 2L))
   # What that means on the pages, spelled out once: page 2 starts a group,
-  # so nothing is repeated on it; page 3 starts with a repeat.
+  # page 3 starts with a repeat of the 8-row group, and pages 4-6 each start
+  # a group that moved whole.
   expect_identical(first_row_line(pages[[2]]), c("S02", "t1", "r008"))
   expect_identical(first_row_line(pages[[3]]), c("S02", "(continued)", "t8", "r015"))
-  expect_identical(first_row_line(pages[[4]]), c("S05", "(continued)", "t5", "r022"))
-  expect_identical(first_row_line(pages[[5]]), c("S07", "t1", "r029"))
+  expect_identical(first_row_line(pages[[4]]), c("S05", "t1", "r018"))
+  expect_identical(first_row_line(pages[[5]]), c("S06", "t1", "r023"))
+  expect_identical(first_row_line(pages[[6]]), c("S07", "t1", "r029"))
 })
 
 test_that("a table whose every group is one row repeats nothing", {
@@ -84,19 +87,20 @@ test_that("three nested topic columns each repeat on a new page, and restart und
   )
   pages <- compile_typst_table(d, c("Part", "Treatment", "Subject"), page = seven_row_page)
   rows_per_page <- expect_topic_lines(pages, d, c("Part", "Treatment", "Subject"), continued = "(continued)")
-  expect_identical(rows_per_page, c(7L, 7L, 7L, 7L, 1L))
-  # Page 2: all three continue. Page 3: the part and treatment continue.
-  # The subject S01 of P2 starts a group although the value is the same as
-  # in the rows above it, because its part is new.
+  expect_identical(rows_per_page, c(5L, 7L, 5L, 6L, 6L))
+  # Page 2: S02 (4 rows) moves whole while Part and Treatment continue.
+  # Page 3: S01 of P1/20mg (8 rows > 7) breaks so all three continue.
+  # Page 4: S01 of P2 (6 rows) moves whole and starts a new group although
+  # its value matches the row above it, because its part is new.
   expect_identical(
     first_row_line(pages[[2]]),
-    c("P1", "(continued)", "10mg", "(continued)", "S02", "(continued)", "t3", "r008")
+    c("P1", "(continued)", "10mg", "(continued)", "S02", "t1", "r006")
   )
   expect_identical(
     first_row_line(pages[[3]]),
-    c("P1", "(continued)", "20mg", "(continued)", "S01", "(continued)", "t6", "r015")
+    c("P1", "(continued)", "20mg", "(continued)", "S01", "(continued)", "t4", "r013")
   )
-  expect_identical(row_line(pages[[3]], "r018"), c("P2", "10mg", "S01", "t1", "r018"))
+  expect_identical(row_line(pages[[4]], "r018"), c("P2", "10mg", "S01", "t1", "r018"))
 })
 
 test_that("a topic value repeats at the top of each column of a two-column page", {
@@ -133,20 +137,19 @@ test_that("a wrapped topic value taller than its group's rows is right, without 
     expect_topic_column_words(pages, d, "T1", continued = "", bottom = sizes$height[[idx]] / 2.54 * 72 - 22.6)
     page_counts[[idx]] <- length(pages)
   }
-  # From one row on a page to several groups on a page.
-  expect_identical(range(page_counts), c(5L, 24L))
+  # From one group on a page (8 pages) to three groups on a page (3 pages).
+  expect_identical(range(page_counts), c(3L, 8L))
 })
 
 test_that("what a topic cell shows does not change the layout", {
   skip_typst_compile_tests()
   d <- data.frame(T1 = rep(long_value(1:8), each = 3), x = sprintf("x%d", 1:24), id = sprintf("r%03d", 1:24))
   src <- typst_table_document(d, "T1", page = "#set page(width: 7cm, height: 6.2cm, margin: 0.8cm)", widths = c(x = "1.2cm", id = "1.2cm"))
-  # Where every row is: with the repeat decided by the layout, with it shown
-  # in every cell, and with it shown in none.
+  # Where every row is: with the repeat decided by the layout, and with it
+  # shown in none (each 3-row group fits on one page so no group splits).
   decided <- row_places(src, d$id)
   expect_identical(decided$id, d$id)
   expect_gt(max(decided$page), 3)
-  expect_identical(row_places(tell_repeats(src, TRUE), d$id), decided)
   expect_identical(row_places(tell_repeats(src, FALSE), d$id), decided)
   # The same for a table with room for its marks, whose repeats show them.
   d <- subject_groups(c(10, 10))
@@ -209,15 +212,15 @@ test_that("a topic value too tall for a page is refused with what to do", {
 test_that("a repeated value whose mark would add a line is shown without it, in a table laid out as without a mark", {
   skip_typst_compile_tests()
   # Four lines fit under the header of this page and a value takes all
-  # four: the mark would be a fifth.
-  d <- data.frame(T1 = rep(long_value(1:2), each = 3), x = sprintf("x%d", 1:6), id = sprintf("r%03d", 1:6))
+  # four: the mark would be a fifth. Each 5-row group is taller than the
+  # page, so it breaks after three rows and repeats on the next page.
+  d <- data.frame(T1 = rep(long_value(1:2), each = 5), x = sprintf("x%d", 1:10), id = sprintf("r%03d", 1:10))
   w <- c(x = "1.2cm", id = "1.2cm")
   page <- "#set page(width: 7cm, height: 4.2cm, margin: 0.8cm)"
   pages <- compile_typst_table(d, "T1", page = page, widths = w)
-  # A page holds one row, so four of the six rows show a repeat.
   expect_identical(
     expect_topic_column_words(pages, d, "T1", continued = "", bottom = 4.2 / 2.54 * 72 - 22.68),
-    rep(1L, 6)
+    c(3L, 2L, 3L, 2L)
   )
   with_mark <- word_places(pages)
   expect_identical(word_places(compile_typst_table(d, "T1", page = page, widths = w, topic_continued = NA)), with_mark)
@@ -339,10 +342,10 @@ test_that("a listing too wide for its marks is laid out exactly as without a mar
   expect_identical(length(pages), 8L)
   with_mark <- word_places(pages)
   expect_false("(continued)" %in% with_mark$text)
-  # The rows are one line each: a subject's ten rows take 165pt or 166pt
-  # (places in a PDF are whole points).
+  # The rows are one line each: four ten-row subjects sit whole on page 1,
+  # 166pt apart (places in a PDF are whole points).
   subject_rows <- sort(pages[[1]]$y[pages[[1]]$text %in% d$Subject])
-  expect_identical(sort(unique(diff(subject_rows))), c(165L, 166L))
+  expect_identical(sort(unique(diff(subject_rows))), 166L)
   expect_identical(word_places(compile_typst_table(d, c("Part", "Subject"), page = a4_page, size = "10pt", topic_continued = NA)), with_mark)
 })
 
@@ -367,10 +370,11 @@ test_that("a listing with room for its marks shows one on every repeat, with its
       )
     )
   }
-  # Each of the seven later pages repeats its part, and six of them a
-  # subject.
+  # Each 10-row subject fits on a page, so four subjects (40 rows) sit whole
+  # on each page: pages 2-5 and 7-8 repeat their part (page 6 starts Part C
+  # at row 201), and no subject splits.
   with_mark <- word_places(pages)
-  expect_identical(sum(with_mark$text == "(continued)"), 13L)
+  expect_identical(sum(with_mark$text == "(continued)"), 6L)
   without <- word_places(compile_typst_table(d, c("Part", "Subject"), page = a4_page, size = "10pt", topic_continued = NA))
   heights <- c("page", "text", "y")
   expect_identical(word_places(pages, drop = "(continued)")[heights], without[heights])
@@ -615,12 +619,12 @@ test_that("one topic column in the heading line and two as columns repeat togeth
   )
   expect_gt(length(pages), 5)
   expect_gt(min(rows_per_page[-length(rows_per_page)]), 3L)
-  # Page 2, spelled out: the heading line again, and on the first row under
-  # it both columns' values, marked as repeated.
+  # Page 2, spelled out: the heading line and Treatment continue while S02
+  # (6 rows) moves whole to the top of page 2.
   lines <- vapply(sort(unique(pages[[2]]$y)), function(y) line_text(pages[[2]], y), character(1))
   expect_identical(
     lines[1:3],
-    c("Treatment Subject time id", "Part: P1 (continued)", "10mg (continued) S02 (continued) t2 r007")
+    c("Treatment Subject time id", "Part: P1 (continued)", "10mg (continued) S02 t1 r006")
   )
   # Where part P2 starts, its line is new and the columns start again:
   # treatment 10mg and subject S01 are printed although the rows above
@@ -641,7 +645,7 @@ test_that("two topic columns in the heading line and one as a column repeat toge
   expect_gt(length(pages), 5)
   expect_gt(min(rows_per_page[-length(rows_per_page)]), 3L)
   lines <- vapply(sort(unique(pages[[2]]$y)), function(y) line_text(pages[[2]], y), character(1))
-  expect_identical(lines[1:3], c("Subject time id", "P1, 10mg (continued)", "S02 (continued) t2 r007"))
+  expect_identical(lines[1:3], c("Subject time id", "P1, 10mg (continued)", "S02 t1 r006"))
 })
 
 test_that("every topic column in the heading line repeats the line on a new page", {
@@ -847,25 +851,28 @@ test_that("across page sizes a table is refused or laid out with the mark exactl
     }
   }
   # Of the fifteen page sizes, four are too low for a value and are refused.
-  # Of the repeats on the others, some have room for the mark and most have
-  # none.
+  # At heights >= 4.2cm (nine sizes) every 3-row group fits on one page so no
+  # group splits; at height = 3.8cm (widths 7cm and 8cm) all eight 3-row
+  # groups exceed the page and repeat once each (16 repeats, 6 with room for
+  # the mark).
   expect_identical(sum(refused), 4L)
-  expect_identical(sum(repeats), 91L)
-  expect_identical(sum(marks), 18L)
+  expect_identical(sum(repeats), 16L)
+  expect_identical(sum(marks), 6L)
 })
 
 test_that("tables that follow each other in a document each repeat their own values, on pages they share", {
   skip_typst_compile_tests()
   # Three tables, one after the other, each in a breakable figure: topic
   # column; heading line over a topic column; heading line, without a mark.
-  # A table finds the rows that start a page among its own rows only.
-  by_subject <- subject_groups(c(5, 4))
+  # Each table's leading group exceeds a page so it breaks across pages and
+  # repeats its own values while sharing pages with its neighbours.
+  by_subject <- subject_groups(9)
   by_subject$id <- sprintf("a%03d", 1:9)
   by_group <- data.frame(
-    Part = rep(c("P1", "P2"), times = c(6, 3)),
-    Group = rep(c("G1", "G2", "G1"), times = c(4, 2, 3)),
-    dose = sprintf("d%d", sequence(c(4, 2, 3))),
-    id = sprintf("b%03d", 1:9)
+    Part = rep(c("P1", "P2"), times = c(7, 1)),
+    Group = rep("G1", 8),
+    dose = sprintf("d%d", sequence(c(7, 1))),
+    id = sprintf("b%03d", 1:8)
   )
   by_arm <- data.frame(Arm = rep(c("X1", "X2"), times = c(8, 4)), visit = sprintf("v%d", sequence(c(8, 4))), id = sprintf("c%03d", 1:12))
   compiled <- compile_typst(c(
@@ -885,19 +892,19 @@ test_that("tables that follow each other in a document each repeat their own val
     continued = "(continued)", heading = 1L, labels = TRUE
   )
   rows_by_arm <- expect_topic_lines(table_parts(pages, "visit", c("Subject", "Group")), by_arm, "Arm", continued = "", heading = 1L)
-  # Every table runs over a page break, and starts on the page the one
-  # before it ends on.
+  # Every table runs over a page break, and the second shares a page with the
+  # first and with the third.
   expect_identical(rows_by_subject, c(7L, 2L))
-  expect_identical(sum(rows_by_group), 9L)
+  expect_identical(sum(rows_by_group), 8L)
   expect_gt(length(rows_by_group), 1L)
   expect_identical(sum(rows_by_arm), 12L)
   expect_gt(length(rows_by_arm), 1L)
   expect_true(any(pages_with(pages, by_subject) & pages_with(pages, by_group)))
   expect_true(any(pages_with(pages, by_group) & pages_with(pages, by_arm)))
-  # The marked tables have repeats to mark, the second one in its heading
-  # line and in its column.
+  # The two marked tables show their marks on their repeats, and by_arm has
+  # none.
   expect_identical(sum(word_places(table_parts(pages, "Subject", c("Group", "visit")))$text == "(continued)"), 1L)
-  expect_gte(sum(word_places(table_parts(pages, "Group", c("Subject", "visit")))$text == "(continued)"), 2L)
+  expect_identical(sum(word_places(table_parts(pages, "Group", c("Subject", "visit")))$text == "(continued)"), 2L)
   expect_identical(sum(word_places(table_parts(pages, "visit", c("Subject", "Group")))$text == "(continued)"), 0L)
 })
 
@@ -912,13 +919,13 @@ test_that("a table over pages repeats its own values under a table in the page h
   )
   page <- c("#set page(width: 10cm, height: 9cm, margin: (top: 3.6cm, rest: 0.8cm), header: [", typst_table_source(site, "Site"), "])")
   pages <- compile_typst_table(d, c("Group", "Subject"), page = page)
-  # Seven rows to a page: the first row of each page has the repeats, with
-  # their marks, and no other row has one.
+  # Seven rows fit a page, so each 4-row subject moves whole (one per page
+  # across ten pages) while the 12-row outer groups break between subjects.
   expect_identical(
     expect_topic_lines(table_parts(pages, "Subject", character(0)), d, c("Group", "Subject"), continued = "(continued)"),
-    c(7L, 7L, 7L, 7L, 7L, 5L)
+    rep(4L, 10)
   )
-  expect_identical(row_line(pages[[3]], "r015"), c("G2", "(continued)", "S04", "(continued)", "x15", "r015"))
+  expect_identical(row_line(pages[[5]], "r017"), c("G2", "(continued)", "S05", "x17", "r017"))
   # The table of the header is whole on every page, each of its groups one
   # row.
   for (p in seq_along(pages)) {
@@ -969,8 +976,8 @@ test_that("a table reads its own rows' markers, and nothing else that has their 
   shown <- d
   shown$mark <- "x"
   pages <- compile_typst_table(d, "Arm", page = "#set page(width: 10cm, height: 7cm, margin: 0.8cm)", raw_cols = "mark")
-  expect_identical(expect_topic_lines(pages, shown, "Arm", continued = "(continued)"), c(8L, 8L, 8L))
-  expect_identical(row_line(pages[[2]], "r009"), c("B", "(continued)", "x", "r009"))
+  expect_identical(expect_topic_lines(pages, shown, "Arm", continued = "(continued)"), c(5L, 5L, 5L, 5L, 4L))
+  expect_identical(row_line(pages[[2]], "r006"), c("B", "x", "r006"))
   # The document's own metadata with that label, before, between and after
   # two tables; the tables are the two of a document without it. With the
   # document's four there is one such element for each row of each table.
@@ -994,28 +1001,117 @@ test_that("a table reads its own rows' markers, and nothing else that has their 
   expect_identical(word_places(with_metadata$pages, drop = "26"), word_places(without$pages, drop = "22"))
   expect_identical(sum(word_places(with_metadata$pages)$text == "26"), 1L)
   expect_identical(sum(word_places(without$pages)$text == "22"), 1L)
-  expect_identical(expect_topic_lines(table_parts(without$pages, "Arm", "Dose"), first, "Arm", continued = "(continued)"), c(7L, 5L))
+  expect_identical(expect_topic_lines(table_parts(without$pages, "Arm", "Dose"), first, "Arm", continued = "(continued)"), c(6L, 6L))
   expect_identical(
     expect_topic_lines(table_parts(without$pages, "Dose", c("Arm", "labelled")), second, "Dose", continued = "(continued)"),
-    c(7L, 3L)
+    c(5L, 5L)
   )
 })
 
-test_that("a table with a table in one of its cells repeats its own values, by its own rows", {
+test_that("a topic table inside a cell of another topic table fails to compile with the documented error", {
   skip_typst_compile_tests()
-  # The first row's cell holds a table of six rows, whose markers lie
-  # between those of the first and the second row of the table around it,
-  # with the numbers of its rows 2 to 6.
+  msg <- "topictable: a topic table cannot be placed inside a cell of another topic table"
   inner <- data.frame(Lot = sprintf("L%d", 1:6), n = sprintf("n%d", 1:6))
   d <- data.frame(Arm = "A", detail = "none", id = sprintf("r%03d", 1:10))
   d$detail[[1]] <- paste(typst_table_source(inner, "Lot", topic_continued = "(more)"), collapse = "\n")
-  pages <- compile_typst_table(d, "Arm", page = "#set page(width: 10cm, height: 9cm, margin: 0.8cm)", raw_cols = "detail")
-  # The table breaks after its fifth row, and only the sixth has a repeat.
-  expect_identical(lapply(pages, function(page) page$text[page$text %in% d$id]), list(d$id[1:5], d$id[6:10]))
+  page <- "#set page(width: 10cm, height: 9cm, margin: 0.8cm)"
+  compiled <- compile_typst(typst_table_document(d, "Arm", page = page, raw_cols = "detail"))
+  expect_false(compiled$status == 0L)
+  expect_null(compiled$pages)
+  expect_true(any(grepl(msg, compiled$output, fixed = TRUE)))
+  # Also refused in heading-line (even without continuation marks), auto, and
+  # page-wrapper forms.
+  d_hdr <- data.frame(Arm = "A", detail = "none", id = sprintf("r%03d", 1:4))
+  d_hdr$detail[[1]] <- paste(
+    typst_table_source(inner, "Lot", topic_layout = "header", topic_continued = NA),
+    collapse = "\n"
+  )
+  for (outer_layout in list("column", "header", "auto")) {
+    res <- compile_typst(typst_table_document(
+      d_hdr, "Arm", page = page, topic_layout = outer_layout, topic_continued = NA, raw_cols = "detail"
+    ))
+    expect_false(res$status == 0L)
+    expect_null(res$pages)
+    expect_true(any(grepl(msg, res$output, fixed = TRUE)))
+  }
+  wrapped <- compile_typst(typst_page_document(
+    list(topic_table(d, "Arm", raw_cols = "detail")),
+    page = page
+  ))
+  expect_false(wrapped$status == 0L)
+  expect_null(wrapped$pages)
+  expect_true(any(grepl(msg, wrapped$output, fixed = TRUE)))
+})
+
+test_that("a plain Typst table inside a topic table's cell and a topic table inside a plain table's cell still work", {
+  skip_typst_compile_tests()
+  page <- "#set page(width: 10cm, height: 9cm, margin: 0.8cm)"
+  # A plain Typst table (no topic columns) inside a topic table's cell: the
+  # outer topic table breaks after row 5 and repeats on row 6 as usual.
+  plain_inner <- data.frame(Lot = sprintf("L%d", 1:6), n = sprintf("n%d", 1:6))
+  d_outer <- data.frame(Arm = "A", detail = "none", id = sprintf("r%03d", 1:10))
+  d_outer$detail[[1]] <- paste(typst_table_source(plain_inner), collapse = "\n")
+  pages <- compile_typst_table(d_outer, "Arm", page = page, raw_cols = "detail")
+  expect_identical(lapply(pages, function(pg) pg$text[pg$text %in% d_outer$id]), list(d_outer$id[1:5], d_outer$id[6:10]))
   expect_identical(row_line(pages[[2]], "r006"), c("A", "(continued)", "none", "r006"))
   expect_identical(sum(word_places(pages)$text == "(continued)"), 1L)
-  expect_identical(sum(word_places(pages)$text == "(more)"), 0L)
-  expect_identical(word_places(pages)$text[word_places(pages)$text %in% inner$Lot], inner$Lot)
+  expect_identical(word_places(pages)$text[word_places(pages)$text %in% plain_inner$Lot], plain_inner$Lot)
+  for (pg in pages) {
+    expect_no_overlap(pg)
+  }
+  # A hand-written plain Typst #table(...) inside a topic table's cell.
+  d_raw <- data.frame(Arm = rep(c("A", "B"), each = 4), detail = "none", id = sprintf("r%03d", 1:8))
+  d_raw$detail[[1]] <- "#table(columns: 2, [p1], [q1], [p2], [q2])"
+  pages_raw <- compile_typst_table(d_raw, "Arm", page = page, raw_cols = "detail")
+  expect_identical(unlist(lapply(pages_raw, function(pg) pg$text[pg$text %in% d_raw$id])), d_raw$id)
+  expect_true(all(c("p1", "q1", "p2", "q2") %in% word_places(pages_raw)$text))
+  for (pg in pages_raw) {
+    expect_no_overlap(pg)
+  }
+  # A topic table inside a plain Typst table's cell (with 1fr width so it can
+  # break across pages and show its continuation mark).
+  inner_long <- data.frame(Lot = rep("L1", 9), val = sprintf("v%d", 1:9), id = sprintf("i%02d", 1:9))
+  in_plain_doc <- c(
+    "#set page(width: 12cm, height: 6.4cm, margin: 0.8cm)",
+    "#set text(size: 9pt)",
+    "#table(",
+    "  columns: (auto, 1fr),",
+    "  table.header(repeat: true, [*Section*], [*Detail*]),",
+    "  [One], [",
+    typst_table_source(inner_long, "Lot"),
+    "  ],",
+    ")"
+  )
+  compiled_in_plain <- compile_typst(in_plain_doc)
+  expect_silent_typst_compile(compiled_in_plain)
+  expect_identical(length(compiled_in_plain$pages), 2L)
+  expect_identical(
+    unlist(lapply(compiled_in_plain$pages, function(pg) pg$text[pg$text %in% inner_long$id])),
+    inner_long$id
+  )
+  expect_false("(continued)" %in% compiled_in_plain$pages[[1]]$text)
+  expect_true("(continued)" %in% compiled_in_plain$pages[[2]]$text)
+  expect_identical(sum(word_places(compiled_in_plain$pages)$text == "L1"), 2L)
+  for (pg in compiled_in_plain$pages) {
+    expect_no_overlap(pg)
+  }
+  # A topic table inside an automatic-width cell of a plain topic_table().
+  inner_short <- data.frame(Lot = rep(c("L1", "L2"), each = 2), val = sprintf("v%d", 1:4), id = sprintf("j%02d", 1:4))
+  plain_outer <- data.frame(
+    Section = c("One", "Two"),
+    detail = c(paste(typst_table_source(inner_short, "Lot"), collapse = "\n"), "plain")
+  )
+  pages_auto <- compile_typst_table(
+    plain_outer,
+    page = "#set page(width: 12cm, height: 10cm, margin: 0.8cm)",
+    raw_cols = "detail"
+  )
+  expect_identical(length(pages_auto), 1L)
+  expect_identical(pages_auto[[1]]$text[pages_auto[[1]]$text %in% inner_short$id], inner_short$id)
+  expect_identical(sum(pages_auto[[1]]$text == "L1"), 1L)
+  expect_identical(sum(pages_auto[[1]]$text == "L2"), 1L)
+  expect_true(all(c("One", "Two", "plain") %in% pages_auto[[1]]$text))
+  expect_no_overlap(pages_auto[[1]])
 })
 
 test_that("a table printed twice in a document repeats its values in each place it is printed", {
@@ -1030,15 +1126,18 @@ test_that("a table printed twice in a document repeats its values in each place 
   ))
   expect_silent_typst_compile(compiled)
   expect_identical(expect_topic_lines(compiled$pages[1:2], d, "Arm", continued = "(continued)"), c(7L, 7L))
-  expect_identical(expect_topic_lines(compiled$pages[3:5], d, "Arm", continued = "(continued)"), c(3L, 7L, 4L))
+  # Group A (5 rows) fits a page, so after #v(2cm) on page 3 it moves whole
+  # to the next page, where A (5) + B (2) and B (7) fill two pages.
+  expect_identical(expect_topic_lines(compiled$pages[-(1:2)], d, "Arm", continued = "(continued)"), c(7L, 7L))
 })
 
 test_that("a table gives its marks room from one page width on, and compiles without a word on either side of it", {
   skip_typst_compile_tests()
   d <- subject_groups(c(10, 10))
   # With room for its marks this table is 121.611pt wide. It asks for the
-  # room when the page has at least 0.01pt more than that between its
-  # margins of 20pt: the widths here go across that in steps of 0.005pt.
+  # room when the page has at least that between its margins of 20pt, and
+  # not a fraction of a point less: the widths here go across that in steps
+  # of 0.005pt.
   spare <- seq(-0.0475, 0.0525, by = 0.005)
   asked <- logical(length(spare))
   heights <- c("page", "text", "y")
@@ -1060,7 +1159,7 @@ test_that("a table gives its marks room from one page width on, and compiles wit
     }
     expect_identical(places[heights], first_places[heights])
   }
-  expect_identical(asked, spare > 0.01)
+  expect_identical(asked, spare >= 0)
 })
 
 # A document's rule for the text of the column header's row, by the row's
@@ -1085,7 +1184,7 @@ test_that("a rule for the column header's row moves the width a table gives its 
     data.frame(rule = bold_header_row, width = 127.29, column = 56, continued = "(continued)", rows = "7 7 6"),
     data.frame(rule = small_header_row, width = 88.807, column = 34, continued = "", rows = "8 8 4")
   )
-  # Well short of the room, across the 0.01pt it is asked from, and well
+  # Well short of the room, across the width it is asked from, and well
   # past it.
   spare <- c(-3, seq(-0.045, 0.055, by = 0.01), 3)
   for (k in seq_len(nrow(documents))) {
@@ -1100,7 +1199,7 @@ test_that("a rule for the column header's row moves the width a table gives its 
       rows <- expect_topic_lines(pages, d, "Subject", continued = if (asked[[j]]) documents$continued[[k]] else "")
       expect_identical(paste(rows, collapse = " "), documents$rows[[k]])
     }
-    expect_identical(asked, spare > 0.01)
+    expect_identical(asked, spare >= 0)
   }
 })
 
@@ -1288,8 +1387,9 @@ test_that("an \"auto\" table passes over a form whose tallest heading line and t
   # too tall in its column.
   expect_match(refusal_message(compile_typst(typst_table_document(d, topics, page = page, topic_layout = "column"))), "is too tall for the page", fixed = TRUE)
   # With the part in the heading line it is laid out when that is asked
-  # for: each group's own line and value fit a page.
-  expect_identical(length(compile_typst_table(d, topics, page = page, topic_layout = form_layout(1L, 3L))), 3L)
+  # for: each group's own line and value fit a page (T2 spans both rows of
+  # P2, so both fit on page 2).
+  expect_identical(length(compile_typst_table(d, topics, page = page, topic_layout = form_layout(1L, 3L))), 2L)
   # "auto" tries that form with the first part's line and the second part's
   # treatment together, which no page holds, and takes the next one: the
   # treatment in the heading line too. It is that form's table.
@@ -1508,10 +1608,13 @@ test_that("a justified repeated heading line does not paint its continuation mar
 
 test_that("a topic value repeats at the top of each page column when each row fills its column", {
   skip_typst_compile_tests()
-  val <- paste(c(rep("word", 50), "end"), collapse = " ")
-  d <- data.frame(Topic = rep(val, 4), id = sprintf("r%d", 1:4))
+  d <- data.frame(
+    Topic = rep("end", 4),
+    note = rep(paste(rep("word", 20), collapse = " "), 4),
+    id = sprintf("r%d", 1:4)
+  )
   page <- "#set page(width: 14cm, height: 7cm, margin: 0.6cm, columns: 2)"
-  pages <- compile_typst_table(d, "Topic", page = page, topic_layout = "column")
+  pages <- compile_typst_table(d, "Topic", page = page, topic_layout = "column", widths = c(note = "2.3cm", id = "0.8cm"))
   expect_identical(length(pages), 2L)
   mid <- 7 / 2.54 * 72
   # Page 1 has rows 1 and 2 at the same y, one in each page column.
@@ -1591,10 +1694,10 @@ test_that("topic_rules compiles and places horizontal rules at each topic group 
   # (3 group changes after row 1 plus the closing table.hline() = 4 when on;
   # 1 closing rule when off).
   cases <- list(
-    list(layout = "column", form = 0L, rules = FALSE, count = "1", starts = "0", before = "0"),
-    list(layout = "column", form = 0L, rules = TRUE, count = "4", starts = "1,0,1,0", before = "0"),
-    list(layout = c("header", "column"), form = 1L, rules = FALSE, count = "1", starts = "0", before = "0"),
-    list(layout = c("header", "column"), form = 1L, rules = TRUE, count = "4", starts = "0,0,0,0", before = "1")
+    list(layout = "column", form = 0L, rules = FALSE, count = "1", starts = "0", ys = "auto", before = "0"),
+    list(layout = "column", form = 0L, rules = TRUE, count = "4", starts = "1,0,1,0", ys = "4,7,9,auto", before = "0"),
+    list(layout = c("header", "column"), form = 1L, rules = FALSE, count = "1", starts = "0", ys = "auto", before = "0"),
+    list(layout = c("header", "column"), form = 1L, rules = TRUE, count = "4", starts = "0,0,0,0", ys = "5,8,11,auto", before = "1")
   )
   for (cs in cases) {
     doc <- c(
@@ -1609,9 +1712,10 @@ test_that("topic_rules compiles and places horizontal rules at each topic group 
       ),
       "  let rules = whole.children.filter(c => c.func() == table.hline)",
       "  let starts = rules.map(c => str(c.at(\"start\", default: 0))).join(\",\")",
+      "  let ys = rules.map(c => repr(c.at(\"y\", default: auto))).join(\",\")",
       "  let n = whole.children.len()",
       "  let before = range(n - 1).filter(i => whole.children.at(i).func() == table.hline and whole.children.at(i + 1).func() == table.header).len()",
-      "  [RULES=#rules.len() STARTS=#starts BEFORE=#before]",
+      "  [RULES=#rules.len() STARTS=#starts YS=#ys BEFORE=#before]",
       "}"
     )
     compiled <- compile_typst(doc)
@@ -1619,6 +1723,219 @@ test_that("topic_rules compiles and places horizontal rules at each topic group 
     said <- compiled$pages[[length(compiled$pages)]]$text
     expect_true(paste0("RULES=", cs$count) %in% said)
     expect_true(paste0("STARTS=", cs$starts) %in% said)
+    expect_true(paste0("YS=", cs$ys) %in% said)
     expect_true(paste0("BEFORE=", cs$before) %in% said)
   }
+})
+
+test_that("a long wrapped topic value spans its group's short rows instead of stretching the first row", {
+  skip_typst_compile_tests()
+  val1 <- "Group one with a long label that wraps across several lines in a narrow column"
+  val2 <- "Group two with another long label that also wraps across several lines here"
+  d <- data.frame(
+    Topic = rep(c(val1, val2), each = 5),
+    time = sprintf("t%d", rep(1:5, 2)),
+    id = sprintf("r%02d", 1:10)
+  )
+  # Same long values forced into one-row groups (distinct single-row labels
+  # keep all topic groups contiguous while preventing any span over rows 2-5).
+  d_forced <- d
+  d_forced$Topic <- c(val1, "a", "b", "c", "d", val2, "e", "f", "g", "h")
+  page <- "#set page(width: 9cm, height: auto, margin: 0.8cm)"
+  w <- c(time = "1.5cm", id = "1.5cm")
+  spanned <- compile_typst_table(d, "Topic", page = page, widths = w, topic_continued = NA)
+  forced <- compile_typst_table(d_forced, "Topic", page = page, widths = w, topic_continued = NA)
+  expect_identical(length(spanned), 1L)
+  expect_identical(length(forced), 1L)
+  expect_topic_column_words(spanned, d, "Topic", continued = "")
+  pg <- spanned[[1]]
+  pg_forced <- forced[[1]]
+  expect_lt(max(pg$y + pg$height), max(pg_forced$y + pg_forced$height))
+  expect_lt(
+    pg$y[pg$text == "r02"] - pg$y[pg$text == "r01"],
+    pg_forced$y[pg_forced$text == "r02"] - pg_forced$y[pg_forced$text == "r01"]
+  )
+  # Wrapped lines of group 1's topic value extend down beside row 2 and below.
+  header_y <- min(pg$y)
+  time_x <- pg$x[pg$y == header_y & pg$text == "time"]
+  g1_y1 <- pg$y[pg$text == "r01"]
+  g1_y2 <- pg$y[pg$text == "r02"]
+  g1_y5 <- pg$y[pg$text == "r05"]
+  g1_topic <- pg[pg$y >= g1_y1 - 1 & pg$y <= g1_y5 + 1 & pg$x < time_x - 1, ]
+  expect_gte(length(unique(g1_topic$y)), 3L)
+  expect_gt(max(g1_topic$y), g1_y2)
+})
+
+test_that("a wrapped topic group that crosses a page break repeats on the second page with the continuation mark", {
+  skip_typst_compile_tests()
+  d <- data.frame(
+    Topic = rep(c(
+      "Group one with a long wrapped topic label A",
+      "Group two with a long wrapped topic label B"
+    ), each = 10),
+    time = sprintf("t%d", rep(1:10, 2)),
+    id = sprintf("r%02d", 1:20)
+  )
+  page <- "#set page(width: 10cm, height: 6.4cm, margin: 0.8cm)"
+  w <- c(time = "1.5cm", id = "1.5cm")
+  pages <- compile_typst_table(d, "Topic", page = page, widths = w)
+  expect_identical(length(pages), 3L)
+  expect_identical(expect_topic_column_words(pages, d, "Topic", continued = "(continued)"), c(7L, 7L, 6L))
+  expect_false("(continued)" %in% pages[[1]]$text)
+  expect_identical(count_word(pages[[2]], "(continued)"), 1L)
+  expect_identical(count_word(pages[[3]], "(continued)"), 1L)
+  # Confirm the topic value actually wrapped onto multiple lines.
+  pg1 <- pages[[1]]
+  time_x <- pg1$x[pg1$y == min(pg1$y) & pg1$text == "time"]
+  topic1 <- pg1[pg1$y > min(pg1$y) & pg1$x < time_x - 1, ]
+  expect_gte(length(unique(topic1$y)), 2L)
+})
+
+test_that("a multi-page table with long wrapped values in two topic columns compiles without a convergence warning", {
+  skip_typst_compile_tests()
+  d <- data.frame(
+    Part = rep(c(
+      "Part one long study arm label wrapping",
+      "Part two long study arm label wrapping"
+    ), each = 20),
+    Subject = rep(sprintf("Subject %02d long wrapped label text", 1:4), each = 10),
+    time = sprintf("t%d", rep(1:10, 4)),
+    id = sprintf("r%02d", 1:40)
+  )
+  page <- "#set page(width: 13cm, height: 7.1cm, margin: 0.8cm)"
+  w <- c(time = "1.4cm", id = "1.4cm")
+  # compile_typst_table() fails on any compiler warning (including "layout did not converge").
+  pages_marked <- compile_typst_table(d, c("Part", "Subject"), page = page, widths = w)
+  expect_gte(length(pages_marked), 4L)
+  expect_identical(unlist(lapply(pages_marked, function(pg) pg$text[pg$text %in% d$id])), d$id)
+  for (pg in pages_marked) {
+    expect_no_overlap(pg)
+  }
+  pages_plain <- compile_typst_table(d, c("Part", "Subject"), page = page, widths = w, topic_continued = NA)
+  expect_gte(length(pages_plain), 4L)
+  expect_topic_column_words(pages_plain, d, c("Part", "Subject"), continued = "")
+  # Confirm both topic columns actually wrapped onto multiple lines.
+  pg1 <- pages_plain[[1]]
+  header_y <- min(pg1$y)
+  subj_x <- pg1$x[pg1$y == header_y & pg1$text == "Subject"]
+  time_x <- pg1$x[pg1$y == header_y & pg1$text == "time"]
+  part_words <- pg1[pg1$y > header_y & pg1$x < subj_x - 1, ]
+  subj_words <- pg1[pg1$y > header_y & pg1$x >= subj_x - 1 & pg1$x < time_x - 1, ]
+  expect_gte(length(unique(part_words$y)), 2L)
+  expect_gte(length(unique(subj_words$y)), 2L)
+})
+
+test_that("an inner group that fits on a page is never split, and turning off topic_keep allows splitting", {
+  skip_typst_compile_tests()
+  d <- subject_groups(c(5, 4, 5))
+  pages <- compile_typst_table(d, "Subject", page = seven_row_page)
+  expect_identical(expect_topic_lines(pages, d, "Subject", continued = "(continued)"), c(5L, 4L, 5L))
+  expect_false("(continued)" %in% word_places(pages)$text)
+  tt_off <- topic_table(d, "Subject")
+  tt_off$topic_keep <- FALSE
+  pages_off <- compile_typst_table(tt_off, page = seven_row_page)
+  expect_identical(expect_topic_lines(pages_off, d, "Subject", continued = "(continued)"), c(7L, 7L))
+  expect_identical(first_row_line(pages_off[[2]]), c("S02", "(continued)", "t3", "r008"))
+})
+
+test_that("an outer group that fits on a page is kept together on one page", {
+  skip_typst_compile_tests()
+  # P1 (4 rows), P2 (5 rows: S1 of 3 + S2 of 2), P3 (4 rows) on a 7-row page.
+  # Although P2/S1 alone would fit in the 3 rows remaining on page 1, P2
+  # itself fits a page so all 5 rows of P2 move together to page 2.
+  sizes <- c(2, 2, 3, 2, 2, 2)
+  d <- data.frame(
+    Part = rep(c("P1", "P2", "P3"), times = c(4, 5, 4)),
+    Subject = rep(c("S1", "S2", "S1", "S2", "S1", "S2"), times = sizes),
+    time = sprintf("t%d", sequence(sizes)),
+    id = sprintf("r%03d", seq_len(sum(sizes)))
+  )
+  pages <- compile_typst_table(d, c("Part", "Subject"), page = seven_row_page)
+  expect_identical(expect_topic_lines(pages, d, c("Part", "Subject"), continued = "(continued)"), c(4L, 5L, 4L))
+  expect_false("(continued)" %in% word_places(pages)$text)
+})
+
+test_that("an outer group longer than a page breaks only between fitting inner groups and repeats marked on the next page", {
+  skip_typst_compile_tests()
+  # P1 has 12 rows (four 3-row subjects) > 7; P2 has 6 rows (two 3-row
+  # subjects) <= 7. P1 breaks cleanly between S2 and S3, repeating marked on
+  # page 2, while P2 moves whole to page 3.
+  d <- data.frame(
+    Part = rep(c("P1", "P2"), times = c(12, 6)),
+    Subject = rep(c("S1", "S2", "S3", "S4", "S1", "S2"), each = 3),
+    time = sprintf("t%d", rep(1:3, 6)),
+    id = sprintf("r%03d", 1:18)
+  )
+  pages <- compile_typst_table(d, c("Part", "Subject"), page = seven_row_page)
+  expect_identical(expect_topic_lines(pages, d, c("Part", "Subject"), continued = "(continued)"), c(6L, 6L, 6L))
+  expect_identical(first_row_line(pages[[2]]), c("P1", "(continued)", "S3", "t1", "r007"))
+  expect_identical(first_row_line(pages[[3]]), c("P2", "S1", "t1", "r013"))
+})
+
+test_that("an inner group longer than a page breaks across pages and repeats with its outer group", {
+  skip_typst_compile_tests()
+  # P1/S1 (4 rows) fits; P1/S2 (10 rows) is longer than a 7-row page so it
+  # breaks across pages 1 and 2 and repeats with P1 on page 2; P2/S1 (4 rows)
+  # moves whole to page 3.
+  sizes <- c(4, 10, 4)
+  d <- data.frame(
+    Part = rep(c("P1", "P2"), times = c(14, 4)),
+    Subject = rep(c("S1", "S2", "S1"), times = sizes),
+    time = sprintf("t%d", sequence(sizes)),
+    id = sprintf("r%03d", seq_len(sum(sizes)))
+  )
+  pages <- compile_typst_table(d, c("Part", "Subject"), page = seven_row_page)
+  expect_identical(expect_topic_lines(pages, d, c("Part", "Subject"), continued = "(continued)"), c(7L, 7L, 4L))
+  expect_identical(first_row_line(pages[[2]]), c("P1", "(continued)", "S2", "(continued)", "t4", "r008"))
+  expect_identical(first_row_line(pages[[3]]), c("P2", "S1", "t1", "r015"))
+})
+
+test_that("a multi-page table of breakable groups with wrapped values taller than a short tail converges without a warning", {
+  skip_typst_compile_tests()
+  # Six 6-row groups on a 5-row page (room ~86pt): each group's 3-line wrapped
+  # value (~41pt) is taller than 2 rows (~32pt) and shorter than 3 rows (~48pt).
+  # Without an unbreakable closing tail-span, each group would leave a 1-row
+  # tail that expands across passes and cascades past Typst's 5-pass limit.
+  # With unbreakable 3-row head- and tail-spans, every group splits 3 + 3
+  # across 12 pages and converges silently.
+  vals <- sprintf("G%d aaaaaaaaaaaa bbbbbbbbbbbb cccccccccccc", 1:6)
+  d <- data.frame(T1 = rep(vals, each = 6), x = sprintf("x%d", 1:36), id = sprintf("r%03d", 1:36))
+  w <- c(x = "1.2cm", id = "1.2cm")
+  page <- "#set page(width: 7cm, height: 5.2cm, margin: 0.8cm)"
+  pages <- compile_typst_table(d, "T1", page = page, widths = w, topic_continued = NA)
+  expect_identical(
+    expect_topic_column_words(pages, d, "T1", continued = "", bottom = 5.2 / 2.54 * 72 - 22.6),
+    rep(3L, 12)
+  )
+  pages_marked <- compile_typst_table(d, "T1", page = page, widths = w)
+  expect_identical(word_places(pages_marked, drop = "(continued)"), word_places(pages))
+})
+
+test_that("a first group that fits a fresh page but not with a sticky caption above it breaks under the caption without orphaning it", {
+  skip_typst_compile_tests()
+  # Seven rows fill seven_row_page without a caption, so S01 stays whole when
+  # uncaptioned; with a sticky top caption above the table, caption + header +
+  # 7 rows exceeds the page, so S01 breaks under the caption on page 1 rather
+  # than leaving the caption alone on page 1.
+  d <- subject_groups(c(7, 3))
+  plain <- compile_typst_table(d, "Subject", page = seven_row_page)
+  expect_identical(expect_topic_lines(plain, d, "Subject", continued = "(continued)"), c(7L, 3L))
+  expect_false("(continued)" %in% word_places(plain)$text)
+  compiled <- compile_typst(c(
+    seven_row_page,
+    "#set text(size: 9pt)",
+    .typst_figure_rules(),
+    "#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: figure.caption(position: top, [Capword]), [",
+    typst_table_source(d, "Subject"),
+    "])"
+  ))
+  expect_silent_typst_compile(compiled)
+  expect_identical(length(compiled$pages), 2L)
+  expect_identical(word_pages(compiled$pages, "Capword"), 1L)
+  expect_identical(word_pages(compiled$pages, "r001"), 1L)
+  expect_identical(
+    expect_topic_lines(table_parts(compiled$pages, "Subject", character(0)), d, "Subject", continued = "(continued)"),
+    c(6L, 4L)
+  )
+  expect_identical(first_row_line(compiled$pages[[2]]), c("S01", "(continued)", "t7", "r007"))
 })

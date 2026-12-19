@@ -312,8 +312,8 @@ pages_with <- function(pages, d) {
 typst_width_check <- function(x, topic_cols, ...) {
   src <- typst_table_document(x, topic_cols, ...)
   from <- which(src == "  let claim = topictable-topic-width(topictable-topic-table(")
-  to <- which(src == "  )) + 0.01pt <= size.width")
-  call <- grep("^#layout\\(size => ", src)
+  to <- which(src == "  )) <= size.width")
+  call <- grep("^#topictable-topic-guard\\(layout\\(size => ", src)
   expect_identical(c(length(from), length(to), length(call)), c(1L, 1L, 1L))
   c(
     src[seq_len(call - 1)],
