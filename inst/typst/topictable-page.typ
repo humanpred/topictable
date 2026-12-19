@@ -123,8 +123,7 @@
 // Measure `body` in the first body row of a table of `count` columns, in
 // column `column`, without cell insets (and at `width` when given), so that
 // rules of the document for tables and for body cells apply to it, while a
-// rule for the column header's row (`y: 0`) does not (verified against
-// Typst 0.15.1).
+// rule for the column header's row (`y: 0`) does not (Typst 0.15.1).
 #let topictable-page-in-body(count, column, body, width: none) = {
   let head = range(count).map(k => table.cell(inset: 0pt)[])
   let row = range(count).map(k => table.cell(inset: 0pt, if k == column { body } else { [] }))
@@ -153,7 +152,7 @@
   // `measure(width: area.width, ...)` expands its outer frame to `area.width`
   // and does not report an over-wide table's width; a zero-inset cell spanning
   // every column sees the resolved sum of column tracks and column gutters
-  // directly (verified against Typst 0.15.1).
+  // directly (Typst 0.15.1).
   if area.width != none and count > 0 and measure(width: area.width, table(
     columns: whole.columns, rows: auto, row-gutter: 0pt,
     table.cell(colspan: count, inset: 0pt, layout(size => {
@@ -318,7 +317,7 @@
 // its longest word; `none` where its cells cannot be read one by one.
 // A heading line spans every column, so Typst widens the table up to the
 // area's width for it; it overruns only when its longest word plus the cell
-// insets exceeds the area's width (verified against Typst 0.15.1).
+// insets exceeds the area's width (Typst 0.15.1).
 #let topictable-page-overruns(m, form, area) = {
   let p = topictable-page-prep(m, form)
   if not p.readable { return none }

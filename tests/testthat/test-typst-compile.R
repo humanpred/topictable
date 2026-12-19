@@ -1452,15 +1452,30 @@ test_that("stated limit: a rule for the first body row by its number is the styl
 test_that("a topic column compiles when table.inset is a function or an array", {
   skip_typst_compile_tests()
   d <- subject_groups(c(10, 10))
-  for (rule in c(
-    "#set table(inset: (x, y) => if y == 0 { 6pt } else { 4pt })",
-    "#set table(inset: ((x: 4pt, y: 3pt), (x: 6pt, y: 3pt)))"
-  )) {
-    page <- c(seven_row_page, rule)
+  cases <- list(
+    list(rule = "#set table(inset: (x, y) => if y == 0 { 6pt } else { 4pt })", rows = c(8L, 8L, 4L)),
+    list(rule = "#set table(inset: ((x: 4pt, y: 3pt), (x: 6pt, y: 3pt)))", rows = c(10L, 10L))
+  )
+  for (case in cases) {
+    page <- c(seven_row_page, case$rule)
     pages <- compile_typst_table(d, "Subject", page = page)
     rows <- expect_topic_lines(pages, d, "Subject", continued = "(continued)")
-    expect_gt(length(rows), 1L)
-    expect_identical(sum(rows), nrow(d))
+    expect_identical(rows, case$rows)
+  }
+})
+
+test_that("a topic column compiles when table.inset is a dictionary without bottom", {
+  skip_typst_compile_tests()
+  d <- subject_groups(c(10, 10))
+  cases <- list(
+    list(rule = "#set table(inset: (y: 6pt))", rows = c(6L, 6L, 6L, 2L)),
+    list(rule = "#set table(inset: (rest: 5pt))", rows = c(7L, 7L, 6L))
+  )
+  for (case in cases) {
+    page <- c(seven_row_page, case$rule)
+    pages <- compile_typst_table(d, "Subject", page = page)
+    rows <- expect_topic_lines(pages, d, "Subject", continued = "(continued)")
+    expect_identical(rows, case$rows)
   }
 })
 
@@ -1483,7 +1498,7 @@ test_that("a justified repeated heading line does not paint its continuation mar
   )
   page <- c("#set page(width: 7cm, height: 6.4cm, margin: 0.8cm)", "#set par(justify: true)")
   pages <- compile_typst_table(d, "Topic", page = page, size = "8pt", topic_layout = "header")
-  expect_gte(length(pages), 2L)
+  expect_identical(length(pages), 3L)
   expect_identical(unlist(lapply(pages, function(pg) pg$text[pg$text %in% d$id])), d$id)
   expect_true("(continued)" %in% pages[[2]]$text)
   for (pg in pages) {

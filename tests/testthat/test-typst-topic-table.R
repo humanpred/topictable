@@ -74,7 +74,7 @@ test_that("the Typst functions of a topic column shown as a column are exactly t
       "    if margin == auto { margin = 2.5 / 21 * if width == auto { height } else { calc.min(width, height) } }",
       "    let margin = 0% + margin",
       "    let inset = table.inset",
-      "    if type(inset) == dictionary { inset = inset.at(\"bottom\", default: 0pt) }",
+      "    if type(inset) == dictionary { inset = inset.at(\"bottom\", default: inset.at(\"y\", default: inset.at(\"rest\", default: 0pt))) }",
       "    if type(inset) not in (length, relative, ratio) { inset = 0pt }",
       "    let room = (height - margin.ratio * height - margin.length.to-absolute() - (0% + inset).length.to-absolute()",
       "      - here().position().y)",

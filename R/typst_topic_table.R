@@ -177,7 +177,7 @@
 # placed out of the flow over it as one paragraph (`body` followed by the
 # mark where that adds no line), so that justified or wrapped text never
 # breaks differently from an underlying visible copy and paints the mark
-# over its own text (verified against Typst 0.15.1). The repeat is a PDF
+# over its own text (Typst 0.15.1). The repeat is a PDF
 # artifact, as the repeated header row it stands in is.
 #
 # @returns A character vector of Typst source lines.
@@ -225,10 +225,9 @@
 # topic cell (`topictable-topic-row`, metadata that shows nothing), and the
 # `context` the table is written in (see `.typst_topic_call()`) asks where
 # the table's markers were laid out. A row starts a page (or page column)
-# when its marker is on another page than the marker of the row above, or
-# higher up or in another horizontal position on the same page
-# (`topictable-topic-starts`, verified against Typst 0.15.1 for rows as tall
-# as a page column).
+# when `topictable-topic-starts` finds its marker on another page than the
+# marker of the row above, or higher up or in another horizontal position on
+# the same page, including rows as tall as a page column (Typst 0.15.1).
 #
 # A marker says which table it is of and which of the table's rows. The
 # table is named by where it is written: the location of the `context` it
@@ -344,7 +343,7 @@
     "    if margin == auto { margin = 2.5 / 21 * if width == auto { height } else { calc.min(width, height) } }",
     "    let margin = 0% + margin",
     "    let inset = table.inset",
-    "    if type(inset) == dictionary { inset = inset.at(\"bottom\", default: 0pt) }",
+    "    if type(inset) == dictionary { inset = inset.at(\"bottom\", default: inset.at(\"y\", default: inset.at(\"rest\", default: 0pt))) }",
     "    if type(inset) not in (length, relative, ratio) { inset = 0pt }",
     "    let room = (height - margin.ratio * height - margin.length.to-absolute() - (0% + inset).length.to-absolute()",
     "      - here().position().y)",
@@ -887,6 +886,19 @@
   values[.typst_is_blank(values)] <- "(blank)"
   values[missing] <- "(missing)"
   if (labels) sprintf("%s: %s", name, values) else values
+}
+
+# A topic column's distinct values as a Typst array of content cells, with
+# blank values written as empty cells (`[]`) so they never take a lone
+# continuation mark.
+#
+# @param text The column's distinct escaped cell texts.
+# @returns A single string of Typst source: `([a], [],)`, or `()` for no
+#   values.
+# @keywords internal
+.typst_topic_cell_values <- function(text) {
+  text[.typst_is_blank(text)] <- ""
+  .typst_array(.typst_cell(text))
 }
 
 # The characters that show nothing: spaces of every kind (the no-break
@@ -1821,14 +1833,7 @@ render_typst_table <- function(x, topic_cols = character(0), caption = NULL,
   repeats <- vapply(repeat_values, function(values) .typst_content_array(if (asks) values else character(0)), character(1))
   values <- vapply(
     seq_len(n_topic),
-    function(lvl) {
-      if (!can_column[[lvl]]) {
-        return("()")
-      }
-      text <- distinct[[lvl]]$text
-      text[.typst_is_blank(text)] <- ""
-      .typst_array(.typst_cell(text))
-    },
+    function(lvl) if (can_column[[lvl]]) .typst_topic_cell_values(distinct[[lvl]]$text) else "()",
     character(1)
   )
   pieces <- vapply(

@@ -12,7 +12,7 @@
 # * `-` also the shorthands `--`, `---` and `-?`, and a minus sign (U+2212)
 #   before a digit; `~` a no-break space; `'` and `"` typographic quotes;
 #   `^` Pandoc superscript (`^x^`), which `\^` keeps literal in both Pandoc
-#   and Typst (verified against Typst 0.15.1).
+#   and Typst (Typst 0.15.1).
 #
 # Each is also a character Pandoc's markdown lets a backslash escape. Order
 # matters: the backslash must be escaped first, so that the backslashes
