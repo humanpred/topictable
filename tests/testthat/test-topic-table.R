@@ -1,0 +1,78 @@
+test_that("topic_table returns a validated topic_table object", {
+  d <- data.frame(
+    Part = c("A", "A", "B"),
+    Subject = c("S1", "S1", "S2"),
+    Parameter = c("Cmax", "Tmax", "Cmax"),
+    Value = c(1.5, 2.5, 3.5)
+  )
+  tbl <- topic_table(
+    d,
+    topic_cols = c("Part", "Subject"),
+    caption = "PK parameters",
+    topic_labels = TRUE,
+    topic_layout = c(Part = "header", Subject = "column"),
+    topic_continued = "(cont.)",
+    align = c(Parameter = "left", Value = "right"),
+    widths = c(Parameter = "3cm", Value = "auto"),
+    header_cols = 1,
+    raw_cols = "Parameter"
+  )
+  expect_s3_class(tbl, "topic_table")
+  expect_identical(tbl$x, d)
+  expect_identical(tbl$topic_cols, c("Part", "Subject"))
+  expect_identical(tbl$caption, "PK parameters")
+  expect_identical(tbl$topic_labels, TRUE)
+  expect_identical(tbl$topic_layout, c("header", "column"))
+  expect_identical(tbl$topic_continued, "(cont.)")
+  expect_identical(tbl$align, c("left", "right"))
+  expect_identical(tbl$widths, c("3cm", "auto"))
+  expect_identical(tbl$header_cols, 1L)
+  expect_identical(tbl$raw_cols, "Parameter")
+})
+
+test_that("format, as.character, print, and knit_print methods match render_typst_table", {
+  d <- data.frame(
+    Subject = c("S1", "S1", "S2"),
+    Time = c(0, 1, 0),
+    Value = c(1.5, 2.5, 3.5)
+  )
+  tbl <- topic_table(d, topic_cols = "Subject", caption = "Listing")
+  rendered <- capture.output(render_typst_table(d, topic_cols = "Subject", caption = "Listing"))
+  lines <- format(tbl)
+  expect_identical(lines, rendered[2:(length(rendered) - 1L)])
+  expect_identical(as.character(tbl), paste(lines, collapse = "\n"))
+  printed <- capture.output(ret <- print(tbl))
+  expect_identical(ret, tbl)
+  expect_identical(printed, lines)
+  knitted <- knitr::knit_print(tbl)
+  expect_s3_class(knitted, "knit_asis")
+  expect_identical(strsplit(unclass(knitted), "\n", fixed = TRUE)[[1]], rendered)
+})
+
+test_that("topic_table validates every argument at creation time with topictable_error classes", {
+  d <- data.frame(Subject = c("S1", "S2"), Value = 1:2)
+  expect_error(topic_table(list(a = 1)), class = "topictable_error_data_frame")
+  expect_error(topic_table(d, topic_cols = 1), class = "topictable_error_topic_cols")
+  expect_error(topic_table(d, topic_cols = "Missing"), class = "topictable_error_topic_cols")
+  expect_error(
+    topic_table(data.frame(Subject = c("S2", "S1"), Value = 1:2), topic_cols = "Subject"),
+    class = "topictable_error_topic_cols_unsorted"
+  )
+  expect_error(topic_table(d, caption = c("a", "b")), class = "topictable_error_caption")
+  expect_error(topic_table(d, topic_labels = "yes"), class = "topictable_error_topic_labels")
+  expect_error(topic_table(d, topic_cols = "Subject", topic_layout = "bad"), class = "topictable_error_topic_layout")
+  expect_error(topic_table(d, topic_cols = "Subject", topic_continued = NA_character_), class = "topictable_error_topic_continued")
+  expect_error(topic_table(d, align = "middle"), class = "topictable_error_align")
+  expect_error(topic_table(d, widths = c("wide", "auto")), class = "topictable_error_widths")
+  expect_error(topic_table(d, header_cols = 5), class = "topictable_error_header_cols")
+  expect_error(topic_table(d, topic_cols = "Subject", raw_cols = "Subject"), class = "topictable_error_raw_cols")
+  expect_error(topic_table(d, raw_cols = NA_character_), class = "topictable_error_raw_cols")
+  # Every error also inherits from the base topictable_error class.
+  expect_error(topic_table(list(a = 1)), class = "topictable_error")
+  expect_error(topic_table(d, widths = "bad"), class = "topictable_error")
+})
+
+test_that("typst_figure_rules returns the named breakable and caption_sticky rules", {
+  expect_identical(typst_figure_rules(), .typst_figure_rules())
+  expect_identical(names(typst_figure_rules()), c("breakable", "caption_sticky"))
+})
