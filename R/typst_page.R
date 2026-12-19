@@ -310,7 +310,8 @@ resolve_typst_page_limit <- function(limit = NULL) {
 #' @param tables A non-empty list of [topic_table()] objects.
 #' @param labels `NULL` (no labels), a character vector of the same length
 #'   as `tables` (`NA` for none), or a list of the same length whose
-#'   elements are single strings or `NULL`.
+#'   elements are non-empty strings, `NA`, or `NULL`. Empty or blank strings
+#'   are refused.
 #' @param page How the wrapper chooses page orientation: `"auto"` (the
 #'   default), `"portrait"`, or `"landscape"`.
 #' @param limit The wrap limit of `"auto"`: a single positive, finite
@@ -351,14 +352,17 @@ topic_table_page_open <- function(tables, labels = NULL, page = "auto", limit = 
 
 # Validate and normalize `labels` for `topic_table_page_open()`.
 #
-# @param labels `NULL`, a character vector, or a list of single strings /
-#   `NULL`.
+# @param labels `NULL`, a character vector, or a list of non-empty strings,
+#   `NA`, or `NULL`.
 # @param n The number of tables.
-# @returns A list of length `n`, each element a single string or `NULL`.
+# @returns A list of length `n`, each element a non-empty string or `NULL`.
 # @keywords internal
 validate_page_labels <- function(labels, n) {
   if (is.null(labels)) {
     return(rep(list(NULL), n))
+  }
+  if (is.logical(labels) && length(labels) > 0 && all(is.na(labels))) {
+    labels <- as.character(labels)
   }
   if (is.character(labels)) {
     if (length(labels) != n) {
@@ -367,19 +371,20 @@ validate_page_labels <- function(labels, n) {
     labels <- lapply(labels, function(lbl) if (is.na(lbl)) NULL else lbl)
   }
   if (!is.list(labels) || is.data.frame(labels)) {
-    topictable_abort("`labels` must be NULL, a character vector, or a list of single strings (or NULL).", "labels")
+    topictable_abort("`labels` must be NULL, a character vector, or a list of non-empty strings, NA, or NULL.", "labels")
   }
   if (length(labels) != n) {
     topictable_abort("`labels` must be NULL or have the same length as `tables`.", "labels")
   }
-  ok <- vapply(
-    labels,
-    function(lbl) is.null(lbl) || (is.character(lbl) && length(lbl) == 1 && !is.na(lbl)),
-    logical(1)
-  )
-  if (!all(ok)) {
-    topictable_abort("Each element of `labels` must be a single string or NULL.", "labels")
-  }
+  labels <- lapply(labels, function(lbl) {
+    if (is.null(lbl) || ((is.character(lbl) || is.logical(lbl)) && length(lbl) == 1 && is.na(lbl))) {
+      NULL
+    } else if (is.character(lbl) && length(lbl) == 1 && !.typst_is_blank(lbl)) {
+      lbl
+    } else {
+      topictable_abort("Each element of `labels` must be a non-empty string, NA, or NULL.", "labels")
+    }
+  })
   # A label names one place in the document, so two tables cannot share one.
   given <- unlist(labels)
   if (anyDuplicated(given)) {

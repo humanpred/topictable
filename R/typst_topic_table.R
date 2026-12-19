@@ -1258,9 +1258,10 @@ resolve_typst_topic_continued <- function(topic_continued = NULL) {
 
 #' Resolve the caption that names a table in its compile errors
 #'
-#' @param caption `NULL`, or the table's caption.
+#' @param caption `NULL`, `NA`, or the table's caption (a single string with
+#'   visible text).
 #' @returns The caption as a single string, or `NULL` when the table has
-#'   none (`NULL`, missing, or nothing but spaces).
+#'   none (`NULL` or `NA`).
 #' @keywords internal
 resolve_typst_caption <- function(caption = NULL) {
   if (is.null(caption)) {
@@ -1273,8 +1274,11 @@ resolve_typst_caption <- function(caption = NULL) {
   if (length(caption) != 1) {
     topictable_abort("`caption` must be a single string.", "caption")
   }
-  if (is.na(caption) || .typst_is_blank(caption)) {
+  if (is.na(caption)) {
     return(NULL)
+  }
+  if (.typst_is_blank(caption)) {
+    topictable_abort("`caption` must have visible text; use NULL or NA for no caption.", "caption")
   }
   caption
 }
@@ -1497,10 +1501,11 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   default) for an ordinary table. Rows belonging to each topic group
 #'   (every combination of the first `k` topic columns, outer to inner) must
 #'   be contiguous; groups may appear in any order.
-#' @param caption The table's caption, or `NULL`. It is not written with
-#'   the table (Quarto's crossref wrapper has it); it names the table in the
-#'   compile errors that refuse it and in its `<topictable-topic-form>`
-#'   metadata.
+#' @param caption The table's caption (a single string with visible text),
+#'   or `NULL` or `NA` for no caption. Empty or blank strings are refused.
+#'   It is not written with the table (Quarto's crossref wrapper has it); it
+#'   names the table in the compile errors that refuse it and in its
+#'   `<topictable-topic-form>` metadata.
 #' @param topic_labels `NULL` or `FALSE` (the default), or `TRUE` for the
 #'   heading line to show each topic value as `"<column name>: <value>"`
 #'   instead of the value alone, so the line says what it is

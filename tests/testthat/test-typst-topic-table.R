@@ -1453,13 +1453,20 @@ test_that("render_typst_table handles NA cells as empty", {
   expect_match(out, "[]", fixed = TRUE)
 })
 
-test_that("resolve_typst_caption gives a single string, or NULL for no caption", {
+test_that("resolve_typst_caption gives a single string, NULL for NULL/NA, and refuses empty or blank strings", {
   expect_null(resolve_typst_caption(NULL))
   expect_null(resolve_typst_caption(NA))
-  expect_null(resolve_typst_caption(""))
-  expect_null(resolve_typst_caption("  "))
+  expect_null(resolve_typst_caption(NA_character_))
   expect_identical(resolve_typst_caption("A caption"), "A caption")
   expect_identical(resolve_typst_caption(factor("A caption")), "A caption")
+  for (blank in list("", "  ", " \u00a0")) {
+    expect_error(
+      resolve_typst_caption(blank),
+      "`caption` must have visible text; use NULL or NA for no caption.",
+      fixed = TRUE,
+      class = "topictable_error_caption"
+    )
+  }
   expect_error(resolve_typst_caption(c("a", "b")), regexp = "`caption` must be a single string", class = "topictable_error_caption")
   expect_error(resolve_typst_caption(character(0)), regexp = "`caption` must be a single string", class = "topictable_error_caption")
 })
@@ -1628,11 +1635,16 @@ test_that("a text with nothing to show is blank, by one definition", {
   expect_identical(.typst_is_blank(character(0)), logical(0))
   expect_identical(.typst_trim(c(" a b ", " a b ", " ", "")), c("a b", "a b", "", ""))
   # The heading line, the mark and the caption all ask it: a no-break space
-  # alone is a blank value, no mark, and no caption.
+  # alone is a blank value, no mark, and refused as a caption.
   expect_identical(.typst_topic_pieces("Part", c("\u00a0", "S1"), labels = FALSE), c("(blank)", "S1"))
   expect_identical(resolve_typst_topic_continued(" "), "")
   expect_identical(resolve_typst_topic_continued(" more "), "more")
-  expect_null(resolve_typst_caption(" "))
+  expect_error(
+    resolve_typst_caption(" "),
+    "`caption` must have visible text; use NULL or NA for no caption.",
+    fixed = TRUE,
+    class = "topictable_error_caption"
+  )
 })
 
 test_that("render_typst_table writes raw_cols columns as given and escapes the others", {

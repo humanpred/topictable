@@ -26,10 +26,11 @@ default) for an ordinary table. Rows belonging to each topic group
 (every combination of the first \code{k} topic columns, outer to inner) must
 be contiguous; groups may appear in any order.}
 
-\item{caption}{The table's caption, or \code{NULL}. It is not written with
-the table (Quarto's crossref wrapper has it); it names the table in the
-compile errors that refuse it and in its \verb{<topictable-topic-form>}
-metadata.}
+\item{caption}{The table's caption (a single string with visible text),
+or \code{NULL} or \code{NA} for no caption. Empty or blank strings are refused.
+It is not written with the table (Quarto's crossref wrapper has it); it
+names the table in the compile errors that refuse it and in its
+\verb{<topictable-topic-form>} metadata.}
 
 \item{topic_labels}{\code{NULL} or \code{FALSE} (the default), or \code{TRUE} for the
 heading line to show each topic value as \code{"<column name>: <value>"}

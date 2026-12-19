@@ -17,7 +17,8 @@ topic_table_page_close()
 
 \item{labels}{\code{NULL} (no labels), a character vector of the same length
 as \code{tables} (\code{NA} for none), or a list of the same length whose
-elements are single strings or \code{NULL}.}
+elements are non-empty strings, \code{NA}, or \code{NULL}. Empty or blank strings
+are refused.}
 
 \item{page}{How the wrapper chooses page orientation: \code{"auto"} (the
 default), \code{"portrait"}, or \code{"landscape"}.}

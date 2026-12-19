@@ -96,12 +96,21 @@ test_that("topic_table refuses duplicate column names, zero-column frames, and w
   )
 })
 
-test_that("topic_table treats an NA caption as no caption", {
+test_that("topic_table treats NA and NULL captions as no caption and refuses empty or blank captions", {
   d <- data.frame(Subject = c("S1", "S1"), Value = 1:2)
-  tbl <- topic_table(d, topic_cols = "Subject", caption = NA_character_)
-  expect_null(tbl$caption)
-  expect_true(any(grepl("caption: none,", format(tbl), fixed = TRUE)))
-  expect_null(topic_table(d, caption = NA)$caption)
+  for (none in list(NULL, NA, NA_character_)) {
+    tbl <- topic_table(d, topic_cols = "Subject", caption = none)
+    expect_null(tbl$caption)
+    expect_true(any(grepl("caption: none,", format(tbl), fixed = TRUE)))
+  }
+  for (blank in list("", " \u00a0")) {
+    expect_error(
+      topic_table(d, topic_cols = "Subject", caption = blank),
+      "`caption` must have visible text; use NULL or NA for no caption.",
+      fixed = TRUE,
+      class = "topictable_error_caption"
+    )
+  }
 })
 
 test_that("topic_table accepts non-sorted contiguous groups and renders them in input order", {
