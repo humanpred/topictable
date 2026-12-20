@@ -1,3 +1,7 @@
 url: https://humanpred.github.io/topictable/
 template:
   bootstrap: 5
+articles:
+  - title: Articles
+    contents:
+      - options

@@ -1,0 +1,300 @@
+---
+title: "Options: styling topic tables"
+vignette: >
+  %\VignetteIndexEntry{Options: styling topic tables}
+  %\VignetteEngine{quarto::html}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r}
+#| include: false
+show_typst <- function(lines) {
+  cat("\n```typst\n", paste(lines, collapse = "\n"), "\n```\n", sep = "")
+}
+
+typst_excerpt <- function(tt, patterns = character(0), include_table = TRUE) {
+  lines <- format(tt)
+  parts <- list()
+  for (pat in patterns) {
+    hits <- trimws(grep(pat, lines, value = TRUE))
+    if (length(hits) > 0L) {
+      parts[[length(parts) + 1L]] <- hits
+    }
+  }
+  if (include_table) {
+    start <- match("  table(", lines)
+    if (!is.na(start)) {
+      rel_end <- match("  )", lines[seq.int(start, length(lines))])
+      if (!is.na(rel_end)) {
+        parts[[length(parts) + 1L]] <- sub("^  ", "", lines[seq.int(start, start + rel_end - 1L)])
+      }
+    } else {
+      parts[[length(parts) + 1L]] <- lines
+    }
+  }
+  if (length(parts) == 0L) {
+    return(character(0))
+  }
+  out <- parts[[1L]]
+  if (length(parts) > 1L) {
+    for (k in seq.int(2L, length(parts))) {
+      out <- c(out, "// ...", parts[[k]])
+    }
+  }
+  out
+}
+```
+
+## The default
+
+With no options, `topic_table()` writes a three-rule table (a top rule, a rule below the repeating bold header, and a closing rule), turns off cell grid lines (`stroke: none`), aligns numeric columns right and other columns left, and adds `"(continued)"` marks when a topic group continues onto a new page. `format()` returns the full Typst source (helper definitions plus the `table(...)` call); the excerpts below show the lines each option affects.
+
+```{r}
+library(topictable)
+
+d <- data.frame(
+  Subject = rep(c("S01", "S02", "S03"), each = 2),
+  Visit = rep(c("Day 1", "Day 2"), times = 3),
+  Value = c(1.2, 3.4, -0.5, 2.1, 4.0, NA)
+)
+
+tt <- topic_table(d, "Subject")
+```
+
+```{r}
+#| echo: false
+#| output: asis
+show_typst(typst_excerpt(tt, patterns = "^#let topictable-topic-continued"))
+```
+
+## One option in `...`
+
+Pass single changes directly to `topic_table()` in `...`. Flattened names route by subgroup prefix — such as `header_font_bold` and `topic_rule_width` — and rule slots accept a logical shorthand (`topic_rule = TRUE` sets `topic_rule_show = TRUE`, with a default `0.5pt` stroke). Numeric lengths are interpreted in points.
+
+```{r}
+tt_rule <- topic_table(d, "Subject", topic_rule = TRUE)
+
+tt_flat <- topic_table(
+  d, "Subject",
+  topic_rule = TRUE,
+  topic_rule_width = 0.75,
+  header_font_bold = FALSE
+)
+```
+
+```{r}
+#| echo: false
+#| output: asis
+show_typst(typst_excerpt(tt_flat, patterns = "table\\.hline\\(y:"))
+```
+
+## An options object
+
+Use `topictable_options()` to build a validated theme once and reuse it across tables via `options =`, or derive a variant with `update()`. Printing an options object shows only the options that differ from defaults (use `print(opts, all = TRUE)` to inspect the entire tree).
+
+```{r}
+opts <- topictable_options(font_size = 9, header_fill = "grey90")
+opts
+
+tt1 <- topic_table(d, "Subject", options = opts)
+tt2 <- topic_table(d[1:4, ], "Subject", options = opts)
+
+opts_compact <- update(opts, font_size = 8, topic_rule = TRUE)
+opts_compact
+```
+
+```{r}
+#| echo: false
+#| output: asis
+show_typst(typst_excerpt(tt1, patterns = "^  #set text\\("))
+```
+
+## Option groups
+
+Leaf groups — `topictable_options_font()`, `topictable_options_rule()`, and `topictable_options_fill()` — leave unset fields as `NULL` so you can define a style once and mount it in several places without overwriting slot defaults (such as bold headers or visible frame rules). When the same option is set at more than one level, the outermost setting wins: below, `header_font_size = 10` overrides the `9pt` size from `house_font` inside `header`.
+
+```{r}
+house_font <- topictable_options_font(face = "Arial", size = 9)
+thin_rule <- topictable_options_rule(width = 0.5, color = "grey60")
+house_fill <- topictable_options_fill(color = "white", stripe = "grey95")
+
+grouped_opts <- topictable_options(
+  font = house_font,
+  fill = house_fill,
+  frame = topictable_options_frame(top = thin_rule, bottom = thin_rule),
+  header = topictable_options_header(font = house_font, fill = house_fill, rule = thin_rule),
+  header_font_size = 10
+)
+grouped_opts
+
+tt_grouped <- topic_table(d, "Subject", options = grouped_opts)
+```
+
+```{r}
+#| echo: false
+#| output: asis
+show_typst(typst_excerpt(tt_grouped, patterns = "^  #set text\\("))
+```
+
+## Colors
+
+Any color option accepts R color names (`grDevices::colors()`), hex strings (`#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`), Typst `luma()` grayscale strings, or a `topictable_color()` object (which also supports `alpha` and `palette`). When a color name exists in both R and Typst with different values (such as `"blue"`), R's name takes precedence under the default `palette = "auto"`; pass `palette = "typst"` for Typst's palette.
+
+```{r}
+topictable_color("blue")
+topictable_color("blue", palette = "typst")
+topictable_color("steelblue", alpha = 0.15)
+topictable_color("#1f2937")
+
+tt_color <- topic_table(
+  d, "Subject",
+  rule_color = "#1f2937",
+  header_fill = topictable_color("steelblue", alpha = 0.15),
+  fill_stripe = "grey95"
+)
+```
+
+```{r}
+#| echo: false
+#| output: asis
+show_typst(typst_excerpt(tt_color, patterns = "table\\.cell\\(fill: rgb\\(.*, cell\\)"))
+```
+
+## `.base` and `.disallowed`
+
+Every option constructor accepts `.base` to inherit settings from an existing options object or from a plain named list before applying explicit arguments. A plain list passed to `.base` is coerced through the group's `as_topictable_options*()` generic first, so it is validated and behaves identically to an options object.
+
+```{r}
+base_list <- list(font_face = "Arial", font_size = 9, topic_rule = TRUE)
+topictable_options(.base = base_list, font_size = 10)
+```
+
+The `.disallowed` argument names fields or subgroups that cannot be set explicitly in a group (raising a `topictable_error_disallowed` error), while any disallowed values inherited via `.base` (object or plain list) or a reused subgroup object are silently dropped. Built-in slots use this to forbid `stripe` on `header$fill` and `show` on table-wide `rule`.
+
+```{r}
+from_list <- topictable_options_fill(
+  .base = list(color = "white", stripe = "grey95"),
+  .disallowed = "stripe"
+)
+from_obj <- topictable_options_fill(
+  .base = topictable_options_fill(color = "white", stripe = "grey95"),
+  .disallowed = "stripe"
+)
+identical(from_list, from_obj)
+from_list
+
+tryCatch(
+  topictable_options(header_fill_stripe = "grey95"),
+  error = function(e) conditionMessage(e)
+)
+```
+
+## Precedence and session defaults
+
+Session-wide defaults are stored in `options(topictable.options = ...)` (as a `topictable_options()` object or a plain named list), with precedence `...` > `options =` > `options(topictable.options = ...)`. A plain list passed to `options =` merges onto the session default, whereas a full `topictable_options()` object replaces it completely; each `topic_table` freezes the options it was made with, so later session changes do not affect it.
+
+```{r}
+old_opts <- options(
+  topictable.options = topictable_options(font_size = 9, topic_rule = TRUE)
+)
+
+tt_sess <- topic_table(
+  d, "Subject",
+  options = list(font_size = 10),
+  topic_rule_width = 0.75
+)
+tt_sess$options
+
+options(old_opts)
+tt_sess$options$font$size
+```
+
+## Topic presentation options
+
+The `topic` group controls where topic columns appear (`topic_layout`: `"column"`, `"header"`, a mixed vector with `"header"` before `"column"`, or `"auto"`), whether heading lines include column names (`topic_labels`, `topic_label_sep`), and how missing or empty topic values display in heading lines (`topic_missing_text`, `topic_blank_text`). Set `topic_continued = NA` (or `NULL`) to omit the continuation mark; `topic_keep_groups = TRUE` keeps fitting groups together across page breaks, with `topic_keep_groups_min_fill` (in `[0, 1]`, default `0.5`) setting the minimum page fill before an outer group breaks early.
+
+```{r}
+d2 <- data.frame(
+  Cohort = c("A", "A", "A", "A", NA, ""),
+  Subject = c("S01", "S01", "S02", "S02", "S03", "S04"),
+  Visit = c("Day 1", "Day 2", "Day 1", "Day 2", "Day 1", "Day 1"),
+  Value = c(1.2, 3.4, 2.1, 0.9, 5.0, 4.2)
+)
+
+tt_mixed <- topic_table(
+  d2, c("Cohort", "Subject"),
+  topic_layout = c(Cohort = "header", Subject = "column"),
+  topic_labels = TRUE,
+  topic_continued = NA,
+  topic_missing_text = "Unassigned",
+  topic_blank_text = "None"
+)
+
+tt_auto <- topic_table(
+  d2, c("Cohort", "Subject"),
+  topic_layout = "auto",
+  topic_keep_groups = TRUE,
+  topic_keep_groups_min_fill = 0.75
+)
+```
+
+```{r}
+#| echo: false
+#| output: asis
+show_typst(c(
+  typst_excerpt(
+    tt_mixed,
+    patterns = c("^#let topictable-topic-continued", "Cohort:", "<topictable-topic-form>"),
+    include_table = FALSE
+  ),
+  "// ... auto layout and group-keeping:",
+  trimws(grep("let form = topictable-topic-fitting|let min-fill =", format(tt_auto), value = TRUE))
+))
+```
+
+## Where options do not apply
+
+Page options (`page_orientation`, `page_limit`) apply to `topic_table_page_open()`, and Quarto figure options (`figure_breakable`, `figure_caption_sticky`, `figure_caption_position`) apply to `typst_figure_rules()`. Passing `page_*` or `figure_*` directly to `topic_table()` raises an error, while passing a shared `topictable_options()` object via `options =` silently drops them so one object can still be reused across all three calls.
+
+```{r}
+tryCatch(
+  topic_table(d, "Subject", page_orientation = "landscape"),
+  error = function(e) conditionMessage(e)
+)
+
+tryCatch(
+  topic_table(d, "Subject", figure_breakable = FALSE),
+  error = function(e) conditionMessage(e)
+)
+
+page_open <- topic_table_page_open(list(tt), page_orientation = "landscape", page_limit = 1.25)
+fig_rules <- typst_figure_rules(figure_caption_position = "bottom")
+```
+
+```{r}
+#| echo: false
+#| output: asis
+show_typst(c(page_open[length(page_open)], unname(fig_rules)))
+```
+
+## Methods: grouped data frames and existing tables
+
+`topic_table()` also has S3 methods for grouped data frames (`grouped_df`, which takes `topic_cols` from the grouping variables when omitted) and for existing `"topic_table"` objects (rebuilding the table from its data with updated arguments or options).
+
+```{r}
+#| eval: !expr requireNamespace("dplyr", quietly = TRUE)
+d_grouped <- dplyr::group_by(d, Subject)
+tt_from_groups <- topic_table(d_grouped, topic_rule = TRUE)
+tt_from_groups$topic_cols
+```
+
+```{r}
+tt_restyled <- topic_table(tt, topic_rule = TRUE, header_fill = "grey90")
+tt_restyled$options
+```
+
+```{r}
+#| echo: false
+#| output: asis
+show_typst(typst_excerpt(tt_restyled, patterns = "table\\.hline\\(y:"))
+```
