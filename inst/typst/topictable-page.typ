@@ -1,7 +1,9 @@
 #let topictable-page-side(margin, name, width, height) = {
   if type(margin) == dictionary {
+    let axis = if name in ("left", "right") { "x" } else { "y" }
     let other = if name == "left" { "inside" } else if name == "right" { "outside" } else { none }
-    margin = margin.at(name, default: if other == none { auto } else { margin.at(other, default: auto) })
+    let fallback = margin.at(axis, default: margin.at("rest", default: auto))
+    margin = margin.at(name, default: if other == none { fallback } else { margin.at(other, default: fallback) })
   }
   if margin == auto {
     let known = (width, height).filter(side => side != auto)

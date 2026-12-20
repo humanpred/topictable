@@ -146,7 +146,9 @@ test_that("what a topic cell shows does not change the layout", {
   d <- data.frame(T1 = rep(long_value(1:8), each = 3), x = sprintf("x%d", 1:24), id = sprintf("r%03d", 1:24))
   src <- typst_table_document(d, "T1", page = "#set page(width: 7cm, height: 6.2cm, margin: 0.8cm)", widths = c(x = "1.2cm", id = "1.2cm"))
   # Where every row is: with the repeat decided by the layout, and with it
-  # shown in none (each 3-row group fits on one page so no group splits).
+  # shown in none. Each 3-row group fits on a page, so none repeats; shown
+  # in every row, the four-line value would be taller than its one-row piece
+  # and move the rows, so that case is checked with one-line values below.
   decided <- row_places(src, d$id)
   expect_identical(decided$id, d$id)
   expect_gt(max(decided$page), 3)
@@ -1668,7 +1670,7 @@ test_that("topic_rules compiles and places horizontal rules at each topic group 
     sum(expect_topic_lines(pages_col, d, c("part", "subject"), continued = "(continued)")),
     10L
   )
-  expect_gte(length(pages_col), 2L)
+  expect_identical(vapply(pages_col, function(page) sum(page$text %in% d$id), integer(1)), c(6L, 4L))
 
   pages_mix <- compile_typst_table(
     d, c("part", "subject"),
@@ -1678,7 +1680,7 @@ test_that("topic_rules compiles and places horizontal rules at each topic group 
     sum(expect_topic_lines(pages_mix, d, c("part", "subject"), continued = "(continued)", heading = 1L)),
     10L
   )
-  expect_gte(length(pages_mix), 2L)
+  expect_identical(vapply(pages_mix, function(page) sum(page$text %in% d$id), integer(1)), c(6L, 4L))
 
   pages_auto <- compile_typst_table(
     d, c("part", "subject"),
@@ -1728,6 +1730,56 @@ test_that("topic_rules compiles and places horizontal rules at each topic group 
   }
 })
 
+# The horizontal rules drawn on a document's first page, from its PDF
+# rendered at 72 dpi (one pixel a point): each pixel row with more than 100
+# dark pixels, which no line of text has, with where its dark pixels start
+# and end.
+#
+# @param lines Typst source lines of the document.
+# @returns A data frame with one row per rule: `y`, `x0` and `x1`, in points.
+drawn_rules <- function(lines) {
+  dir <- tempfile("topictable-typst-")
+  dir.create(dir)
+  on.exit(unlink(dir, recursive = TRUE), add = TRUE)
+  typ <- file.path(dir, "fixture.typ")
+  pdf <- file.path(dir, "fixture.pdf")
+  writeLines(enc2utf8(lines), typ, useBytes = TRUE)
+  compiled <- run_typst_compile(typ, pdf)
+  expect_identical(compiled$status, 0L)
+  # The bitmap is channel by x by y.
+  dark <- pdftools::pdf_render_page(pdf, dpi = 72)[1, , ] < 128
+  y <- which(colSums(dark) > 100)
+  data.frame(
+    y = y,
+    x0 = vapply(y, function(row) min(which(dark[, row])), integer(1)),
+    x1 = vapply(y, function(row) max(which(dark[, row])), integer(1))
+  )
+}
+
+test_that("topic_rules draws a rule where each group ends, from the column of the topic that changes", {
+  skip_typst_compile_tests()
+  d <- data.frame(
+    part = rep(c("P1", "P2"), times = c(6, 4)),
+    subject = rep(c("S1", "S2", "S1", "S2"), times = c(3, 3, 2, 2)),
+    time = sprintf("t%d", sequence(c(3, 3, 2, 2))),
+    id = sprintf("r%02d", 1:10)
+  )
+  # Without the table's own strokes, a rule drawn is the header's, the
+  # table's closing one, or a topic rule. The table runs from x = 23pt to
+  # 200pt and the subject's column starts at 87pt; rows 3, 6 and 8 end
+  # groups, at y = 87pt, 135pt and 166pt.
+  page <- c("#set page(width: 14cm, height: 8cm, margin: 0.8cm)", "#set text(size: 9pt)", "#set table(stroke: none)")
+  without <- c(page, typst_table_source(d, c("part", "subject"), topic_layout = "column", topic_rules = FALSE))
+  with <- c(page, typst_table_source(d, c("part", "subject"), topic_layout = "column", topic_rules = TRUE))
+  expect_identical(drawn_rules(without), data.frame(y = c(39L, 198L), x0 = 23L, x1 = 200L))
+  # A subject's group ends under the subject's column only; the part's group
+  # ends across the whole table.
+  expect_identical(
+    drawn_rules(with),
+    data.frame(y = c(39L, 87L, 135L, 166L, 198L), x0 = c(23L, 87L, 23L, 87L, 23L), x1 = 200L)
+  )
+})
+
 test_that("a long wrapped topic value spans its group's short rows instead of stretching the first row", {
   skip_typst_compile_tests()
   val1 <- "Group one with a long label that wraps across several lines in a narrow column"
@@ -1750,11 +1802,13 @@ test_that("a long wrapped topic value spans its group's short rows instead of st
   expect_topic_column_words(spanned, d, "Topic", continued = "")
   pg <- spanned[[1]]
   pg_forced <- forced[[1]]
-  expect_lt(max(pg$y + pg$height), max(pg_forced$y + pg_forced$height))
-  expect_lt(
-    pg$y[pg$text == "r02"] - pg$y[pg$text == "r01"],
-    pg_forced$y[pg_forced$text == "r02"] - pg_forced$y[pg_forced$text == "r01"]
-  )
+  # Spanned, the table ends at 194pt and its rows are 16pt apart; forced
+  # into one row, the long value stretches that row to 39pt and the table
+  # ends at 241pt.
+  expect_equal(max(pg$y + pg$height), 194)
+  expect_equal(max(pg_forced$y + pg_forced$height), 241)
+  expect_equal(pg$y[pg$text == "r02"] - pg$y[pg$text == "r01"], 16)
+  expect_equal(pg_forced$y[pg_forced$text == "r02"] - pg_forced$y[pg_forced$text == "r01"], 39)
   # Wrapped lines of group 1's topic value extend down beside row 2 and below.
   header_y <- min(pg$y)
   time_x <- pg$x[pg$y == header_y & pg$text == "time"]
@@ -1762,8 +1816,9 @@ test_that("a long wrapped topic value spans its group's short rows instead of st
   g1_y2 <- pg$y[pg$text == "r02"]
   g1_y5 <- pg$y[pg$text == "r05"]
   g1_topic <- pg[pg$y >= g1_y1 - 1 & pg$y <= g1_y5 + 1 & pg$x < time_x - 1, ]
-  expect_gte(length(unique(g1_topic$y)), 3L)
-  expect_gt(max(g1_topic$y), g1_y2)
+  # Three lines, the last below row 2 (at 57pt).
+  expect_equal(unique(g1_topic$y), c(41, 53, 64))
+  expect_equal(g1_y2, 57)
 })
 
 test_that("a wrapped topic group that crosses a page break repeats on the second page with the continuation mark", {
@@ -1788,7 +1843,7 @@ test_that("a wrapped topic group that crosses a page break repeats on the second
   pg1 <- pages[[1]]
   time_x <- pg1$x[pg1$y == min(pg1$y) & pg1$text == "time"]
   topic1 <- pg1[pg1$y > min(pg1$y) & pg1$x < time_x - 1, ]
-  expect_gte(length(unique(topic1$y)), 2L)
+  expect_identical(length(unique(topic1$y)), 2L)
 })
 
 test_that("a multi-page table with long wrapped values in two topic columns compiles without a convergence warning", {
@@ -1806,13 +1861,13 @@ test_that("a multi-page table with long wrapped values in two topic columns comp
   w <- c(time = "1.4cm", id = "1.4cm")
   # compile_typst_table() fails on any compiler warning (including "layout did not converge").
   pages_marked <- compile_typst_table(d, c("Part", "Subject"), page = page, widths = w)
-  expect_gte(length(pages_marked), 4L)
+  expect_identical(vapply(pages_marked, function(page) sum(page$text %in% d$id), integer(1)), rep(8L, 5))
   expect_identical(unlist(lapply(pages_marked, function(pg) pg$text[pg$text %in% d$id])), d$id)
   for (pg in pages_marked) {
     expect_no_overlap(pg)
   }
   pages_plain <- compile_typst_table(d, c("Part", "Subject"), page = page, widths = w, topic_continued = NA)
-  expect_gte(length(pages_plain), 4L)
+  expect_identical(length(pages_plain), 5L)
   expect_topic_column_words(pages_plain, d, c("Part", "Subject"), continued = "")
   # Confirm both topic columns actually wrapped onto multiple lines.
   pg1 <- pages_plain[[1]]
@@ -1821,8 +1876,8 @@ test_that("a multi-page table with long wrapped values in two topic columns comp
   time_x <- pg1$x[pg1$y == header_y & pg1$text == "time"]
   part_words <- pg1[pg1$y > header_y & pg1$x < subj_x - 1, ]
   subj_words <- pg1[pg1$y > header_y & pg1$x >= subj_x - 1 & pg1$x < time_x - 1, ]
-  expect_gte(length(unique(part_words$y)), 2L)
-  expect_gte(length(unique(subj_words$y)), 2L)
+  expect_identical(length(unique(part_words$y)), 2L)
+  expect_identical(length(unique(subj_words$y)), 2L)
 })
 
 test_that("an inner group that fits on a page is never split, and turning off topic_keep allows splitting", {
@@ -1909,6 +1964,26 @@ test_that("a multi-page table of breakable groups with wrapped values taller tha
   )
   pages_marked <- compile_typst_table(d, "T1", page = page, widths = w)
   expect_identical(word_places(pages_marked, drop = "(continued)"), word_places(pages))
+})
+
+test_that("a captioned figure before a table that is not in it takes no room from the table's first group", {
+  skip_typst_compile_tests()
+  # The same table after another table's captioned figure, and after a block
+  # as tall as that figure (measured, so not placed in the document), at page
+  # heights across those where the first group fits beside the figure or
+  # not: every row is in the same place after either.
+  d <- subject_groups(c(5, 5, 5))
+  other <- "figure(rect(height: 20pt), caption: figure.caption(position: top, [Otherword]))"
+  for (height in seq(5, 8, by = 0.25)) {
+    page <- sprintf("#set page(width: 14cm, height: %scm, margin: 0.8cm)", height)
+    after_figure <- c(page, "#set text(size: 9pt)", .typst_figure_rules(), paste0("#", other), typst_table_source(d, "Subject"))
+    after_block <- c(
+      page, "#set text(size: 9pt)", .typst_figure_rules(),
+      sprintf("#context block(height: measure(%s).height)", other),
+      typst_table_source(d, "Subject")
+    )
+    expect_identical(row_places(after_figure, d$id), row_places(after_block, d$id))
+  }
 })
 
 test_that("a first group that fits a fresh page but not with a sticky caption above it breaks under the caption without orphaning it", {

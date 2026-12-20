@@ -35,12 +35,23 @@ test_that("what every table with topic columns has is exactly this", {
       "  [#metadata(none)<topictable-topic-nested>]",
       "  show <topictable-topic-nested>: it => panic(\"topictable: a topic table cannot be placed inside a cell of another topic table\")",
       "  body",
+      "}",
+      "#let topictable-topic-group-ends(rows, n-topic) = {",
+      "  let n = rows.len()",
+      "  let next-group = (n,) * n-topic",
+      "  let group-ends = (none,) * n",
+      "  for i in range(n).rev() {",
+      "    group-ends.at(i) = next-group",
+      "    let s = rows.at(i).at(0)",
+      "    for level in range(s - 1, n-topic) { next-group.at(level) = i }",
+      "  }",
+      "  group-ends",
       "}"
     )
   )
   # No mark, and no other difference.
   expect_identical(.typst_topic_shared_defs("", "Part")[[1]], "#let topictable-topic-continued = []")
-  expect_identical(.typst_topic_shared_defs("", "Part")[c(2:10, 12:16)], .typst_topic_shared_defs("(continued)", "Part")[c(2:10, 12:16)])
+  expect_identical(.typst_topic_shared_defs("", "Part")[c(2:10, 12:27)], .typst_topic_shared_defs("(continued)", "Part")[c(2:10, 12:27)])
   expect_identical(.typst_topic_shared_defs("", "Part")[[11]], "#let topictable-topic-names = (\"Part\",)")
 })
 
@@ -81,17 +92,29 @@ test_that("the Typst functions of a topic column shown as a column are exactly t
       "    place != none and (above == none or place.page != above.page or place.y < above.y or place.x != above.x)",
       "  })",
       "}",
+      "#let topictable-topic-margin(side, width, height) = {",
+      "  let margin = page.margin",
+      "  if type(margin) == dictionary {",
+      "    let axis = if side in (\"left\", \"right\") { \"x\" } else { \"y\" }",
+      "    let other = if side == \"left\" { \"inside\" } else if side == \"right\" { \"outside\" } else { none }",
+      "    let fallback = margin.at(axis, default: margin.at(\"rest\", default: auto))",
+      "    margin = margin.at(side, default: if other == none { fallback } else { margin.at(other, default: fallback) })",
+      "  }",
+      "  if margin == auto {",
+      "    let known = (width, height).filter(d => d != auto)",
+      "    margin = if known.len() == 0 { 0pt } else { 2.5 / 21 * calc.min(..known) }",
+      "  }",
+      "  let margin = 0% + margin",
+      "  let of = if side in (\"left\", \"right\") { width } else { height }",
+      "  margin.ratio * (if of == auto { 0pt } else { of }) + margin.length.to-absolute()",
+      "}",
       "#let topictable-topic-fits(level, body) = place(top + left, layout(size => context {",
       "  let (width, height) = if page.flipped { (page.height, page.width) } else { (page.width, page.height) }",
       "  if height != auto {",
-      "    let margin = page.margin",
-      "    if type(margin) == dictionary { margin = margin.at(\"bottom\", default: auto) }",
-      "    if margin == auto { margin = 2.5 / 21 * if width == auto { height } else { calc.min(width, height) } }",
-      "    let margin = 0% + margin",
       "    let inset = table.inset",
       "    if type(inset) == dictionary { inset = inset.at(\"bottom\", default: inset.at(\"y\", default: inset.at(\"rest\", default: 0pt))) }",
       "    if type(inset) not in (length, relative, ratio) { inset = 0pt }",
-      "    let room = (height - margin.ratio * height - margin.length.to-absolute() - (0% + inset).length.to-absolute()",
+      "    let room = (height - topictable-topic-margin(\"bottom\", width, height) - (0% + inset).length.to-absolute()",
       "      - here().position().y)",
       "    let needed = measure(width: size.width, body).height",
       "    assert(needed <= room + 0.01pt, message: \"topictable: \" + topictable-topic-where + \"a value of the topic column \"",
@@ -279,15 +302,11 @@ test_that("the function that builds a table in a form is written with the table'
     c(
       "#let topictable-topic-table(form, first, more, head, line, starts: (), mark: topictable-topic-plain, plan: none) = {",
       "  let n = topictable-topic-rows.len()",
-      "  let next-group = (n,) * 2",
-      "  let group-ends = (none,) * n",
+      "  let group-ends = topictable-topic-group-ends(topictable-topic-rows, 2)",
       "  let next-start = (n,) * n",
       "  let next-p = n",
       "  for i in range(n).rev() {",
-      "    group-ends.at(i) = next-group",
       "    next-start.at(i) = next-p",
-      "    let s = topictable-topic-rows.at(i).at(0)",
-      "    for level in range(s - 1, 2) { next-group.at(level) = i }",
       "    if starts.at(i, default: false) { next-p = i }",
       "  }",
       "  let mid-at = (-1,) * 2",
@@ -409,7 +428,7 @@ test_that("the function that builds a table in a form is written with the table'
   # the innermost topic column keeps one cell per row to carry the marker.
   only_topics <- .typst_topic_builder(2L, "(auto,) * 0", character(0), 0L, character(0))
   expect_identical(
-    only_topics[c(22, 103:105, 107:114)],
+    only_topics[c(18, 99:101, 103:110)],
     c(
       "      cells.push(table.header(level: 2, table.cell(colspan: 2 - form, align: left, line(group, strong(",
       "    let inner = topictable-topic-values.at(1).at(topics.at(1))",
@@ -445,11 +464,11 @@ test_that("the builder emits horizontal rules between topic groups only when top
   expect_identical(
     with_rules,
     c(
-      without[1:19],
+      without[1:15],
       "    if number > 1 and start <= 2 {",
       "      cells.push(if start <= form { table.hline(y: number + group) } else { table.hline(y: number + group, start: start - 1 - form) })",
       "    }",
-      without[20:length(without)]
+      without[16:length(without)]
     )
   )
   d <- data.frame(
@@ -1169,7 +1188,7 @@ test_that("topic_table escapes Typst-significant characters in cell and topic te
   d_quote <- data.frame(`Sub"ject\\` = "S1", value = 1, check.names = FALSE)
   out <- typst_block_lines(topic_table(d_quote, topic_cols = "Sub\"ject\\", caption = "A \"quoted\" \\ caption"))
   expect_identical(
-    out[c(12, 18)],
+    out[c(12, 29)],
     c(
       "#let topictable-topic-names = (\"Sub\\\"ject\\\\\",)",
       "#let topictable-topic-where = \"in the table \\\"A \\\"quoted\\\" \\\\ caption\\\", \""
@@ -1208,13 +1227,13 @@ test_that("topic_table writes raw_cols columns as given, in a table with topic c
 test_that("topic_table uses caption to name the table in a refusal and in what it says of itself", {
   d <- data.frame(subject = c("S1", "S1"), value = 1:2)
   out <- typst_block_lines(topic_table(d, topic_cols = "subject", caption = "Listing of things"))
-  expect_identical(out[18], "#let topictable-topic-where = \"in the table \\\"Listing of things\\\", \"")
+  expect_identical(out[29], "#let topictable-topic-where = \"in the table \\\"Listing of things\\\", \"")
   expect_identical(sum(typst_parts(out)$call == .typst_topic_record("0", "column", "Listing of things")), 1L)
   # The caption is not written with the table: Quarto's wrapper has it.
   expect_identical(sum(grepl("Listing of things", out, fixed = TRUE)), 2L)
   # Without a caption the messages name no table.
   plain <- typst_block_lines(topic_table(d, topic_cols = "subject"))
-  expect_identical(plain[18], "#let topictable-topic-where = \"\"")
+  expect_identical(plain[29], "#let topictable-topic-where = \"\"")
   expect_identical(sum(typst_parts(plain)$call == .typst_topic_record("0", "column")), 1L)
 })
 
@@ -1259,14 +1278,7 @@ test_that("the Typst functions that find the form of an \"auto\" table are exact
       "  let tall = measure(width: avail, probe).height",
       "  let (width, height) = if page.flipped { (page.height, page.width) } else { (page.width, page.height) }",
       "  if height == auto { return tall < 100000000pt }",
-      "  let margins = 0pt",
-      "  for side in (\"top\", \"bottom\") {",
-      "    let margin = page.margin",
-      "    if type(margin) == dictionary { margin = margin.at(side, default: auto) }",
-      "    if margin == auto { margin = 2.5 / 21 * if width == auto { height } else { calc.min(width, height) } }",
-      "    let margin = 0% + margin",
-      "    margins += margin.ratio * height + margin.length.to-absolute()",
-      "  }",
+      "  let margins = topictable-topic-margin(\"top\", width, height) + topictable-topic-margin(\"bottom\", width, height)",
       "  tall <= height - margins + 0.01pt",
       "}",
       "#let topictable-topic-fitting(avail) = {",

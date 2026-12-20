@@ -117,12 +117,7 @@
   } else {
     "topictable-topic-line.with(id)"
   }
-  plan_head <- if (m$asks) "topictable-topic-head.with(claim: claim)" else "topictable-topic-head"
-  plan_line <- if (m$marked_lines && m$asks) {
-    "if claim { topictable-topic-line-claim } else { topictable-topic-plain }"
-  } else {
-    "topictable-topic-plain"
-  }
+  plan_args <- .typst_topic_plan_args(m$marked_lines, m$asks)
   c(
     "topictable-topic-guard(layout(size => context {",
     "  let form = decision.form",
@@ -140,8 +135,8 @@
         "  )) <= size.width"
       )
     },
-    if (columns) sprintf("  let cols = if strict { topictable-topic-narrow(form, size.width, %s, %s) }", plan_head, plan_line),
-    if (keep) sprintf("  let plan = if strict { topictable-topic-plan(form, size.width, cols, %s) }", plan_line),
+    if (columns) sprintf("  let cols = if strict { topictable-topic-narrow(form, size.width, %s, %s) }", plan_args$head, plan_args$line),
+    if (keep) sprintf("  let plan = if strict { topictable-topic-plan(form, size.width, cols, %s) }", plan_args$line),
     .typst_topic_record("form", if (m$auto) "auto" else m$asked, m$caption),
     "  topictable-topic-table(",
     "    form,",
