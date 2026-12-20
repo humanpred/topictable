@@ -94,7 +94,15 @@ object (replaces the session/stored options verbatim), or a plain named
 list (deep-merged onto the session/stored options). Presentation options
 such as \code{topic$layout}, \code{topic$labels}, \code{topic$continued},
 \code{topic$rule$show}, and \code{topic$keep_groups} live here and can also be
-passed in flattened form via \code{...}.}
+passed in flattened form via \code{...}. The page and figure options are not
+kept with a table: \code{\link[=topic_table_page_open]{topic_table_page_open()}} and \code{\link[=typst_figure_rules]{typst_figure_rules()}}
+take them; given in \code{...} here they are an error.
+
+For an existing \code{"topic_table"}, the table is made again from its data
+and the \code{align}, \code{widths} and \code{header_cols} it was first given (not
+fields of the object edited since), with the arguments and options of
+this call in their place. A per-column \code{topic$layout} must match the
+new \code{topic_cols}: give \code{topic_layout} with a changed \code{topic_cols}.}
 }
 \value{
 An object of class \code{"topic_table"}: a list holding \code{x}, its

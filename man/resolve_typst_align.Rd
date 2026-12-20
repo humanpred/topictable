@@ -4,18 +4,37 @@
 \alias{resolve_typst_align}
 \title{Resolve per-column Typst table alignment}
 \usage{
-resolve_typst_align(x, align = NULL)
+resolve_typst_align(
+  x,
+  align = NULL,
+  numeric = "right",
+  other = "left",
+  header_cols = 0L,
+  header_col_align = NULL
+)
 }
 \arguments{
 \item{x}{A data.frame (the data columns only, i.e. with any \code{topic_cols}
 already removed).}
 
-\item{align}{\code{NULL} to use the default (numeric columns right-aligned,
-everything else left), or the \code{align} argument: a character vector of
-\code{"left"}/\code{"right"}/\code{"center"}, either named by column or unnamed in
-column order. Unlike \code{widths}, a named \code{align} may omit data columns
-(omitted columns take the default), while unknown, duplicate, blank, or
-\code{NA} names are refused.}
+\item{align}{\code{NULL} to use the defaults (\code{numeric} for numeric columns,
+\code{other} for non-numeric columns, and \code{header_col_align} for leading
+\code{header_cols} columns when set), or the \code{align} argument: a character
+vector of \code{"left"}/\code{"right"}/\code{"center"}, either named by column or
+unnamed in column order. Unlike \code{widths}, a named \code{align} may omit data
+columns (omitted columns take the default), while unknown, duplicate,
+blank, or \code{NA} names are refused.}
+
+\item{numeric}{Default horizontal alignment for numeric columns (\code{NULL} maps
+to \code{"auto"}).}
+
+\item{other}{Default horizontal alignment for non-numeric columns (\code{NULL}
+maps to \code{"auto"}).}
+
+\item{header_cols}{Integer count of leading row-header data columns.}
+
+\item{header_col_align}{Optional default horizontal alignment for leading
+\code{header_cols} columns (\code{NULL} keeps \code{numeric}/\code{other}).}
 }
 \value{
 A character vector of Typst alignment keywords, one per column

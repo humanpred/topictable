@@ -279,15 +279,18 @@ as.list.topictable_options_group <- function(x, ...) {
 #
 # @param options `NULL`, a `"topictable_options"` object, or a plain named list.
 # @param dots Named list of flattened option overrides from `...`.
+# @param disallowed Root leaves and groups that do not apply where the options
+#   are used: given in `...` they are an error; from `options` or the session
+#   default they are dropped.
 # @returns A validated `"topictable_options"` object.
 # @keywords internal
-.resolve_call_options <- function(options = NULL, dots = list()) {
+.resolve_call_options <- function(options = NULL, dots = list(), disallowed = character(0)) {
   base <- .resolve_table_options(options)
-  if (length(dots) == 0L) {
+  if (length(dots) == 0L && length(disallowed) == 0L) {
     return(base)
   }
   .validate_option_names(dots)
-  .resolve_group_top("root", explicit = dots, base = base)
+  .resolve_group_top("root", explicit = dots, base = base, disallowed = disallowed)
 }
 
 # ==============================================================================

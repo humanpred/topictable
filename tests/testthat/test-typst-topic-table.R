@@ -405,9 +405,11 @@ test_that("the function that builds a table in a form is written with the table'
       "  table(",
       "    columns: (auto,) * (2 - form) + (3cm, auto, 2fr,),",
       "    align: (left,) * (2 - form) + (left, center, right,),",
+      "    stroke: none,",
       "    table.vline(x: 3 - form),",
       "    table.header(",
       "      repeat: true,",
+      "      table.hline(),",
       "      ..range(form, 2).map(level => head(level + 1, topictable-topic-heads.at(level))),",
       "      [*Parameter*], [*n*], [*Value*],",
       "      table.hline(),",
@@ -428,7 +430,7 @@ test_that("the function that builds a table in a form is written with the table'
   # the innermost topic column keeps one cell per row to carry the marker.
   only_topics <- .typst_topic_builder(2L, "(auto,) * 0", character(0), 0L, character(0))
   expect_identical(
-    only_topics[c(18, 99:101, 103:110)],
+    only_topics[c(18, 99:101, 103:112)],
     c(
       "      cells.push(table.header(level: 2, table.cell(colspan: 2 - form, align: left, line(group, strong(",
       "    let inner = topictable-topic-values.at(1).at(topics.at(1))",
@@ -437,8 +439,10 @@ test_that("the function that builds a table in a form is written with the table'
       "  table(",
       "    columns: (auto,) * (2 - form) + (auto,) * 0,",
       "    align: (left,) * (2 - form) + (),",
+      "    stroke: none,",
       "    table.header(",
       "      repeat: true,",
+      "      table.hline(),",
       "      ..range(form, 2).map(level => head(level + 1, topictable-topic-heads.at(level))),",
       "      table.hline(),",
       "    ),"
@@ -466,7 +470,7 @@ test_that("the builder emits horizontal rules between topic groups only when top
     c(
       without[1:15],
       "    if number > 1 and start <= 2 {",
-      "      cells.push(if start <= form { table.hline(y: number + group) } else { table.hline(y: number + group, start: start - 1 - form) })",
+      "      cells.push(if start <= form { table.hline(y: number + group, stroke: 0.5pt) } else { table.hline(y: number + group, start: start - 1 - form, stroke: 0.5pt) })",
       "    }",
       without[16:length(without)]
     )
@@ -845,7 +849,8 @@ test_that("topic_table writes the column topic layout for one row, no rows, a mi
       "#table(",
       "  columns: 2,",
       "  align: (left, right,),",
-      "  table.header(repeat: true, [*subject*], [*value*], table.hline(),),",
+      "  stroke: none,",
+      "  table.header(repeat: true, table.hline(), [*subject*], [*value*], table.hline(),),",
       "  table.hline(),",
       ")",
       "```"
@@ -1502,8 +1507,8 @@ test_that("an \"auto\" table keeps a column: with only topic columns the innermo
   # Without rows the table is a plain one, with its topic columns as
   # columns.
   expect_identical(
-    typst_block_lines(topic_table(d[0, ], topic_cols = c("Part", "Subject"), topic_layout = "auto"))[5],
-    "  table.header(repeat: true, [*Part*], [*Subject*], table.hline(),),"
+    typst_block_lines(topic_table(d[0, ], topic_cols = c("Part", "Subject"), topic_layout = "auto"))[6],
+    "  table.header(repeat: true, table.hline(), [*Part*], [*Subject*], table.hline(),),"
   )
 })
 
@@ -1674,7 +1679,8 @@ test_that("topic_table emits an ordinary repeating-header table without topic_co
       "#table(",
       "  columns: 2,",
       "  align: (right, left,),",
-      "  table.header(repeat: true, [*x*], [*y*], table.hline(),),",
+      "  stroke: none,",
+      "  table.header(repeat: true, table.hline(), [*x*], [*y*], table.hline(),),",
       "  [1], [a],",
       "  [2], [b],",
       "  table.hline(),",
@@ -1828,7 +1834,7 @@ test_that("emit_typst_figure_rules emits the figure rules as one raw block", {
   )
 })
 
-test_that("topic_table frames the data with a rule under the header and one at the end, even with no rows", {
+test_that("topic_table frames the data with rules above and below the header and at the end, even with no rows", {
   out <- typst_block_lines(topic_table(data.frame(x = numeric(0))))
   expect_identical(
     out,
@@ -1837,7 +1843,8 @@ test_that("topic_table frames the data with a rule under the header and one at t
       "#table(",
       "  columns: 1,",
       "  align: (right,),",
-      "  table.header(repeat: true, [*x*], table.hline(),),",
+      "  stroke: none,",
+      "  table.header(repeat: true, table.hline(), [*x*], table.hline(),),",
       "  table.hline(),",
       ")",
       "```"
@@ -1849,12 +1856,13 @@ test_that("topic_table separates the row-header columns with a vertical rule", {
   d <- data.frame(Option = c("a", "b"), Value = 1:2, Default = 1:2)
   out <- typst_block_lines(topic_table(d, header_cols = 1))
   expect_identical(
-    out[3:6],
+    out[3:7],
     c(
       "  columns: 3,",
       "  align: (left, right, right,),",
+      "  stroke: none,",
       "  table.vline(x: 1),",
-      "  table.header(repeat: true, [*Option*], [*Value*], [*Default*], table.hline(),),"
+      "  table.header(repeat: true, table.hline(), [*Option*], [*Value*], [*Default*], table.hline(),),"
     )
   )
   # None, the default, writes no vertical rule.
@@ -2042,8 +2050,8 @@ test_that("a text with nothing to show is blank, by one definition", {
 test_that("topic_table writes raw_cols columns as given and escapes the others", {
   d <- data.frame(Parameter = "r_sq", Name = "$r^2$")
   out <- typst_block_lines(topic_table(d, raw_cols = "Name"))
-  expect_identical(out[6], "  [r\\_sq], [$r^2$],")
-  expect_identical(typst_block_lines(topic_table(d))[6], "  [r\\_sq], [\\$r\\^2\\$],")
+  expect_identical(out[7], "  [r\\_sq], [$r^2$],")
+  expect_identical(typst_block_lines(topic_table(d))[7], "  [r\\_sq], [\\$r\\^2\\$],")
 })
 
 test_that("topic_table refuses duplicate column names, zero columns, and widths on all-topic tables", {

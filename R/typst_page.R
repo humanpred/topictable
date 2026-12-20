@@ -40,6 +40,23 @@
 # @keywords internal
 .typst_page_member <- function(parts, name, label = NULL) {
   m <- parts$member
+  has_scope <- length(m$scope_rules) > 0L
+  scope_def <- if (has_scope) {
+    c(
+      "  let scope(body) = {",
+      paste0("    ", m$scope_rules),
+      "    body",
+      "  }"
+    )
+  }
+  scope_fields <- if (has_scope) {
+    sprintf("    scope: scope, scoped-table: %s,", if (isTRUE(m$scoped_table)) "true" else "false")
+  }
+  scoped_word_width <- paste0(
+    "words => measure(scope(table(",
+    "columns: 1, inset: 0pt, table.header(table.cell(inset: 0pt)[]), table.cell(inset: 0pt, stack(..words)),",
+    "))).width"
+  )
   facts <- c(
     sprintf("    data-words: %s,", .typst_array(m$data_words)),
     sprintf("    head-words: %s,", .typst_array(m$head_words)),
@@ -48,17 +65,19 @@
     sprintf("    caption: %s, label: %s,", .typst_string_or_none(m$caption), .typst_string_or_none(label))
   )
   if (m$n_topic == 0) {
-    call <- parts$call
+    call <- if (!is.null(m$plain_call)) m$plain_call else parts$call
     call[[1]] <- sub("^#", "", call[[1]])
     return(c(
       sprintf("#let %s = {", name),
+      scope_def,
       paste0("  let whole = ", call[[1]]),
       paste0("  ", call[-1]),
       "  (",
       "    whole: form => whole, topics: 0, first: 0, last: 0, topic-words: (), topic-values: (),",
-      "    word-width: topictable-page-word-width,",
+      scope_fields,
+      sprintf("    word-width: %s,", if (has_scope) scoped_word_width else "topictable-page-word-width"),
       facts,
-      "    write: decision => whole,",
+      sprintf("    write: decision => %s,", if (has_scope) "scope(whole)" else "whole"),
       "  )",
       "}"
     ))
@@ -70,20 +89,26 @@
   columns <- m$first < m$n_topic
   c(
     sprintf("#let %s = {", name),
+    scope_def,
     paste0("  ", defs),
     "  (",
     "    whole: form => topictable-topic-table(",
     "      form, topictable-topic-plain, topictable-topic-plain, topictable-topic-plain, topictable-topic-plain,",
     "    ),",
-    sprintf("    topics: %d, first: %d, last: %d, word-width: topictable-topic-word-width,", m$n_topic, m$first, m$last),
+    sprintf(
+      "    topics: %d, first: %d, last: %d, word-width: %s,",
+      m$n_topic, m$first, m$last,
+      if (has_scope) scoped_word_width else "topictable-topic-word-width"
+    ),
+    scope_fields,
     sprintf(
       "    topic-words: %s, topic-values: topictable-topic-values,",
       if (columns) "topictable-topic-words" else "()"
     ),
     facts,
-    "    write: decision => {",
+    if (has_scope) "    write: decision => scope({" else "    write: decision => {",
     paste0("      ", .typst_page_member_call(m)),
-    "    },",
+    if (has_scope) "    })," else "    },",
     "  )",
     "}"
   )

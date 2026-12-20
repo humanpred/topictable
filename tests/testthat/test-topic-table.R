@@ -626,3 +626,20 @@ test_that("typst_figure_rules and .typst_figure_rules read figure options from s
   expect_error(typst_figure_rules(figure_caption_position = "left"), class = "topictable_error_figure_caption_position")
   expect_error(typst_figure_rules(bogus = 1), class = "topictable_error_options")
 })
+
+test_that("a table refuses page and figure options, which the page wrapper and figure rules take", {
+  d <- data.frame(A = c("a", "a", "b"), x = 1:3)
+  expect_error(topic_table(d, "A", page_orientation = "landscape"), class = "topictable_error_disallowed")
+  expect_error(topic_table(d, "A", figure_breakable = FALSE), class = "topictable_error_disallowed")
+  # From an options object they are dropped, not refused.
+  tt <- topic_table(d, "A", options = topictable_options(page_orientation = "landscape"))
+  expect_null(tt$options$page)
+  expect_null(tt$options$figure)
+})
+
+test_that("a table made again with other topic columns needs a layout that matches them", {
+  d <- data.frame(A = c("a", "a", "b"), B = c("p", "q", "r"), x = 1:3)
+  t1 <- topic_table(d, c("A", "B"), topic_layout = c("header", "column"))
+  expect_error(topic_table(t1, topic_cols = "A"), class = "topictable_error_topic_layout")
+  expect_identical(topic_table(t1, topic_cols = "A", topic_layout = "header")$options$topic$layout, "header")
+})
