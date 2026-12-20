@@ -5,11 +5,12 @@
 # 0.15.1:
 #
 # * "column" reproduces LaTeX's TopicLongTable: the topic column stays a
-#   column at the left of the table, and its value is printed in the group's
-#   first row and in the first row of each page (or page column) the group
-#   continues onto. Typst has no table element that does this, so the table
-#   finds the rows that start a page, from where its rows were laid out, and
-#   tells its cells (see `.typst_topic_column_defs()`).
+#   column at the left of the table, and each group's cell spans its rows
+#   (`table.cell(rowspan: n, ...)`), splitting at page (or page column)
+#   breaks so a new span starts at the top of each page the group continues
+#   onto. Typst has no table element that does this, so the table finds the
+#   rows that start a page, from where its rows were laid out, and splits
+#   the spans there (see `.typst_topic_column_defs()`).
 # * "header" writes the value in the heading line above the group's rows, a
 #   `table.header(level: 2, ...)` row, which Typst repeats under the column
 #   header (see `.typst_topic_line_defs()` for how a repeat is marked).
@@ -41,9 +42,15 @@
 # stands in for one of those where the table has no use for it, or is only
 # measured (`topictable-topic-plain`: a cell, a header cell or a heading
 # line as its body alone); the names of the topic columns, outer to inner,
-# for the error messages and for what the table says of its form; and the
+# for the error messages and for what the table says of its form; the
 # width of the longest of some words as a cell of the table's body shows
-# them (`topictable-topic-word-width`).
+# them (`topictable-topic-word-width`); and the nesting guard
+# (`topictable-topic-guard`), which emits a `<topictable-topic-nested>`
+# marker and wraps the table's body in a scoped `show` rule so any topic
+# table placed inside a cell of another topic table panics immediately
+# without an introspection loop and without affecting tables in page
+# headers or footers; and `topictable-topic-group-ends`, which computes, for
+# every row and topic level, the exclusive end row index of the group.
 #
 # That width is the one definition of "the longest word of a topic
 # column's values" for every check of it: the check that refuses a column
@@ -73,7 +80,23 @@
     "    columns: 1, inset: 0pt, table.header(table.cell(inset: 0pt)[]), table.cell(inset: 0pt, stack(..words)),",
     "  )).width",
     "}",
-    sprintf("#let topictable-topic-names = %s", .typst_array(.typst_string(topic_cols)))
+    sprintf("#let topictable-topic-names = %s", .typst_array(.typst_string(topic_cols))),
+    "#let topictable-topic-guard(body) = {",
+    "  [#metadata(none)<topictable-topic-nested>]",
+    "  show <topictable-topic-nested>: it => panic(\"topictable: a topic table cannot be placed inside a cell of another topic table\")",
+    "  body",
+    "}",
+    "#let topictable-topic-group-ends(rows, n-topic) = {",
+    "  let n = rows.len()",
+    "  let next-group = (n,) * n-topic",
+    "  let group-ends = (none,) * n",
+    "  for i in range(n).rev() {",
+    "    group-ends.at(i) = next-group",
+    "    let s = rows.at(i).at(0)",
+    "    for level in range(s - 1, n-topic) { next-group.at(level) = i }",
+    "  }",
+    "  group-ends",
+    "}"
   )
 }
 
@@ -101,12 +124,14 @@
 #
 # The cells are read from the table itself (`topictable-topic-cells`, from
 # `whole.children`): the column header as it is (the `table.header` of the
-# first level), the heading lines from theirs, a rule skipped, a cell in the
-# column it is in by its place in the row. Typst holds a plain cell as a
-# `table.cell` with nothing but its body. A cell with anything else set that
-# is not a heading line as this package writes one (across all the columns,
-# with its alignment) can only come from a raw column and can be anything: a
-# table with one has no cells to give (`none`), and is measured whole.
+# first level), the heading lines from theirs, a rule skipped, and each body
+# cell in the column it falls in (tracking columns occupied by `rowspan`
+# cells from rows above). Typst holds a plain cell as a `table.cell` with
+# nothing but its body, and a spanning topic cell adds only `rowspan` and
+# `breakable`. A cell with anything else set that is not a heading line as
+# this package writes one (across all the columns, with its alignment) can
+# only come from a raw column and can be anything: a table with one has no
+# cells to give (`none`), and is measured whole.
 #
 # @returns A character vector of Typst source lines.
 # @keywords internal
@@ -117,6 +142,7 @@
     "  let head = ()",
     "  let columns = range(count).map(column => ())",
     "  let lines = ()",
+    "  let busy = (0,) * count",
     "  let column = 0",
     "  for child in whole.children {",
     "    let header = child.func() == table.header",
@@ -127,10 +153,15 @@
     "    for cell in if header { child.children } else { (child,) } {",
     "      if cell.func() in (table.hline, table.vline) { continue }",
     "      let fields = if cell.func() == table.cell { cell.fields().keys() } else { (\"body\",) }",
-    "      if fields == (\"body\",) {",
+    "      if not header and fields.all(field => field in (\"body\", \"rowspan\", \"breakable\")) {",
+    "        while busy.at(column) > 0 {",
+    "          busy.at(column) -= 1",
+    "          column = calc.rem(column + 1, count)",
+    "        }",
     "        columns.at(column).push(if cell.func() == table.cell { cell.body } else { cell })",
+    "        busy.at(column) = cell.at(\"rowspan\", default: 1) - 1",
     "        column = calc.rem(column + 1, count)",
-    "      } else if (cell.at(\"colspan\", default: 1) == count",
+    "      } else if (header and cell.at(\"colspan\", default: 1) == count",
     "        and fields.all(field => field in (\"body\", \"colspan\", \"align\"))) {",
     "        lines.push(cell.body)",
     "      } else {",
@@ -221,28 +252,38 @@
 # before each table that can have one.
 #
 # Which rows start a page (or a page column) is worked out once for the
-# whole table, and the cells are told: each row has one marker, in its first
-# topic cell (`topictable-topic-row`, metadata that shows nothing), and the
-# `context` the table is written in (see `.typst_topic_call()`) asks where
-# the table's markers were laid out. A row starts a page (or page column)
-# when `topictable-topic-starts` finds its marker on another page than the
-# marker of the row above, or higher up or in another horizontal position on
-# the same page, including rows as tall as a page column (Typst 0.15.1).
+# whole table, and the builder uses those page starts to split spanning
+# topic cells: each row has one marker (`topictable-topic-row`, metadata
+# that shows nothing), placed with no size at `top + left` of the row's
+# first data cell (or of the innermost topic column when there are no data
+# columns) by `topictable-topic-mark`, so its horizontal position does not
+# depend on cell alignment or text width. The `context` the table is written
+# in (see `.typst_topic_call()`) asks where the table's markers were laid
+# out. A row starts a page (or page column) when `topictable-topic-starts`
+# finds its marker on another page than the marker of the row above, or
+# higher up or in another horizontal position on the same page, including
+# rows as tall as a page column (Typst 0.15.1).
 #
 # A marker says which table it is of and which of the table's rows. The
 # table is named by where it is written: the location of the `context` it
-# is called in, which the cells are given and which every printed copy of a
-# table has for itself. In the order of a document the markers of two
-# tables can lie among each other (a table in the page header is written
-# again between the rows of a table that runs over pages, and a cell can
-# hold a table), and anything can carry the label, so a table takes a
-# marker for its own by that name alone, and a row's marker by the row's
-# number. The two kinds of cell:
+# is called in, which `topictable-topic-mark` is given and which every
+# printed copy of a table has for itself. In the order of a document the
+# markers of two tables can lie among each other (a table in the page header
+# is written again between the rows of a table that runs over pages), and
+# anything can carry the label, so a table takes a marker for its own by
+# that name alone, and a row's marker by the row's number. The two kinds of
+# topic cell, each emitted only where its span starts (covered rows inside a
+# span push nothing for that column):
 #
-# * `topictable-topic-first`, a group's first row: the value.
-# * `topictable-topic-more`, every other row: the value hidden, and over it
-#   the value again, visible, when its row starts a page, with the mark
-#   where the mark adds no line (`topictable-topic-room`).
+# * `topictable-topic-first`, a group's first row: the value, spanning down
+#   to the earlier of the group's last row and the row before the next page
+#   start.
+# * `topictable-topic-more`, a row that starts a page (or page column)
+#   inside a continuing group: `hide(body)` in the flow (so the mark never
+#   adds width or height), and over it the value visible as a PDF artifact,
+#   with the mark where the mark adds no line (`topictable-topic-room`),
+#   spanning down to the earlier of the group's last row and the row before
+#   the next page start.
 #
 # A cell has no `context` of its own for this: cells that each read a state
 # written by the cell above cost a layout pass of the whole table for every
@@ -250,24 +291,10 @@
 # out again in each pass, which is several times the layout of a plain
 # table.
 #
-# Typst lays a document out repeatedly until what `context` reads stops
-# changing, gives up after five passes, and then writes a wrong PDF with
-# only a warning. So what a cell shows must never change the layout it was
-# decided from. That holds by construction, not by the values being short:
-#
-# * The content a `-more` cell has in the flow is the same whatever it
-#   shows: the hidden value, without the mark. The visible repeat is placed
-#   out of the flow, exactly over the hidden one, and takes no space. So
-#   every row of a group is as tall as its topic value, also where the value
-#   wraps, and exactly as tall as in a table without a mark. The markers
-#   are where they are whichever rows are told that they start a page: the
-#   first layout already has every row in its final place, and the second
-#   shows the repeats.
-# * Every topic cell is one unbreakable block. Typst then never splits a row
-#   across pages because of its topic cell (it moves the row), so the repeat
-#   and the hidden value under it are always in one piece on one page.
-#   (Without this the two are not interchangeable: Typst breaks a row whose
-#   cell holds only hidden lines differently from one with visible lines.)
+# Every topic cell is one unbreakable block (`block(breakable: false, ...)`),
+# so a topic value is kept in one piece on one page. Because a cell spans
+# its group's rows, a wrapped value flows over the height of all rows in its
+# span rather than stretching a single row.
 #
 # Two things Typst cannot lay out right are refused with a compile error
 # that says what to do, instead of running off the page or over the next
@@ -276,19 +303,15 @@
 # * a topic value that runs past the page's bottom margin: Typst moves an
 #   unbreakable block that does not fit what is left of a page to the top
 #   of the next, and lets one that does not fit there either run off it
-#   (`topictable-topic-fits`, in a group's first cell and in a cell that
-#   starts a page, compares where the cell is on its page and the height of
-#   its value, at the width its column got, with the page's height less its
-#   bottom margin and less the cell's bottom inset, which the row needs
-#   under the value; a page of automatic height has no bottom to run past);
+#   (`topictable-topic-fits`, in every `first` and `more` cell, compares
+#   where the cell is on its page and the height of its value, at the width
+#   its column got, with the page's height less its bottom margin and less
+#   the cell's bottom inset, which the row needs under the value; a page of
+#   automatic height has no bottom to run past);
 # * a topic column narrower than the longest word of its values, as Typst
 #   lets a word that does not fit its column run over the next one
-#   (`topictable-topic-narrow`, in the column's cell of the table's first
-#   row, checks the words as a cell of the body shows them, not as the
-#   column header would; a word is what stands between spaces, and a topic
-#   cell does not
-#   hyphenate, whatever the document does, so that a word is one piece in
-#   every document).
+#   (checked once in column order before any cell is laid out; see
+#   `.typst_topic_narrow_defs()`).
 #
 # A message names the table by its caption when it has one, and says that
 # the other columns take the table's whole width instead of printing a
@@ -298,8 +321,7 @@
 # screen reader reads each value once, in its group's first row.
 #
 # A `level` is the number of a topic column among all the table's topic
-# columns, outer to inner, whichever of them are shown as columns; `marked`
-# is the level of the first one that is, whose cells have the row's marker.
+# columns, outer to inner, whichever of them are shown as columns.
 #
 # @param words The words the values of each topic column need room for, one
 #   string of Typst source per topic column (see `.typst_topic_words()`).
@@ -322,6 +344,16 @@
     paste0("  ", repeats, ","),
     ")",
     "#let topictable-topic-row(id, row) = [#metadata((table: id, row: row))<topictable-topic-row>]",
+    "#let topictable-topic-mark(id, row, cell) = {",
+    "  let marker = place(top + left, topictable-topic-row(id, row))",
+    "  if cell.func() == table.cell {",
+    "    let fields = cell.fields()",
+    "    let body = fields.remove(\"body\")",
+    "    table.cell(marker + body, ..fields)",
+    "  } else {",
+    "    marker + cell",
+    "  }",
+    "}",
     "#let topictable-topic-starts(id, rows) = {",
     "  let places = (none,) * rows",
     "  for marker in query(selector(<topictable-topic-row>).after(here())) {",
@@ -335,17 +367,29 @@
     "    place != none and (above == none or place.page != above.page or place.y < above.y or place.x != above.x)",
     "  })",
     "}",
+    "#let topictable-topic-margin(side, width, height) = {",
+    "  let margin = page.margin",
+    "  if type(margin) == dictionary {",
+    "    let axis = if side in (\"left\", \"right\") { \"x\" } else { \"y\" }",
+    "    let other = if side == \"left\" { \"inside\" } else if side == \"right\" { \"outside\" } else { none }",
+    "    let fallback = margin.at(axis, default: margin.at(\"rest\", default: auto))",
+    "    margin = margin.at(side, default: if other == none { fallback } else { margin.at(other, default: fallback) })",
+    "  }",
+    "  if margin == auto {",
+    "    let known = (width, height).filter(d => d != auto)",
+    "    margin = if known.len() == 0 { 0pt } else { 2.5 / 21 * calc.min(..known) }",
+    "  }",
+    "  let margin = 0% + margin",
+    "  let of = if side in (\"left\", \"right\") { width } else { height }",
+    "  margin.ratio * (if of == auto { 0pt } else { of }) + margin.length.to-absolute()",
+    "}",
     "#let topictable-topic-fits(level, body) = place(top + left, layout(size => context {",
     "  let (width, height) = if page.flipped { (page.height, page.width) } else { (page.width, page.height) }",
     "  if height != auto {",
-    "    let margin = page.margin",
-    "    if type(margin) == dictionary { margin = margin.at(\"bottom\", default: auto) }",
-    "    if margin == auto { margin = 2.5 / 21 * if width == auto { height } else { calc.min(width, height) } }",
-    "    let margin = 0% + margin",
     "    let inset = table.inset",
     "    if type(inset) == dictionary { inset = inset.at(\"bottom\", default: inset.at(\"y\", default: inset.at(\"rest\", default: 0pt))) }",
     "    if type(inset) not in (length, relative, ratio) { inset = 0pt }",
-    "    let room = (height - margin.ratio * height - margin.length.to-absolute() - (0% + inset).length.to-absolute()",
+    "    let room = (height - topictable-topic-margin(\"bottom\", width, height) - (0% + inset).length.to-absolute()",
     "      - here().position().y)",
     "    let needed = measure(width: size.width, body).height",
     "    assert(needed <= room + 0.01pt, message: \"topictable: \" + topictable-topic-where + \"a value of the topic column \"",
@@ -358,34 +402,20 @@
     "  width: measure(stack(..topictable-topic-repeats.at(level - 1).map(value => value + topictable-topic-continued))).width,",
     "  height: 0pt,",
     "))",
-    "#let topictable-topic-narrow(level) = place(top + left, layout(size => {",
-    "  let needed = topictable-topic-word-width(topictable-topic-words.at(level - 1), cell: true)",
-    "  assert(needed <= size.width + 0.01pt, message: \"topictable: \" + topictable-topic-where + \"the topic column \"",
-    "    + repr(topictable-topic-names.at(level - 1)) + \" is narrower than the longest word of its values, which needs \"",
-    "    + repr(needed) + \" \" + if size.width > 0pt { \"of \" + repr(size.width) } else {",
-    "      \"where the other columns already take the table's whole width\"",
-    "    } + \". Shorten it, give the table more width, or put topic columns in the heading line (the\"",
-    "    + \" topic_layout argument).\")",
-    "}))",
     "#let topictable-topic-head(level, body, claim: false) = if claim { topictable-topic-claim(level, body) } else { body }",
-    "#let topictable-topic-first(id, marked, row, level, body) = block(breakable: false, {",
+    "#let topictable-topic-first(row, level, body) = block(breakable: false, {",
     "  set text(hyphenate: false)",
-    "  if row == 1 { topictable-topic-narrow(level) }",
     "  topictable-topic-fits(level, body)",
-    "  if level == marked { topictable-topic-row(id, row) }",
     "  body",
     "})",
-    "#let topictable-topic-more(id, starts, marked, row, level, body) = block(breakable: false, {",
+    "#let topictable-topic-more(row, level, body, flow: true) = block(breakable: false, {",
     "  set text(hyphenate: false)",
-    "  if starts.at(row - 1, default: false) {",
-    "    place(top + left, pdf.artifact(layout(size => {",
-    "      body",
-    "      if topictable-topic-room(size.width, body, topictable-topic-continued) { topictable-topic-continued }",
-    "    })))",
-    "    topictable-topic-fits(level, body)",
-    "  }",
-    "  if level == marked { topictable-topic-row(id, row) }",
-    "  hide(body)",
+    "  place(top + left, pdf.artifact(layout(size => {",
+    "    body",
+    "    if topictable-topic-room(size.width, body, topictable-topic-continued) { topictable-topic-continued }",
+    "  })))",
+    "  topictable-topic-fits(level, body)",
+    "  if flow { hide(body) }",
     "})"
   )
 }
@@ -453,12 +483,35 @@
 # and "column" (form 0), "header" (every topic column) and a mixed layout
 # are one table built three ways. A heading line stands above each row that
 # starts a group of a topic column in it, with the values of those columns
-# joined by ", "; a topic cell is a group's first where its row starts a
-# group of its column, and otherwise one that can show a repeat.
+# joined by ", ".
 #
-# What the cells, the header cells and the heading lines are is given by
-# the caller (see `.typst_topic_call()`): the real functions, or plain ones
-# where the table is only measured.
+# `topictable-topic-group-ends` finds, for every row and topic level, the
+# exclusive end of the group (`group-ends`), and a backward pass over
+# `starts` finds the next row that starts a page (`next-start`). For each
+# topic column shown as a column, a cell is emitted only on rows that start
+# a group of that level (`first`), start a page inside a continuing group
+# (`more`), or continue an empty middle or unbreakable tail piece; covered
+# rows emit nothing for that column. When `plan` is given (see
+# `.typst_topic_keep_defs()`), groups that fit on one page are marked
+# `breakable: false` so Typst keeps them whole; groups longer than a page
+# are `breakable: true` (with unbreakable opening head-spans and closing
+# tail-spans where a wrapped value is taller than a short piece) and split
+# at page starts, with `flow: false` on `more` whenever the repeated
+# piece's rows already hold the value's height. When `topic_rules` is
+# `TRUE`, each horizontal rule specifies its explicit grid row
+# `y: number + group` so active outer rowspans cannot shift the rule down a
+# row. The row marker is placed via `mark` on each row's first data cell
+# when any topic column is shown as a column; when a table has no data
+# columns, the innermost topic column keeps one cell per row so every row
+# still carries a marker, while outer topic columns span as usual.
+#
+# What the cells, the header cells, the heading lines, the page starts, the
+# row marker and the keep-together plan are is given by the caller (see
+# `.typst_topic_call()`): the real functions with `starts`, `mark` and
+# `plan`, or plain ones with the defaults `starts: ()`,
+# `mark: topictable-topic-plain`, and `plan: none` where the table is only
+# measured (so spans run to group ends with no markers and no keep-together
+# measurement).
 #
 # @param n_topic The number of topic columns.
 # @param tracks The Typst track sizes of the data columns, as one Typst
@@ -473,8 +526,19 @@
 # @keywords internal
 .typst_topic_builder <- function(n_topic, tracks, align, header_cols, heads, topic_rules = FALSE) {
   n_data <- length(heads)
+  span_end_level <- if (n_data > 0) n_topic else n_topic - 1L
   c(
-    "#let topictable-topic-table(form, first, more, head, line) = {",
+    "#let topictable-topic-table(form, first, more, head, line, starts: (), mark: topictable-topic-plain, plan: none) = {",
+    "  let n = topictable-topic-rows.len()",
+    sprintf("  let group-ends = topictable-topic-group-ends(topictable-topic-rows, %d)", n_topic),
+    "  let next-start = (n,) * n",
+    "  let next-p = n",
+    "  for i in range(n).rev() {",
+    "    next-start.at(i) = next-p",
+    "    if starts.at(i, default: false) { next-p = i }",
+    "  }",
+    sprintf("  let mid-at = (-1,) * %d", n_topic),
+    sprintf("  let tail-at = (-1,) * %d", n_topic),
     "  let cells = ()",
     "  let group = 0",
     "  for (number, row) in topictable-topic-rows.enumerate(start: 1) {",
@@ -482,7 +546,7 @@
     if (topic_rules) {
       c(
         sprintf("    if number > 1 and start <= %d {", n_topic),
-        "      cells.push(if start <= form { table.hline() } else { table.hline(start: start - 1 - form) })",
+        "      cells.push(if start <= form { table.hline(y: number + group) } else { table.hline(y: number + group, start: start - 1 - form) })",
         "    }"
       )
     },
@@ -494,11 +558,99 @@
     "        range(form).map(level => topictable-topic-pieces.at(level).at(topics.at(level))).join([, ]),",
     "      )))))",
     "    }",
-    sprintf("    for level in range(form, %d) {", n_topic),
-    "      let value = topictable-topic-values.at(level).at(topics.at(level))",
-    "      cells.push(if start <= level + 1 { first(number, level + 1, value) } else { more(number, level + 1, value) })",
+    "    let i = number - 1",
+    "    let page-start = starts.at(i, default: false)",
+    sprintf("    for level in range(form, %d) {", span_end_level),
+    "      let g-end = group-ends.at(i).at(level)",
+    "      let ns = next-start.at(i)",
+    "      if start <= level + 1 {",
+    "        mid-at.at(level) = -1",
+    "        let value = topictable-topic-values.at(level).at(topics.at(level))",
+    "        let body = first(number, level + 1, value)",
+    "        let keep-group = plan != none and plan.fits.at(level).at(i)",
+    "        let h-end = if plan != none { plan.head-ends.at(level).at(i) }",
+    "        let t-start = if plan != none { plan.tail-starts.at(level).at(i) }",
+    "        tail-at.at(level) = if not keep-group and t-start != none { t-start } else { -1 }",
+    "        if keep-group {",
+    "          let span = calc.min(g-end, ns) - i",
+    "          cells.push(if span > 1 { table.cell(rowspan: span, breakable: false, body) } else { body })",
+    "        } else if h-end != none {",
+    "          let span-end = calc.min(h-end, ns)",
+    "          let span = span-end - i",
+    "          let cont = span-end == h-end and not starts.at(h-end, default: false)",
+    "          if cont and h-end != tail-at.at(level) { mid-at.at(level) = h-end }",
+    "          cells.push(if cont {",
+    "            table.cell(rowspan: span, breakable: false, stroke: (bottom: none), body)",
+    "          } else if span > 1 {",
+    "            table.cell(rowspan: span, breakable: false, body)",
+    "          } else {",
+    "            body",
+    "          })",
+    "        } else if t-start != none {",
+    "          let span-end = calc.min(t-start, ns)",
+    "          let span = span-end - i",
+    "          let cont = span-end == t-start and not starts.at(t-start, default: false)",
+    "          cells.push(if cont {",
+    "            table.cell(rowspan: span, breakable: true, stroke: (bottom: none), body)",
+    "          } else if span > 1 {",
+    "            table.cell(rowspan: span, breakable: true, body)",
+    "          } else {",
+    "            body",
+    "          })",
+    "        } else {",
+    "          let span = calc.min(g-end, ns) - i",
+    "          cells.push(if span > 1 { table.cell(rowspan: span, breakable: true, body) } else { body })",
+    "        }",
+    "      } else if page-start {",
+    "        mid-at.at(level) = -1",
+    "        let value = topictable-topic-values.at(level).at(topics.at(level))",
+    "        let ts = tail-at.at(level)",
+    "        let piece-end = calc.min(g-end, ns)",
+    "        let piece-span = piece-end - i",
+    "        let in-flow = plan == none or plan.cum-h.at(piece-end) - plan.cum-h.at(i) + (piece-span - 1) * plan.gutter < plan.val-h.at(level).at(topics.at(level)) + 0.01pt",
+    "        let body = if in-flow { more(number, level + 1, value) } else { more(number, level + 1, value, flow: false) }",
+    "        if ts == i {",
+    "          tail-at.at(level) = -1",
+    "          cells.push(if piece-span > 1 { table.cell(rowspan: piece-span, breakable: false, body) } else { body })",
+    "        } else if ts > i and ts < piece-end {",
+    "          cells.push(table.cell(rowspan: ts - i, breakable: true, stroke: (bottom: none), body))",
+    "        } else {",
+    "          cells.push(if piece-span > 1 { table.cell(rowspan: piece-span, breakable: true, body) } else { body })",
+    "        }",
+    "      } else if i == tail-at.at(level) {",
+    "        mid-at.at(level) = -1",
+    "        tail-at.at(level) = -1",
+    "        let span = calc.min(g-end, ns) - i",
+    "        cells.push(table.cell(rowspan: span, breakable: false, stroke: (top: none), []))",
+    "      } else if i == mid-at.at(level) {",
+    "        mid-at.at(level) = -1",
+    "        let ts = tail-at.at(level)",
+    "        let lim = if ts > i { calc.min(ts, ns) } else { calc.min(g-end, ns) }",
+    "        let span = lim - i",
+    "        let cont = ts > i and lim == ts and not starts.at(ts, default: false)",
+    "        cells.push(if cont {",
+    "          table.cell(rowspan: span, breakable: true, stroke: (top: none, bottom: none), [])",
+    "        } else {",
+    "          table.cell(rowspan: span, breakable: true, stroke: (top: none), [])",
+    "        })",
+    "      }",
     "    }",
-    "    for cell in data { cells.push(cell) }",
+    if (n_data > 0) {
+      c(
+        "    for (j, cell) in data.enumerate() {",
+        sprintf("      cells.push(if j == 0 and form < %d { mark(number, cell) } else { cell })", n_topic),
+        "    }"
+      )
+    } else {
+      c(
+        sprintf("    let inner = topictable-topic-values.at(%d).at(topics.at(%d))", n_topic - 1L, n_topic - 1L),
+        sprintf(
+          "    let body = if start <= %d { first(number, %d, inner) } else if page-start { more(number, %d, inner) } else { [] }",
+          n_topic, n_topic, n_topic
+        ),
+        "    cells.push(mark(number, body))"
+      )
+    },
     "  }",
     "  table(",
     sprintf("    columns: (auto,) * (%d - form) + %s,", n_topic, tracks),
@@ -517,30 +669,354 @@
   )
 }
 
+# The Typst function that resolves each column's track width in `avail`
+# (probed via a zero-inset layout row) and checks, in column order (`form`
+# to `n_topic - 1`), that every topic column shown as a column is at least
+# as wide as the longest word of its values (`topictable-topic-narrow`).
+# Running this once before any cell is laid out makes the refusal order
+# deterministic from outermost to innermost column rather than depending on
+# the order Typst lays out rowspan cells. Each column is checked in the
+# first body row (`y = 1`, or `y = 2` under a heading line) with
+# `hyphenate: false`, so document rules for body cells and custom
+# `table.inset` apply as they do to the table's values and header-row rules
+# do not. Returns `(whole: whole, cells: cells, col-widths: col-widths)` so
+# `topictable-topic-plan` can reuse the probed widths, or `none` when no
+# topic column is shown as a column (`form >= n_topic`).
+#
+# @returns A character vector of Typst source lines.
+# @keywords internal
+.typst_topic_narrow_defs <- function() {
+  c(
+    "#let topictable-topic-narrow(form, avail, head, line) = {",
+    "  let n-topic = topictable-topic-names.len()",
+    "  if form >= n-topic { return none }",
+    "  let whole = topictable-topic-table(",
+    "    form, topictable-topic-plain, topictable-topic-plain, head, line,",
+    "  )",
+    "  let count = if type(whole.columns) == int { whole.columns } else { whole.columns.len() }",
+    "  let cells = topictable-topic-cells(whole)",
+    "  let probe(col) = {",
+    "    let row = range(count).map(c => table.cell(inset: 0pt, if c == col { layout(s => block(width: 0pt, height: s.width)) } else { [] }))",
+    "    if cells != none {",
+    "      table(",
+    "        columns: whole.columns,",
+    "        ..cells.head,",
+    "        ..if cells.lines.len() > 0 { (table.cell(colspan: count, block(height: 0pt, stack(..cells.lines))),) },",
+    "        ..cells.columns.map(c => block(height: 0pt, stack(..c))),",
+    "        ..row,",
+    "      )",
+    "    } else {",
+    "      table(columns: whole.columns, ..whole.children, ..row)",
+    "    }",
+    "  }",
+    "  let base = measure(width: avail, probe(-1)).height",
+    "  let col-widths = range(count).map(c => calc.max(0pt, measure(width: avail, probe(c)).height - base))",
+    "  let zero-row = range(count).map(_ => table.cell(inset: 0pt)[])",
+    "  for level in range(form, n-topic) {",
+    "    let col = level - form",
+    "    let _ = measure(width: avail, table(",
+    "      columns: col-widths,",
+    "      table.header(..zero-row),",
+    "      ..if form > 0 { (table.cell(colspan: count, inset: 0pt)[],) },",
+    "      ..range(count).map(c => if c == col {",
+    "        set text(hyphenate: false)",
+    "        layout(size => {",
+    "          let needed = topictable-topic-word-width(topictable-topic-words.at(level), cell: true)",
+    "          assert(needed <= size.width + 0.01pt, message: \"topictable: \" + topictable-topic-where + \"the topic column \"",
+    "            + repr(topictable-topic-names.at(level)) + \" is narrower than the longest word of its values, which needs \"",
+    "            + repr(needed) + \" \" + if size.width > 0pt { \"of \" + repr(size.width) } else {",
+    "              \"where the other columns already take the table's whole width\"",
+    "            } + \". Shorten it, give the table more width, or put topic columns in the heading line (the\"",
+    "            + \" topic_layout argument).\")",
+    "        })",
+    "      } else {",
+    "        table.cell(inset: 0pt)[]",
+    "      }),",
+    "    ))",
+    "  }",
+    "  (whole: whole, cells: cells, col-widths: col-widths)",
+    "}"
+  )
+}
+
+# The Typst function that decides, for every topic group at every spanning
+# level, whether the group fits on one page (the page body height less the
+# repeated column header, less the group's repeating heading line if any,
+# and for the table's first group less the height of an enclosing figure's
+# top caption). All cell heights are measured with `measure()` at the
+# table's resolved column track widths (`cols`, returned by
+# `topictable-topic-narrow`).
+#
+# The enclosing figure is the last figure before the table, when no other
+# topic table lies between them and the figure's body holds a topic table's
+# guard (`topictable-topic-holds`): its metadata is in the evaluated body,
+# where the table's own layout is not. A figure the table only follows has
+# no such body and takes no room.
+#
+# Going bottom-up from the innermost spanning topic column to the outermost,
+# each group's height is the maximum of its topic value's height and the sum
+# of its child groups' heights (plus row gutters). A group is marked fitting
+# only when `gh + 0.01pt <= room` so rounding never produces an oversized
+# unbreakable span. For a group longer than a page whose wrapped topic value
+# is taller than its opening or closing child unit, `tail-starts` and
+# `head-ends` record minimal non-overlapping unbreakable suffix and prefix
+# spans covering the value's height within the page, preventing short tails
+# from shifting page breaks across passes.
+#
+# @param n_topic The number of topic columns.
+# @param n_data The number of data columns.
+# @returns A character vector of Typst source lines.
+# @keywords internal
+.typst_topic_keep_defs <- function(n_topic, n_data) {
+  span_end_level <- if (n_data > 0) n_topic else n_topic - 1L
+  c(
+    "#let topictable-topic-holds(it) = if type(it) != content { false } else if it.func() == metadata {",
+    "  it.at(\"label\", default: none) == <topictable-topic-nested>",
+    "} else if it.has(\"children\") { it.children.any(topictable-topic-holds) } else if it.has(\"child\") {",
+    "  topictable-topic-holds(it.child)",
+    "} else if it.has(\"body\") { topictable-topic-holds(it.body) } else { false }",
+    "#let topictable-topic-plan(form, avail, cols, line) = {",
+    "  let n = topictable-topic-rows.len()",
+    sprintf("  if form >= %d or cols == none { return none }", span_end_level),
+    "  let (width, height) = if page.flipped { (page.height, page.width) } else { (page.width, page.height) }",
+    "  if height == auto { return none }",
+    sprintf("  let group-ends = topictable-topic-group-ends(topictable-topic-rows, %d)", n_topic),
+    "  let any-multi = range(n).any(i => {",
+    "    let s = topictable-topic-rows.at(i).at(0)",
+    sprintf("    range(form, %d).any(level => s <= level + 1 and group-ends.at(i).at(level) - i > 1)", span_end_level),
+    "  })",
+    "  if not any-multi { return none }",
+    "  let top-margin = topictable-topic-margin(\"top\", width, height)",
+    "  let page-body = height - top-margin - topictable-topic-margin(\"bottom\", width, height)",
+    "  let whole = cols.whole",
+    "  let cells = cols.cells",
+    "  let col-widths = cols.col-widths",
+    "  let count = col-widths.len()",
+    "  let head-rows = if cells != none { cells.head } else {",
+    "    whole.children.filter(c => c.func() == table.header and c.at(\"level\", default: 1) == 1)",
+    "  }",
+    "  let zero-row = range(count).map(_ => table.cell(inset: 0pt)[])",
+    "  let header-h = measure(width: avail, table(columns: col-widths, ..head-rows)).height",
+    "  let gutter = calc.max(0pt, measure(width: avail, table(columns: col-widths, ..head-rows, ..zero-row)).height - header-h)",
+    "  let base-room = page-body - header-h - gutter",
+    "  let row-room = (base-room,) * n",
+    "  if form > 0 {",
+    "    let cur-room = base-room",
+    "    let grp = 0",
+    "    for (i, row) in topictable-topic-rows.enumerate() {",
+    "      let (start, topics, _) = row",
+    "      if start <= form {",
+    "        grp += 1",
+    "        let body = line(grp, strong(",
+    "          range(form).map(level => topictable-topic-pieces.at(level).at(topics.at(level))).join([, ]),",
+    "        ))",
+    "        let lh = measure(width: avail, table(",
+    "          columns: col-widths,",
+    "          table.header(..zero-row),",
+    "          table.cell(colspan: count, align: left, body),",
+    "        )).height - gutter",
+    "        cur-room = base-room - lh - gutter",
+    "      }",
+    "      row-room.at(i) = cur-room",
+    "    }",
+    "  }",
+    "  let cap-h = 0pt",
+    "  let figs = query(selector(figure).before(here()))",
+    "  if figs.len() > 0 {",
+    "    let fig = figs.last()",
+    "    let cap = fig.at(\"caption\", default: none)",
+    "    if cap != none and cap.func() == figure.caption and cap.at(\"position\", default: figure.caption.position) == top {",
+    "      let prior-forms = query(selector(<topictable-topic-form>).after(fig.location()).before(here()))",
+    "      if prior-forms.len() == 0 and topictable-topic-holds(fig.body) {",
+    "        let cap-probe = figure(",
+    "          kind: fig.at(\"kind\", default: auto),",
+    "          supplement: fig.at(\"supplement\", default: figure.supplement),",
+    "          numbering: fig.at(\"numbering\", default: figure.numbering),",
+    "          caption: figure.caption(position: top, separator: cap.at(\"separator\", default: auto), cap.body),",
+    "          gap: fig.at(\"gap\", default: figure.gap),",
+    "          outlined: false,",
+    "          block(height: 0pt),",
+    "        )",
+    "        cap-h = measure(width: avail, cap-probe).height",
+    "      }",
+    "    }",
+    "  }",
+    "  if cap-h > 0pt { row-room.at(0) = calc.max(0pt, row-room.at(0) - cap-h) }",
+    sprintf("  let val-h = range(%d).map(level => {", n_topic),
+    "    if level < form { return () }",
+    "    let col = level - form",
+    "    topictable-topic-values.at(level).map(v => measure(width: avail, table(",
+    "      columns: col-widths,",
+    "      table.header(..zero-row),",
+    "      ..range(count).map(c => if c == col {",
+    "        block(breakable: false, { set text(hyphenate: false); v })",
+    "      } else {",
+    "        table.cell(inset: 0pt)[]",
+    "      }),",
+    "    )).height - gutter)",
+    "  })",
+    if (n_data > 0) {
+      c(
+        sprintf("  let lead = (table.cell(inset: 0pt)[],) * (%d - form)", n_topic),
+        "  let row-h = topictable-topic-rows.map(row => measure(width: avail, table(",
+        "    columns: col-widths,",
+        "    table.header(..zero-row),",
+        "    ..lead,",
+        "    ..row.at(2),",
+        "  )).height - gutter)"
+      )
+    } else {
+      c(
+        sprintf("  let inner-col = %d - form", n_topic - 1L),
+        "  let empty-h = measure(width: avail, table(",
+        "    columns: col-widths,",
+        "    table.header(..zero-row),",
+        "    ..range(count).map(c => if c == inner-col { [] } else { table.cell(inset: 0pt)[] }),",
+        "  )).height - gutter",
+        sprintf(
+          "  let row-h = topictable-topic-rows.map(row => if row.at(0) <= %d { val-h.at(%d).at(row.at(1).at(%d)) } else { empty-h })",
+          n_topic, n_topic - 1L, n_topic - 1L
+        )
+      )
+    },
+    "  let cum-h = (0pt,)",
+    "  for h in row-h { cum-h.push(cum-h.last() + h) }",
+    sprintf("  let fits = range(%d).map(_ => (false,) * n)", n_topic),
+    sprintf("  let head-ends = range(%d).map(_ => (none,) * n)", n_topic),
+    sprintf("  let tail-starts = range(%d).map(_ => (none,) * n)", n_topic),
+    "  let child-end = range(1, n + 1)",
+    "  let child-h = row-h",
+    "  let unit-end = range(1, n + 1)",
+    "  let unit-h = row-h",
+    sprintf("  for level in range(form, %d).rev() {", span_end_level),
+    "    let next-child-end = child-end",
+    "    let next-child-h = child-h",
+    "    let next-unit-end = unit-end",
+    "    let next-unit-h = unit-h",
+    "    for i in range(n) {",
+    "      if topictable-topic-rows.at(i).at(0) > level + 1 { continue }",
+    "      let g-end = group-ends.at(i).at(level)",
+    "      let sub-h = 0pt",
+    "      let cur = i",
+    "      let first = true",
+    "      while cur < g-end {",
+    "        if not first { sub-h += gutter }",
+    "        sub-h += child-h.at(cur)",
+    "        cur = child-end.at(cur)",
+    "        first = false",
+    "      }",
+    "      let vh = val-h.at(level).at(topictable-topic-rows.at(i).at(1).at(level))",
+    "      let gh = calc.max(sub-h, vh)",
+    "      let room = row-room.at(i)",
+    "      let g-fits = gh + 0.01pt <= room",
+    "      fits.at(level).at(i) = g-fits",
+    "      next-child-end.at(i) = g-end",
+    "      next-child-h.at(i) = gh",
+    "      if g-fits {",
+    "        next-unit-end.at(i) = g-end",
+    "        next-unit-h.at(i) = gh",
+    "      } else {",
+    "        let units = ()",
+    "        let u = i",
+    "        while u < g-end {",
+    "          units.push((start: u, end: unit-end.at(u), h: unit-h.at(u)))",
+    "          u = unit-end.at(u)",
+    "        }",
+    "        let tail-room = row-room.at(g-end - 1)",
+    "        let best-t = none",
+    "        if units.len() > 1 and vh > units.last().h + 0.01pt and vh + 0.01pt <= tail-room {",
+    "          let suff-h = 0pt",
+    "          for k in range(1, units.len()).rev() {",
+    "            let cand = suff-h + (if k == units.len() - 1 { 0pt } else { gutter }) + units.at(k).h",
+    "            if cand + 0.01pt > tail-room { break }",
+    "            suff-h = cand",
+    "            if suff-h + 0.01pt >= vh {",
+    "              best-t = units.at(k).start",
+    "              break",
+    "            }",
+    "          }",
+    "          if best-t != none {",
+    "            tail-starts.at(level).at(i) = best-t",
+    "            next-unit-end.at(best-t) = g-end",
+    "            next-unit-h.at(best-t) = suff-h",
+    "          }",
+    "        }",
+    "        if units.len() > 1 and vh > units.first().h + 0.01pt and vh + 0.01pt <= room {",
+    "          let pref-h = 0pt",
+    "          let best-h = i",
+    "          let lim = if best-t != none { best-t } else { g-end }",
+    "          for k in range(units.len()) {",
+    "            if units.at(k).end > lim { break }",
+    "            let cand = pref-h + (if k == 0 { 0pt } else { gutter }) + units.at(k).h",
+    "            if cand + 0.01pt > room { break }",
+    "            pref-h = cand",
+    "            best-h = units.at(k).end",
+    "            if pref-h + 0.01pt >= vh { break }",
+    "          }",
+    "          if best-h > i and best-h < g-end {",
+    "            head-ends.at(level).at(i) = best-h",
+    "            next-unit-end.at(i) = best-h",
+    "            next-unit-h.at(i) = calc.max(pref-h, vh)",
+    "          }",
+    "        }",
+    "      }",
+    "    }",
+    "    child-end = next-child-end",
+    "    child-h = next-child-h",
+    "    unit-end = next-unit-end",
+    "    unit-h = next-unit-h",
+    "  }",
+    "  (fits: fits, head-ends: head-ends, tail-starts: tail-starts, val-h: val-h, cum-h: cum-h, gutter: gutter)",
+    "}"
+  )
+}
+
+# The `head` and `line` Typst expressions passed to `topictable-topic-narrow`
+# and `topictable-topic-plan`, reflecting whether the table asks for mark
+# room and has marked heading lines.
+#
+# @param marked_lines Whether the heading lines have a mark.
+# @param asks Whether the table asks for room for its marks.
+# @returns A list with elements `head` and `line` (single strings of Typst
+#   source).
+# @keywords internal
+.typst_topic_plan_args <- function(marked_lines, asks) {
+  list(
+    head = if (asks) "topictable-topic-head.with(claim: claim)" else "topictable-topic-head",
+    line = if (marked_lines && asks) {
+      "if claim { topictable-topic-line-claim } else { topictable-topic-plain }"
+    } else {
+      "topictable-topic-plain"
+    }
+  )
+}
+
 # The Typst source that writes a table with topic columns in a form: the
 # call of the table's function (see `.typst_topic_builder()`) with what it
 # has to be told first.
 #
 # * A table with a topic column shown as a column, or with heading lines
 #   that have a mark, is called in a `context`. Its location is the table's
-#   name (`id`), which every topic cell is given for its row's marker and
-#   every heading line for its entry in the lines' state (removed again
-#   after the table, see `.typst_topic_line_defs()`). With a topic column,
-#   the context is where the rows that start a page are found
-#   (`topictable-topic-starts`, for as many rows as the table has) and given
-#   to the cells that can show a repeat.
+#   name (`id`), which `topictable-topic-mark` uses for each row's marker
+#   and every heading line uses for its entry in the lines' state (removed
+#   again after the table, see `.typst_topic_line_defs()`). With a topic
+#   column, the context is where the rows that start a page are found
+#   (`topictable-topic-starts`, for as many rows as the table has) and
+#   passed to the builder (`starts: starts`) to split spanning cells at page
+#   breaks.
 # * A table that asks for room for its marks is called twice. The first call
 #   is only measured for the width it has when nothing narrows it
 #   (`topictable-topic-width`, see `.typst_topic_width_defs()`), with
-#   functions that write plain cells (nothing in it reads where it is laid
-#   out) and header cells and heading lines that ask for the room of their
-#   marks. The second writes the table, with the real functions; its header
-#   cells and heading lines ask too when the measured table is no wider than
-#   the place the table is written in.
+#   functions that write plain spanning cells (no markers, no page splits,
+#   nothing reading where it is laid out) and header cells and heading lines
+#   that ask for the room of their marks. The second writes the table, with
+#   the real functions; its header cells and heading lines ask too when the
+#   measured table is no wider than the place the table is written in.
 #
-# A table asks only when it measures at least 0.01pt narrower than that
-# place: widths that add up to the place's width within rounding give the
-# room up, where Typst might otherwise narrow a column for it.
+# The comparison is exact (`<= size.width`), with no slack either way: a
+# fraction of a point short, Typst narrows a column and the marks no longer
+# fit it; and a captioned figure measures its body at the full width and then
+# lays it out again at exactly the measured width.
 #
 # Before the table, one element of metadata, which shows nothing, says what
 # the table is and which form it has, for a program that asks
@@ -558,17 +1034,19 @@
 # @param caption The table's caption, or `NULL`.
 # @returns A character vector of Typst source lines.
 # @keywords internal
-.typst_topic_call <- function(form, n_topic, marked_lines, asks, rows, asked, caption = NULL) {
+.typst_topic_call <- function(form, n_topic, marked_lines, asks, rows, asked, caption = NULL, topic_keep = TRUE) {
   columns <- form < n_topic
   marked_lines <- marked_lines && form > 0
+  keep <- columns && topic_keep
   measured <- c(
     "topictable-topic-plain", "topictable-topic-plain",
     if (columns) "topictable-topic-claim" else "topictable-topic-plain",
     if (marked_lines) "topictable-topic-line-claim" else "topictable-topic-plain"
   )
+  plan_args <- .typst_topic_plan_args(marked_lines, asks)
   written <- c(
-    if (columns) sprintf("topictable-topic-first.with(id, %d)", form + 1L) else "topictable-topic-plain",
-    if (columns) sprintf("topictable-topic-more.with(id, starts, %d)", form + 1L) else "topictable-topic-plain",
+    if (columns) "topictable-topic-first" else "topictable-topic-plain",
+    if (columns) "topictable-topic-more" else "topictable-topic-plain",
     if (!columns) "topictable-topic-plain" else if (asks) "topictable-topic-head.with(claim: claim)" else "topictable-topic-head",
     if (!marked_lines) {
       "topictable-topic-plain"
@@ -576,32 +1054,42 @@
       "topictable-topic-line.with(id, claim: claim)"
     } else {
       "topictable-topic-line.with(id)"
-    }
+    },
+    if (columns) c("starts: starts", "mark: topictable-topic-mark.with(id)", if (keep) "plan: plan")
   )
   # The table is named by the location of its context where its topic
-  # cells or its marked heading lines need the name. A table that asks has
-  # a mark to ask room for, on a topic column or a heading line, so it is
-  # named too.
+  # cells or its marked heading lines need the name. A table that asks or
+  # shows topic columns needs `size.width` from `layout` for width and
+  # keep-together checks. Every topic table is wrapped in
+  # `topictable-topic-guard` so placing one inside a cell of another stops
+  # compilation.
   named <- columns || marked_lines
-  around <- if (asks) {
-    c("#layout(size => context {", "})")
+  measures <- asks || columns
+  around <- if (measures) {
+    c("#topictable-topic-guard(layout(size => context {", "}))")
   } else if (named) {
-    c("#context {", "}")
+    c("#topictable-topic-guard(context {", "})")
   } else {
-    c("#{", "}")
+    c("#topictable-topic-guard({", "})")
   }
   c(
     around[[1]],
+    if (named) "  let id = here()",
+    if (columns) sprintf("  let starts = topictable-topic-starts(id, %d)", rows),
+    # The room is claimed only where the claimed table fits, with no slack
+    # either way: a fraction of a point short, Typst narrows the column and
+    # the marks no longer fit it; and a captioned figure measures its body at
+    # the full width, then lays it out again at exactly the measured width.
     if (asks) {
       c(
         "  let claim = topictable-topic-width(topictable-topic-table(",
         sprintf("    %d,", form),
         paste0("    ", measured, ","),
-        "  )) + 0.01pt <= size.width"
+        "  )) <= size.width"
       )
     },
-    if (named) "  let id = here()",
-    if (columns) sprintf("  let starts = topictable-topic-starts(id, %d)", rows),
+    if (columns) sprintf("  let cols = topictable-topic-narrow(%d, size.width, %s, %s)", form, plan_args$head, plan_args$line),
+    if (keep) sprintf("  let plan = topictable-topic-plan(%d, size.width, cols, %s)", form, plan_args$line),
     .typst_topic_record(as.character(form), asked, caption),
     "  topictable-topic-table(",
     sprintf("    %d,", form),
@@ -709,14 +1197,7 @@
     "  let tall = measure(width: avail, probe).height",
     "  let (width, height) = if page.flipped { (page.height, page.width) } else { (page.width, page.height) }",
     "  if height == auto { return tall < 100000000pt }",
-    "  let margins = 0pt",
-    "  for side in (\"top\", \"bottom\") {",
-    "    let margin = page.margin",
-    "    if type(margin) == dictionary { margin = margin.at(side, default: auto) }",
-    "    if margin == auto { margin = 2.5 / 21 * if width == auto { height } else { calc.min(width, height) } }",
-    "    let margin = 0% + margin",
-    "    margins += margin.ratio * height + margin.length.to-absolute()",
-    "  }",
+    "  let margins = topictable-topic-margin(\"top\", width, height) + topictable-topic-margin(\"bottom\", width, height)",
     "  tall <= height - margins + 0.01pt",
     "}",
     "#let topictable-topic-fitting(avail) = {",
@@ -737,10 +1218,13 @@
 # @param caption The table's caption, or `NULL`.
 # @returns A character vector of Typst source lines.
 # @keywords internal
-.typst_topic_auto_call <- function(marked_lines, asks, rows, caption = NULL) {
+.typst_topic_auto_call <- function(marked_lines, asks, rows, caption = NULL, topic_keep = TRUE) {
+  plan_args <- .typst_topic_plan_args(marked_lines, asks)
   c(
-    "#layout(size => context {",
+    "#topictable-topic-guard(layout(size => context {",
     "  let form = topictable-topic-fitting(size.width)",
+    "  let id = here()",
+    sprintf("  let starts = topictable-topic-starts(id, %d)", rows),
     if (asks) {
       c(
         "  let claim = topictable-topic-width(topictable-topic-table(",
@@ -749,24 +1233,27 @@
         "    topictable-topic-plain,",
         "    topictable-topic-claim,",
         sprintf("    %s,", if (marked_lines) "topictable-topic-line-claim" else "topictable-topic-plain"),
-        "  )) + 0.01pt <= size.width"
+        "  )) <= size.width"
       )
     },
-    "  let id = here()",
-    sprintf("  let starts = topictable-topic-starts(id, %d)", rows),
+    sprintf("  let cols = topictable-topic-narrow(form, size.width, %s, %s)", plan_args$head, plan_args$line),
+    if (topic_keep) sprintf("  let plan = topictable-topic-plan(form, size.width, cols, %s)", plan_args$line),
     .typst_topic_record("form", "auto", caption),
     "  topictable-topic-table(",
     "    form,",
-    "    topictable-topic-first.with(id, form + 1),",
-    "    topictable-topic-more.with(id, starts, form + 1),",
+    "    topictable-topic-first,",
+    "    topictable-topic-more,",
     sprintf("    topictable-topic-head%s,", if (asks) ".with(claim: claim)" else ""),
     sprintf(
       "    %s,",
       if (!marked_lines) "topictable-topic-plain" else if (asks) "topictable-topic-line.with(id, claim: claim)" else "topictable-topic-line.with(id)"
     ),
+    "    starts: starts,",
+    "    mark: topictable-topic-mark.with(id),",
+    if (topic_keep) "    plan: plan,",
     "  )",
     if (marked_lines) .typst_topic_line_done(),
-    "})"
+    "}))"
   )
 }
 
@@ -1104,6 +1591,23 @@ resolve_typst_header_cols <- function(x, header_cols = NULL) {
   as.integer(header_cols)
 }
 
+# Resolve a single non-NA logical flag, returning `default` when `NULL`.
+#
+# @param value `NULL`, or a single `TRUE` or `FALSE`.
+# @param arg The argument name (used in the error message and error class).
+# @param default Logical value returned when `value` is `NULL`.
+# @returns `TRUE` or `FALSE`.
+# @keywords internal
+resolve_typst_flag <- function(value, arg, default = FALSE) {
+  if (is.null(value)) {
+    return(default)
+  }
+  if (!is.logical(value) || length(value) != 1 || is.na(value)) {
+    topictable_abort(sprintf("`%s` must be a single TRUE or FALSE.", arg), arg)
+  }
+  value
+}
+
 #' Resolve whether topic headers name their column
 #'
 #' @param topic_labels `NULL` (no), or the `topic_labels` argument: a single
@@ -1111,13 +1615,7 @@ resolve_typst_header_cols <- function(x, header_cols = NULL) {
 #' @returns `TRUE` or `FALSE`.
 #' @keywords internal
 resolve_typst_topic_labels <- function(topic_labels = NULL) {
-  if (is.null(topic_labels)) {
-    return(FALSE)
-  }
-  if (!is.logical(topic_labels) || length(topic_labels) != 1 || is.na(topic_labels)) {
-    topictable_abort("`topic_labels` must be a single TRUE or FALSE.", "topic_labels")
-  }
-  topic_labels
+  resolve_typst_flag(topic_labels, "topic_labels", default = FALSE)
 }
 
 #' Resolve whether horizontal rules separate topic groups
@@ -1127,13 +1625,17 @@ resolve_typst_topic_labels <- function(topic_labels = NULL) {
 #' @returns `TRUE` or `FALSE`.
 #' @keywords internal
 resolve_typst_topic_rules <- function(topic_rules = NULL) {
-  if (is.null(topic_rules)) {
-    return(FALSE)
-  }
-  if (!is.logical(topic_rules) || length(topic_rules) != 1 || is.na(topic_rules)) {
-    topictable_abort("`topic_rules` must be a single TRUE or FALSE.", "topic_rules")
-  }
-  topic_rules
+  resolve_typst_flag(topic_rules, "topic_rules", default = FALSE)
+}
+
+# Resolve whether topic groups that fit on one page are kept together
+# (`breakable: false`). Internal flag defaulting to `TRUE` when `NULL`.
+#
+# @param topic_keep `NULL` (on, `TRUE`), or a single `TRUE` or `FALSE`.
+# @returns `TRUE` or `FALSE`.
+# @keywords internal
+resolve_typst_topic_keep <- function(topic_keep = NULL) {
+  resolve_typst_flag(topic_keep, "topic_keep", default = TRUE)
 }
 
 #' Resolve where a table shows each of its topic columns
@@ -1328,13 +1830,17 @@ resolve_typst_caption <- function(caption = NULL) {
 #'
 #' * `"column"` (the default) keeps the topic column as a column, at the
 #'   left of the table and left-aligned, as LaTeX's TopicLongTable does. A
-#'   value is printed in the first row of its group, and in the first row of
-#'   each page (or page column) the group continues onto, and nowhere else.
-#'   The repeated value is followed by the continuation mark ("S001
-#'   (continued)") where the mark has room; see below. Where Typst has to
-#'   narrow a topic column, its values wrap, between words (a topic value
-#'   is not hyphenated), and each row of a group is as tall as the group's
-#'   wrapped value. A topic value is kept in one piece on one page. The
+#'   group's cell spans its rows (`table.cell(rowspan: n, ...)`) from the
+#'   group's first row down to its last row, splitting at page (or page
+#'   column) breaks so a new span starts at the top of each page the group
+#'   continues onto, showing the value followed by the continuation mark
+#'   ("S001 (continued)") where the mark has room; see below. An outer
+#'   topic's cell spans its inner groups. Where Typst has to narrow a topic
+#'   column, its values wrap, between words (a topic value is not
+#'   hyphenated), over the height of the group's spanning rows rather than
+#'   stretching a single row (when every column is a topic column, the
+#'   innermost topic column keeps one cell per row so every row has a
+#'   marker). A topic value is kept in one piece on one page. The
 #'   table is refused, with a Typst compile error that names the table (by
 #'   its caption) and the column, when a topic value is taller than a page
 #'   has room for, or when a topic column is narrower than the longest word
@@ -1444,9 +1950,9 @@ resolve_typst_caption <- function(caption = NULL) {
 #' is of (the location the table is written at) and the number of its
 #' `row`. So a document's own `query(metadata)` finds one such element for
 #' each row of each of these tables among its own metadata. A table reads
-#' only the elements of its own rows: a table in a page header, a table in
-#' a cell of another, the same table printed twice, and other metadata with
-#' that label do not change what it repeats.
+#' only the elements of its own rows: a table in a page header, the same
+#' table printed twice, and other metadata with that label do not change
+#' what it repeats.
 #'
 #' A heading line repeated at the top of a page finds out that it is a
 #' repeat from a Typst state (`"topictable-topic-line-shown"`), which holds
@@ -1456,12 +1962,18 @@ resolve_typst_caption <- function(caption = NULL) {
 #' between, such as a table with heading lines in the page header or
 #' footer, do not change which of a table's lines have the mark.
 #'
-#' Two places a table with topic columns can be written in have limits of
+#' Three places a table with topic columns can be written in have limits of
 #' their own:
 #'
-#' * In a cell of another table's column of automatic width, a table's
-#'   repeats have no mark: the cell has no width of its own for the table to
-#'   ask room for its marks in, so the table asks for none (see above).
+#' * Inside a cell of another topic table, a topic table is not supported
+#'   and stops Typst compilation with the error `"topictable: a topic table
+#'   cannot be placed inside a cell of another topic table"`. A plain Typst
+#'   table (without `topic_cols`) inside a topic table's cell, and a topic
+#'   table inside a plain table's cell, are allowed.
+#' * In a cell of a plain table's column of automatic width, a topic
+#'   table's repeats have no mark: the cell has no width of its own for the
+#'   table to ask room for its marks in, so the table asks for none (see
+#'   above).
 #' * In the page footer, a table with a topic column shown as a column is
 #'   refused as having a value too tall for the page: the room for a value
 #'   is measured from where its cell is down to the page's bottom margin,
@@ -1638,6 +2150,7 @@ topic_table <- function(x, topic_cols = character(0), caption = NULL,
       topic_layout = topic_layout,
       topic_continued = topic_continued,
       topic_rules = topic_rules,
+      topic_keep = TRUE,
       align = align,
       widths = widths,
       header_cols = header_cols,
@@ -1718,6 +2231,7 @@ knit_print.topic_table <- function(x, ...) {
   topic_layout <- tt$topic_layout
   topic_continued <- tt$topic_continued
   topic_rules <- tt$topic_rules
+  topic_keep <- resolve_typst_topic_keep(tt$topic_keep)
   align <- tt$align
   widths <- tt$widths
   header_cols <- tt$header_cols
@@ -1853,15 +2367,17 @@ knit_print.topic_table <- function(x, ...) {
     .typst_topic_shared_defs(topic_continued, topic_cols),
     if (any(can_column)) .typst_topic_column_defs(words, repeats, caption),
     if (marked_lines) .typst_topic_line_defs(),
-    if (asks || auto) .typst_topic_width_defs(),
+    if (asks || auto || any(can_column)) .typst_topic_width_defs(),
     .typst_topic_data(topic_heads, values, pieces, start, index, vapply(cells, .typst_array, character(1))),
     .typst_topic_builder(n_topic, tracks, align, header_cols, heads, topic_rules = topic_rules),
+    if (any(can_column)) .typst_topic_narrow_defs(),
+    if (any(can_column) && topic_keep) .typst_topic_keep_defs(n_topic, n_data),
     if (auto) .typst_topic_auto_defs(n_topic, last)
   )
   call <- if (auto) {
-    .typst_topic_auto_call(marked_lines, asks, n_row, caption)
+    .typst_topic_auto_call(marked_lines, asks, n_row, caption, topic_keep = topic_keep)
   } else {
-    .typst_topic_call(form, n_topic, marked_lines, asks, n_row, topic_layout, caption)
+    .typst_topic_call(form, n_topic, marked_lines, asks, n_row, topic_layout, caption, topic_keep = topic_keep)
   }
   # The words of each topic column's values as a heading line shows them.
   member$line_words <- vapply(
@@ -1880,6 +2396,7 @@ knit_print.topic_table <- function(x, ...) {
   member$last <- last
   member$marked_lines <- marked_lines
   member$asks <- asks
+  member$topic_keep <- topic_keep
   list(defs = defs, call = call, member = member)
 }
 

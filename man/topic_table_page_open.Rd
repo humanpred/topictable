@@ -95,8 +95,9 @@ All the tables take that same form.
 \item The last resort: the flipped page where there is one, with every
 topic column that can be in the heading line in it, and nothing
 refused: a column or a heading line too narrow for its words lets
-them run over, and a topic column that has to stay a column (a table
-whose every column is a topic column) shows its value in every row.
+them run over, and a topic column that has to stay a column is
+written with plain spanning cells and no checks or page-break
+repeats.
 }
 \item \code{"portrait"} or \code{"landscape"}: the tables are on a page of that
 orientation (the home page or the flipped page, whichever it is, where

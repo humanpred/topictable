@@ -4,7 +4,7 @@
 # call (`call`).
 typst_parts <- function(out) {
   heads <- which(startsWith(out, "#let topictable-topic-heads = "))
-  builder <- which(out == "#let topictable-topic-table(form, first, more, head, line) = {")
+  builder <- which(out == "#let topictable-topic-table(form, first, more, head, line, starts: (), mark: topictable-topic-plain, plan: none) = {")
   end <- which(out == "}")
   end <- end[end > builder][[1]]
   list(
@@ -30,12 +30,28 @@ test_that("what every table with topic columns has is exactly this", {
       "    columns: 1, inset: 0pt, table.header(table.cell(inset: 0pt)[]), table.cell(inset: 0pt, stack(..words)),",
       "  )).width",
       "}",
-      "#let topictable-topic-names = (\"Part\", \"Sub\\\"ject\\\\\",)"
+      "#let topictable-topic-names = (\"Part\", \"Sub\\\"ject\\\\\",)",
+      "#let topictable-topic-guard(body) = {",
+      "  [#metadata(none)<topictable-topic-nested>]",
+      "  show <topictable-topic-nested>: it => panic(\"topictable: a topic table cannot be placed inside a cell of another topic table\")",
+      "  body",
+      "}",
+      "#let topictable-topic-group-ends(rows, n-topic) = {",
+      "  let n = rows.len()",
+      "  let next-group = (n,) * n-topic",
+      "  let group-ends = (none,) * n",
+      "  for i in range(n).rev() {",
+      "    group-ends.at(i) = next-group",
+      "    let s = rows.at(i).at(0)",
+      "    for level in range(s - 1, n-topic) { next-group.at(level) = i }",
+      "  }",
+      "  group-ends",
+      "}"
     )
   )
   # No mark, and no other difference.
   expect_identical(.typst_topic_shared_defs("", "Part")[[1]], "#let topictable-topic-continued = []")
-  expect_identical(.typst_topic_shared_defs("", "Part")[2:10], .typst_topic_shared_defs("(continued)", "Part")[2:10])
+  expect_identical(.typst_topic_shared_defs("", "Part")[c(2:10, 12:27)], .typst_topic_shared_defs("(continued)", "Part")[c(2:10, 12:27)])
   expect_identical(.typst_topic_shared_defs("", "Part")[[11]], "#let topictable-topic-names = (\"Part\",)")
 })
 
@@ -53,6 +69,16 @@ test_that("the Typst functions of a topic column shown as a column are exactly t
       "  (),",
       ")",
       "#let topictable-topic-row(id, row) = [#metadata((table: id, row: row))<topictable-topic-row>]",
+      "#let topictable-topic-mark(id, row, cell) = {",
+      "  let marker = place(top + left, topictable-topic-row(id, row))",
+      "  if cell.func() == table.cell {",
+      "    let fields = cell.fields()",
+      "    let body = fields.remove(\"body\")",
+      "    table.cell(marker + body, ..fields)",
+      "  } else {",
+      "    marker + cell",
+      "  }",
+      "}",
       "#let topictable-topic-starts(id, rows) = {",
       "  let places = (none,) * rows",
       "  for marker in query(selector(<topictable-topic-row>).after(here())) {",
@@ -66,17 +92,29 @@ test_that("the Typst functions of a topic column shown as a column are exactly t
       "    place != none and (above == none or place.page != above.page or place.y < above.y or place.x != above.x)",
       "  })",
       "}",
+      "#let topictable-topic-margin(side, width, height) = {",
+      "  let margin = page.margin",
+      "  if type(margin) == dictionary {",
+      "    let axis = if side in (\"left\", \"right\") { \"x\" } else { \"y\" }",
+      "    let other = if side == \"left\" { \"inside\" } else if side == \"right\" { \"outside\" } else { none }",
+      "    let fallback = margin.at(axis, default: margin.at(\"rest\", default: auto))",
+      "    margin = margin.at(side, default: if other == none { fallback } else { margin.at(other, default: fallback) })",
+      "  }",
+      "  if margin == auto {",
+      "    let known = (width, height).filter(d => d != auto)",
+      "    margin = if known.len() == 0 { 0pt } else { 2.5 / 21 * calc.min(..known) }",
+      "  }",
+      "  let margin = 0% + margin",
+      "  let of = if side in (\"left\", \"right\") { width } else { height }",
+      "  margin.ratio * (if of == auto { 0pt } else { of }) + margin.length.to-absolute()",
+      "}",
       "#let topictable-topic-fits(level, body) = place(top + left, layout(size => context {",
       "  let (width, height) = if page.flipped { (page.height, page.width) } else { (page.width, page.height) }",
       "  if height != auto {",
-      "    let margin = page.margin",
-      "    if type(margin) == dictionary { margin = margin.at(\"bottom\", default: auto) }",
-      "    if margin == auto { margin = 2.5 / 21 * if width == auto { height } else { calc.min(width, height) } }",
-      "    let margin = 0% + margin",
       "    let inset = table.inset",
       "    if type(inset) == dictionary { inset = inset.at(\"bottom\", default: inset.at(\"y\", default: inset.at(\"rest\", default: 0pt))) }",
       "    if type(inset) not in (length, relative, ratio) { inset = 0pt }",
-      "    let room = (height - margin.ratio * height - margin.length.to-absolute() - (0% + inset).length.to-absolute()",
+      "    let room = (height - topictable-topic-margin(\"bottom\", width, height) - (0% + inset).length.to-absolute()",
       "      - here().position().y)",
       "    let needed = measure(width: size.width, body).height",
       "    assert(needed <= room + 0.01pt, message: \"topictable: \" + topictable-topic-where + \"a value of the topic column \"",
@@ -89,34 +127,20 @@ test_that("the Typst functions of a topic column shown as a column are exactly t
       "  width: measure(stack(..topictable-topic-repeats.at(level - 1).map(value => value + topictable-topic-continued))).width,",
       "  height: 0pt,",
       "))",
-      "#let topictable-topic-narrow(level) = place(top + left, layout(size => {",
-      "  let needed = topictable-topic-word-width(topictable-topic-words.at(level - 1), cell: true)",
-      "  assert(needed <= size.width + 0.01pt, message: \"topictable: \" + topictable-topic-where + \"the topic column \"",
-      "    + repr(topictable-topic-names.at(level - 1)) + \" is narrower than the longest word of its values, which needs \"",
-      "    + repr(needed) + \" \" + if size.width > 0pt { \"of \" + repr(size.width) } else {",
-      "      \"where the other columns already take the table's whole width\"",
-      "    } + \". Shorten it, give the table more width, or put topic columns in the heading line (the\"",
-      "    + \" topic_layout argument).\")",
-      "}))",
       "#let topictable-topic-head(level, body, claim: false) = if claim { topictable-topic-claim(level, body) } else { body }",
-      "#let topictable-topic-first(id, marked, row, level, body) = block(breakable: false, {",
+      "#let topictable-topic-first(row, level, body) = block(breakable: false, {",
       "  set text(hyphenate: false)",
-      "  if row == 1 { topictable-topic-narrow(level) }",
       "  topictable-topic-fits(level, body)",
-      "  if level == marked { topictable-topic-row(id, row) }",
       "  body",
       "})",
-      "#let topictable-topic-more(id, starts, marked, row, level, body) = block(breakable: false, {",
+      "#let topictable-topic-more(row, level, body, flow: true) = block(breakable: false, {",
       "  set text(hyphenate: false)",
-      "  if starts.at(row - 1, default: false) {",
-      "    place(top + left, pdf.artifact(layout(size => {",
-      "      body",
-      "      if topictable-topic-room(size.width, body, topictable-topic-continued) { topictable-topic-continued }",
-      "    })))",
-      "    topictable-topic-fits(level, body)",
-      "  }",
-      "  if level == marked { topictable-topic-row(id, row) }",
-      "  hide(body)",
+      "  place(top + left, pdf.artifact(layout(size => {",
+      "    body",
+      "    if topictable-topic-room(size.width, body, topictable-topic-continued) { topictable-topic-continued }",
+      "  })))",
+      "  topictable-topic-fits(level, body)",
+      "  if flow { hide(body) }",
       "})"
     )
   )
@@ -126,6 +150,63 @@ test_that("the Typst functions of a topic column shown as a column are exactly t
   expect_identical(named[[1]], "#let topictable-topic-where = \"in the table \\\"Listing \\\"one\\\"\\\", \"")
   expect_identical(plain[[1]], "#let topictable-topic-where = \"\"")
   expect_identical(named[-1], plain[-1])
+})
+
+test_that("the table-level narrow-column check checks column-level topic columns in column order", {
+  expect_identical(
+    .typst_topic_narrow_defs(),
+    c(
+      "#let topictable-topic-narrow(form, avail, head, line) = {",
+      "  let n-topic = topictable-topic-names.len()",
+      "  if form >= n-topic { return none }",
+      "  let whole = topictable-topic-table(",
+      "    form, topictable-topic-plain, topictable-topic-plain, head, line,",
+      "  )",
+      "  let count = if type(whole.columns) == int { whole.columns } else { whole.columns.len() }",
+      "  let cells = topictable-topic-cells(whole)",
+      "  let probe(col) = {",
+      "    let row = range(count).map(c => table.cell(inset: 0pt, if c == col { layout(s => block(width: 0pt, height: s.width)) } else { [] }))",
+      "    if cells != none {",
+      "      table(",
+      "        columns: whole.columns,",
+      "        ..cells.head,",
+      "        ..if cells.lines.len() > 0 { (table.cell(colspan: count, block(height: 0pt, stack(..cells.lines))),) },",
+      "        ..cells.columns.map(c => block(height: 0pt, stack(..c))),",
+      "        ..row,",
+      "      )",
+      "    } else {",
+      "      table(columns: whole.columns, ..whole.children, ..row)",
+      "    }",
+      "  }",
+      "  let base = measure(width: avail, probe(-1)).height",
+      "  let col-widths = range(count).map(c => calc.max(0pt, measure(width: avail, probe(c)).height - base))",
+      "  let zero-row = range(count).map(_ => table.cell(inset: 0pt)[])",
+      "  for level in range(form, n-topic) {",
+      "    let col = level - form",
+      "    let _ = measure(width: avail, table(",
+      "      columns: col-widths,",
+      "      table.header(..zero-row),",
+      "      ..if form > 0 { (table.cell(colspan: count, inset: 0pt)[],) },",
+      "      ..range(count).map(c => if c == col {",
+      "        set text(hyphenate: false)",
+      "        layout(size => {",
+      "          let needed = topictable-topic-word-width(topictable-topic-words.at(level), cell: true)",
+      "          assert(needed <= size.width + 0.01pt, message: \"topictable: \" + topictable-topic-where + \"the topic column \"",
+      "            + repr(topictable-topic-names.at(level)) + \" is narrower than the longest word of its values, which needs \"",
+      "            + repr(needed) + \" \" + if size.width > 0pt { \"of \" + repr(size.width) } else {",
+      "              \"where the other columns already take the table's whole width\"",
+      "            } + \". Shorten it, give the table more width, or put topic columns in the heading line (the\"",
+      "            + \" topic_layout argument).\")",
+      "        })",
+      "      } else {",
+      "        table.cell(inset: 0pt)[]",
+      "      }),",
+      "    ))",
+      "  }",
+      "  (whole: whole, cells: cells, col-widths: col-widths)",
+      "}"
+    )
+  )
 })
 
 test_that("the Typst functions of the heading line's mark are exactly these", {
@@ -170,6 +251,7 @@ test_that("the Typst functions that measure a table's width from its cells are e
       "  let head = ()",
       "  let columns = range(count).map(column => ())",
       "  let lines = ()",
+      "  let busy = (0,) * count",
       "  let column = 0",
       "  for child in whole.children {",
       "    let header = child.func() == table.header",
@@ -180,10 +262,15 @@ test_that("the Typst functions that measure a table's width from its cells are e
       "    for cell in if header { child.children } else { (child,) } {",
       "      if cell.func() in (table.hline, table.vline) { continue }",
       "      let fields = if cell.func() == table.cell { cell.fields().keys() } else { (\"body\",) }",
-      "      if fields == (\"body\",) {",
+      "      if not header and fields.all(field => field in (\"body\", \"rowspan\", \"breakable\")) {",
+      "        while busy.at(column) > 0 {",
+      "          busy.at(column) -= 1",
+      "          column = calc.rem(column + 1, count)",
+      "        }",
       "        columns.at(column).push(if cell.func() == table.cell { cell.body } else { cell })",
+      "        busy.at(column) = cell.at(\"rowspan\", default: 1) - 1",
       "        column = calc.rem(column + 1, count)",
-      "      } else if (cell.at(\"colspan\", default: 1) == count",
+      "      } else if (header and cell.at(\"colspan\", default: 1) == count",
       "        and fields.all(field => field in (\"body\", \"colspan\", \"align\"))) {",
       "        lines.push(cell.body)",
       "      } else {",
@@ -213,7 +300,17 @@ test_that("the function that builds a table in a form is written with the table'
   expect_identical(
     .typst_topic_builder(2L, "(3cm, auto, 2fr,)", c("left", "center", "right"), 1L, c("[*Parameter*]", "[*n*]", "[*Value*]")),
     c(
-      "#let topictable-topic-table(form, first, more, head, line) = {",
+      "#let topictable-topic-table(form, first, more, head, line, starts: (), mark: topictable-topic-plain, plan: none) = {",
+      "  let n = topictable-topic-rows.len()",
+      "  let group-ends = topictable-topic-group-ends(topictable-topic-rows, 2)",
+      "  let next-start = (n,) * n",
+      "  let next-p = n",
+      "  for i in range(n).rev() {",
+      "    next-start.at(i) = next-p",
+      "    if starts.at(i, default: false) { next-p = i }",
+      "  }",
+      "  let mid-at = (-1,) * 2",
+      "  let tail-at = (-1,) * 2",
       "  let cells = ()",
       "  let group = 0",
       "  for (number, row) in topictable-topic-rows.enumerate(start: 1) {",
@@ -224,11 +321,86 @@ test_that("the function that builds a table in a form is written with the table'
       "        range(form).map(level => topictable-topic-pieces.at(level).at(topics.at(level))).join([, ]),",
       "      )))))",
       "    }",
+      "    let i = number - 1",
+      "    let page-start = starts.at(i, default: false)",
       "    for level in range(form, 2) {",
-      "      let value = topictable-topic-values.at(level).at(topics.at(level))",
-      "      cells.push(if start <= level + 1 { first(number, level + 1, value) } else { more(number, level + 1, value) })",
+      "      let g-end = group-ends.at(i).at(level)",
+      "      let ns = next-start.at(i)",
+      "      if start <= level + 1 {",
+      "        mid-at.at(level) = -1",
+      "        let value = topictable-topic-values.at(level).at(topics.at(level))",
+      "        let body = first(number, level + 1, value)",
+      "        let keep-group = plan != none and plan.fits.at(level).at(i)",
+      "        let h-end = if plan != none { plan.head-ends.at(level).at(i) }",
+      "        let t-start = if plan != none { plan.tail-starts.at(level).at(i) }",
+      "        tail-at.at(level) = if not keep-group and t-start != none { t-start } else { -1 }",
+      "        if keep-group {",
+      "          let span = calc.min(g-end, ns) - i",
+      "          cells.push(if span > 1 { table.cell(rowspan: span, breakable: false, body) } else { body })",
+      "        } else if h-end != none {",
+      "          let span-end = calc.min(h-end, ns)",
+      "          let span = span-end - i",
+      "          let cont = span-end == h-end and not starts.at(h-end, default: false)",
+      "          if cont and h-end != tail-at.at(level) { mid-at.at(level) = h-end }",
+      "          cells.push(if cont {",
+      "            table.cell(rowspan: span, breakable: false, stroke: (bottom: none), body)",
+      "          } else if span > 1 {",
+      "            table.cell(rowspan: span, breakable: false, body)",
+      "          } else {",
+      "            body",
+      "          })",
+      "        } else if t-start != none {",
+      "          let span-end = calc.min(t-start, ns)",
+      "          let span = span-end - i",
+      "          let cont = span-end == t-start and not starts.at(t-start, default: false)",
+      "          cells.push(if cont {",
+      "            table.cell(rowspan: span, breakable: true, stroke: (bottom: none), body)",
+      "          } else if span > 1 {",
+      "            table.cell(rowspan: span, breakable: true, body)",
+      "          } else {",
+      "            body",
+      "          })",
+      "        } else {",
+      "          let span = calc.min(g-end, ns) - i",
+      "          cells.push(if span > 1 { table.cell(rowspan: span, breakable: true, body) } else { body })",
+      "        }",
+      "      } else if page-start {",
+      "        mid-at.at(level) = -1",
+      "        let value = topictable-topic-values.at(level).at(topics.at(level))",
+      "        let ts = tail-at.at(level)",
+      "        let piece-end = calc.min(g-end, ns)",
+      "        let piece-span = piece-end - i",
+      "        let in-flow = plan == none or plan.cum-h.at(piece-end) - plan.cum-h.at(i) + (piece-span - 1) * plan.gutter < plan.val-h.at(level).at(topics.at(level)) + 0.01pt",
+      "        let body = if in-flow { more(number, level + 1, value) } else { more(number, level + 1, value, flow: false) }",
+      "        if ts == i {",
+      "          tail-at.at(level) = -1",
+      "          cells.push(if piece-span > 1 { table.cell(rowspan: piece-span, breakable: false, body) } else { body })",
+      "        } else if ts > i and ts < piece-end {",
+      "          cells.push(table.cell(rowspan: ts - i, breakable: true, stroke: (bottom: none), body))",
+      "        } else {",
+      "          cells.push(if piece-span > 1 { table.cell(rowspan: piece-span, breakable: true, body) } else { body })",
+      "        }",
+      "      } else if i == tail-at.at(level) {",
+      "        mid-at.at(level) = -1",
+      "        tail-at.at(level) = -1",
+      "        let span = calc.min(g-end, ns) - i",
+      "        cells.push(table.cell(rowspan: span, breakable: false, stroke: (top: none), []))",
+      "      } else if i == mid-at.at(level) {",
+      "        mid-at.at(level) = -1",
+      "        let ts = tail-at.at(level)",
+      "        let lim = if ts > i { calc.min(ts, ns) } else { calc.min(g-end, ns) }",
+      "        let span = lim - i",
+      "        let cont = ts > i and lim == ts and not starts.at(ts, default: false)",
+      "        cells.push(if cont {",
+      "          table.cell(rowspan: span, breakable: true, stroke: (top: none, bottom: none), [])",
+      "        } else {",
+      "          table.cell(rowspan: span, breakable: true, stroke: (top: none), [])",
+      "        })",
+      "      }",
       "    }",
-      "    for cell in data { cells.push(cell) }",
+      "    for (j, cell) in data.enumerate() {",
+      "      cells.push(if j == 0 and form < 2 { mark(number, cell) } else { cell })",
+      "    }",
       "  }",
       "  table(",
       "    columns: (auto,) * (2 - form) + (3cm, auto, 2fr,),",
@@ -252,12 +424,16 @@ test_that("the function that builds a table in a form is written with the table'
     .typst_topic_builder(2L, "(3cm, auto, 2fr,)", c("left", "center", "right"), 0L, c("[*Parameter*]", "[*n*]", "[*Value*]")),
     with_rule[with_rule != "    table.vline(x: 3 - form),"]
   )
-  # Every column a topic column: no data track, alignment or header cell.
+  # Every column a topic column: no data track, alignment or header cell;
+  # the innermost topic column keeps one cell per row to carry the marker.
   only_topics <- .typst_topic_builder(2L, "(auto,) * 0", character(0), 0L, character(0))
   expect_identical(
-    only_topics[c(8, 18:25)],
+    only_topics[c(18, 99:101, 103:110)],
     c(
       "      cells.push(table.header(level: 2, table.cell(colspan: 2 - form, align: left, line(group, strong(",
+      "    let inner = topictable-topic-values.at(1).at(topics.at(1))",
+      "    let body = if start <= 2 { first(number, 2, inner) } else if page-start { more(number, 2, inner) } else { [] }",
+      "    cells.push(mark(number, body))",
       "  table(",
       "    columns: (auto,) * (2 - form) + (auto,) * 0,",
       "    align: (left,) * (2 - form) + (),",
@@ -281,46 +457,18 @@ test_that("the builder emits horizontal rules between topic groups only when top
     ),
     without
   )
+  with_rules <- .typst_topic_builder(
+    2L, "(3cm, auto, 2fr,)", c("left", "center", "right"), 1L, c("[*Parameter*]", "[*n*]", "[*Value*]"),
+    topic_rules = TRUE
+  )
   expect_identical(
-    .typst_topic_builder(
-      2L, "(3cm, auto, 2fr,)", c("left", "center", "right"), 1L, c("[*Parameter*]", "[*n*]", "[*Value*]"),
-      topic_rules = TRUE
-    ),
+    with_rules,
     c(
-      "#let topictable-topic-table(form, first, more, head, line) = {",
-      "  let cells = ()",
-      "  let group = 0",
-      "  for (number, row) in topictable-topic-rows.enumerate(start: 1) {",
-      "    let (start, topics, data) = row",
+      without[1:15],
       "    if number > 1 and start <= 2 {",
-      "      cells.push(if start <= form { table.hline() } else { table.hline(start: start - 1 - form) })",
+      "      cells.push(if start <= form { table.hline(y: number + group) } else { table.hline(y: number + group, start: start - 1 - form) })",
       "    }",
-      "    if start <= form {",
-      "      group += 1",
-      "      cells.push(table.header(level: 2, table.cell(colspan: 5 - form, align: left, line(group, strong(",
-      "        range(form).map(level => topictable-topic-pieces.at(level).at(topics.at(level))).join([, ]),",
-      "      )))))",
-      "    }",
-      "    for level in range(form, 2) {",
-      "      let value = topictable-topic-values.at(level).at(topics.at(level))",
-      "      cells.push(if start <= level + 1 { first(number, level + 1, value) } else { more(number, level + 1, value) })",
-      "    }",
-      "    for cell in data { cells.push(cell) }",
-      "  }",
-      "  table(",
-      "    columns: (auto,) * (2 - form) + (3cm, auto, 2fr,),",
-      "    align: (left,) * (2 - form) + (left, center, right,),",
-      "    table.vline(x: 3 - form),",
-      "    table.header(",
-      "      repeat: true,",
-      "      ..range(form, 2).map(level => head(level + 1, topictable-topic-heads.at(level))),",
-      "      [*Parameter*], [*n*], [*Value*],",
-      "      table.hline(),",
-      "    ),",
-      "    ..cells,",
-      "    table.hline(),",
-      "  )",
-      "}"
+      without[16:length(without)]
     )
   )
   d <- data.frame(
@@ -352,49 +500,82 @@ test_that("the builder emits horizontal rules between topic groups only when top
 test_that("the call of a table tells it its rows, measures it for its marks, and says which form it has", {
   # Topic columns and a heading line, with a mark, in a table that asks for
   # room: measured with the functions that only ask for the room, then told
-  # which rows start a page and written with the real ones.
+  # which rows start a page, planned for keep-together, and written with the
+  # real ones.
   expect_identical(
     .typst_topic_call(1L, 3L, marked_lines = TRUE, asks = TRUE, rows = 12L, asked = c("header", "column", "column"), caption = "Listing 1"),
     c(
-      "#layout(size => context {",
+      "#topictable-topic-guard(layout(size => context {",
+      "  let id = here()",
+      "  let starts = topictable-topic-starts(id, 12)",
       "  let claim = topictable-topic-width(topictable-topic-table(",
       "    1,",
       "    topictable-topic-plain,",
       "    topictable-topic-plain,",
       "    topictable-topic-claim,",
       "    topictable-topic-line-claim,",
-      "  )) + 0.01pt <= size.width",
-      "  let id = here()",
-      "  let starts = topictable-topic-starts(id, 12)",
+      "  )) <= size.width",
+      "  let cols = topictable-topic-narrow(1, size.width, topictable-topic-head.with(claim: claim), if claim { topictable-topic-line-claim } else { topictable-topic-plain })",
+      "  let plan = topictable-topic-plan(1, size.width, cols, if claim { topictable-topic-line-claim } else { topictable-topic-plain })",
       "  [#metadata((caption: \"Listing 1\", asked: (\"header\", \"column\", \"column\",), heading: topictable-topic-names.slice(0, 1), columns: topictable-topic-names.slice(1)))<topictable-topic-form>]",
       "  topictable-topic-table(",
       "    1,",
-      "    topictable-topic-first.with(id, 2),",
-      "    topictable-topic-more.with(id, starts, 2),",
+      "    topictable-topic-first,",
+      "    topictable-topic-more,",
       "    topictable-topic-head.with(claim: claim),",
       "    topictable-topic-line.with(id, claim: claim),",
+      "    starts: starts,",
+      "    mark: topictable-topic-mark.with(id),",
+      "    plan: plan,",
       "  )",
       "  topictable-topic-line-shown.update(shown => shown.filter(entry => entry.first() != id))",
-      "})"
+      "}))"
     )
   )
-  # Every topic column a column, in a table that asks for no room: only
-  # told its rows. A heading line there is none of has no function.
+  # Every topic column a column, in a table that asks for no room: needs
+  # layout(size => ...) for the narrow-column check and keep-together planning.
   expect_identical(
     .typst_topic_call(0L, 2L, marked_lines = TRUE, asks = FALSE, rows = 7L, asked = c("column", "column")),
     c(
-      "#context {",
+      "#topictable-topic-guard(layout(size => context {",
       "  let id = here()",
       "  let starts = topictable-topic-starts(id, 7)",
+      "  let cols = topictable-topic-narrow(0, size.width, topictable-topic-head, topictable-topic-plain)",
+      "  let plan = topictable-topic-plan(0, size.width, cols, topictable-topic-plain)",
       "  [#metadata((caption: none, asked: (\"column\", \"column\",), heading: topictable-topic-names.slice(0, 0), columns: topictable-topic-names.slice(0)))<topictable-topic-form>]",
       "  topictable-topic-table(",
       "    0,",
-      "    topictable-topic-first.with(id, 1),",
-      "    topictable-topic-more.with(id, starts, 1),",
+      "    topictable-topic-first,",
+      "    topictable-topic-more,",
       "    topictable-topic-head,",
       "    topictable-topic-plain,",
+      "    starts: starts,",
+      "    mark: topictable-topic-mark.with(id),",
+      "    plan: plan,",
       "  )",
-      "}"
+      "}))"
+    )
+  )
+  # With topic_keep = FALSE, the narrow-column check still runs in layout,
+  # while no keep-together plan is computed or passed.
+  expect_identical(
+    .typst_topic_call(0L, 2L, marked_lines = TRUE, asks = FALSE, rows = 7L, asked = c("column", "column"), topic_keep = FALSE),
+    c(
+      "#topictable-topic-guard(layout(size => context {",
+      "  let id = here()",
+      "  let starts = topictable-topic-starts(id, 7)",
+      "  let cols = topictable-topic-narrow(0, size.width, topictable-topic-head, topictable-topic-plain)",
+      "  [#metadata((caption: none, asked: (\"column\", \"column\",), heading: topictable-topic-names.slice(0, 0), columns: topictable-topic-names.slice(0)))<topictable-topic-form>]",
+      "  topictable-topic-table(",
+      "    0,",
+      "    topictable-topic-first,",
+      "    topictable-topic-more,",
+      "    topictable-topic-head,",
+      "    topictable-topic-plain,",
+      "    starts: starts,",
+      "    mark: topictable-topic-mark.with(id),",
+      "  )",
+      "}))"
     )
   )
   # Every topic column in the heading line: no rows to be told about. The
@@ -402,15 +583,15 @@ test_that("the call of a table tells it its rows, measures it for its marks, and
   expect_identical(
     .typst_topic_call(2L, 2L, marked_lines = TRUE, asks = TRUE, rows = 7L, asked = c("header", "header")),
     c(
-      "#layout(size => context {",
+      "#topictable-topic-guard(layout(size => context {",
+      "  let id = here()",
       "  let claim = topictable-topic-width(topictable-topic-table(",
       "    2,",
       "    topictable-topic-plain,",
       "    topictable-topic-plain,",
       "    topictable-topic-plain,",
       "    topictable-topic-line-claim,",
-      "  )) + 0.01pt <= size.width",
-      "  let id = here()",
+      "  )) <= size.width",
       "  [#metadata((caption: none, asked: (\"header\", \"header\",), heading: topictable-topic-names.slice(0, 2), columns: topictable-topic-names.slice(2)))<topictable-topic-form>]",
       "  topictable-topic-table(",
       "    2,",
@@ -420,14 +601,14 @@ test_that("the call of a table tells it its rows, measures it for its marks, and
       "    topictable-topic-line.with(id, claim: claim),",
       "  )",
       "  topictable-topic-line-shown.update(shown => shown.filter(entry => entry.first() != id))",
-      "})"
+      "}))"
     )
   )
   # And without a mark, or without asking: the table as it is.
   expect_identical(
     .typst_topic_call(2L, 2L, marked_lines = FALSE, asks = FALSE, rows = 7L, asked = c("header", "header")),
     c(
-      "#{",
+      "#topictable-topic-guard({",
       "  [#metadata((caption: none, asked: (\"header\", \"header\",), heading: topictable-topic-names.slice(0, 2), columns: topictable-topic-names.slice(2)))<topictable-topic-form>]",
       "  topictable-topic-table(",
       "    2,",
@@ -436,13 +617,13 @@ test_that("the call of a table tells it its rows, measures it for its marks, and
       "    topictable-topic-plain,",
       "    topictable-topic-plain,",
       "  )",
-      "}"
+      "})"
     )
   )
   expect_identical(
     .typst_topic_call(2L, 2L, marked_lines = TRUE, asks = FALSE, rows = 7L, asked = c("header", "header")),
     c(
-      "#context {",
+      "#topictable-topic-guard(context {",
       "  let id = here()",
       "  [#metadata((caption: none, asked: (\"header\", \"header\",), heading: topictable-topic-names.slice(0, 2), columns: topictable-topic-names.slice(2)))<topictable-topic-form>]",
       "  topictable-topic-table(",
@@ -453,7 +634,7 @@ test_that("the call of a table tells it its rows, measures it for its marks, and
       "    topictable-topic-line.with(id),",
       "  )",
       "  topictable-topic-line-shown.update(shown => shown.filter(entry => entry.first() != id))",
-      "}"
+      "})"
     )
   )
 })
@@ -628,7 +809,11 @@ test_that("topic_table writes a table with topic columns as its functions, its d
   expect_identical(parts$builder, .typst_topic_builder(2L, "(auto,) * 2", c("right", "right"), 0L, c("[*time*]", "[*value*]")))
   expect_identical(
     parts$call,
-    .typst_topic_call(0L, 2L, marked_lines = FALSE, asks = TRUE, rows = 5L, asked = c("column", "column"))
+    c(
+      .typst_topic_narrow_defs(),
+      .typst_topic_keep_defs(2L, 2L),
+      .typst_topic_call(0L, 2L, marked_lines = FALSE, asks = TRUE, rows = 5L, asked = c("column", "column"))
+    )
   )
   # "column" is the default layout, and it does not read the topic labels:
   # the column header names each topic column.
@@ -639,14 +824,18 @@ test_that("topic_table writes a table with topic columns as its functions, its d
 })
 
 test_that("topic_table writes the column topic layout for one row, no rows, a missing value, and only topic columns", {
-  # One row: no cell can be repeated, so the table asks for no room.
+  # One row: no cell can be repeated, so the table asks for no room (width
+  # defs are still emitted for `topictable-topic-cells` used by the plan).
   one <- typst_parts(typst_block_lines(topic_table(data.frame(subject = "S1", value = 1), topic_cols = "subject")))
   expect_identical(
     one$defs,
-    c(.typst_topic_shared_defs("(continued)", "subject"), .typst_topic_column_defs("([S1],)", "()"))
+    c(.typst_topic_shared_defs("(continued)", "subject"), .typst_topic_column_defs("([S1],)", "()"), .typst_topic_width_defs())
   )
   expect_identical(one$data[c(3, 9)], c("  ([S1],),", "  (1, (0,), ([1],)),"))
-  expect_identical(one$call, .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = FALSE, rows = 1L, asked = "column"))
+  expect_identical(
+    one$call,
+    c(.typst_topic_narrow_defs(), .typst_topic_keep_defs(1L, 1L), .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = FALSE, rows = 1L, asked = "column"))
+  )
   # Without rows there is no group to show, so the table is a plain one.
   none <- typst_block_lines(topic_table(data.frame(subject = character(0), value = numeric(0)), topic_cols = "subject"))
   expect_identical(
@@ -669,12 +858,12 @@ test_that("topic_table writes the column topic layout for one row, no rows, a mi
   ))
   expect_identical(
     missing_value$defs,
-    c(.typst_topic_shared_defs("(continued)", "subject"), .typst_topic_column_defs("()", "()"))
+    c(.typst_topic_shared_defs("(continued)", "subject"), .typst_topic_column_defs("()", "()"), .typst_topic_width_defs())
   )
   expect_identical(missing_value$data[c(3, 9:10)], c("  ([],),", "  (1, (0,), ([1],)),", "  (2, (0,), ([2],)),"))
   expect_identical(
     missing_value$call,
-    .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = FALSE, rows = 2L, asked = "column")
+    c(.typst_topic_narrow_defs(), .typst_topic_keep_defs(1L, 1L), .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = FALSE, rows = 2L, asked = "column"))
   )
   # Every column a topic column: rows without data cells.
   only_topics <- typst_parts(typst_block_lines(
@@ -684,7 +873,7 @@ test_that("topic_table writes the column topic layout for one row, no rows, a mi
   expect_identical(only_topics$builder, .typst_topic_builder(2L, "(auto,) * 0", character(0), 0L, character(0)))
   expect_identical(
     only_topics$call,
-    .typst_topic_call(0L, 2L, marked_lines = FALSE, asks = TRUE, rows = 2L, asked = c("column", "column"))
+    c(.typst_topic_narrow_defs(), .typst_topic_keep_defs(2L, 0L), .typst_topic_call(0L, 2L, marked_lines = FALSE, asks = TRUE, rows = 2L, asked = c("column", "column")))
   )
 })
 
@@ -702,38 +891,64 @@ test_that("topic_table marks a repeated value in a topic column: by default, wit
       .typst_topic_width_defs()
     )
   )
-  expect_identical(parts$call, .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = TRUE, rows = 3L, asked = "column"))
+  expect_identical(
+    parts$call,
+    c(.typst_topic_narrow_defs(), .typst_topic_keep_defs(1L, 1L), .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = TRUE, rows = 3L, asked = "column"))
+  )
   # Another mark changes its definition, and nothing else.
   custom <- typst_block_lines(topic_table(d, topic_cols = "subject", topic_continued = "(more to come)"))
   expect_identical(custom[2], "#let topictable-topic-continued = [ (more to come)]")
   expect_identical(custom[-2], default[-2])
   # No mark: a repeated value is the value alone, and the table has no room
-  # to ask for: it is only told which of its rows start a page.
+  # to ask for (width defs remain for `topictable-topic-cells`).
   none <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "subject", topic_continued = NA)))
-  expect_identical(none$defs, c(.typst_topic_shared_defs("", "subject"), .typst_topic_column_defs("([S1], [S2],)", "()")))
+  expect_identical(
+    none$defs,
+    c(.typst_topic_shared_defs("", "subject"), .typst_topic_column_defs("([S1], [S2],)", "()"), .typst_topic_width_defs())
+  )
   expect_identical(none$data, parts$data)
   expect_identical(none$builder, parts$builder)
-  expect_identical(none$call, .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = FALSE, rows = 3L, asked = "column"))
+  expect_identical(
+    none$call,
+    c(.typst_topic_narrow_defs(), .typst_topic_keep_defs(1L, 1L), .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = FALSE, rows = 3L, asked = "column"))
+  )
 })
 
 test_that("topic_table asks for room for the marks only where every column's width is its content's or a length", {
   d <- data.frame(subject = c("S1", "S1", "S2"), time = c("a", "b", "c"), value = 1:3)
-  asking <- .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = TRUE, rows = 3L, asked = "column")
-  told <- .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = FALSE, rows = 3L, asked = "column")
+  asking <- c(.typst_topic_narrow_defs(), .typst_topic_keep_defs(1L, 2L), .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = TRUE, rows = 3L, asked = "column"))
+  told <- c(.typst_topic_narrow_defs(), .typst_topic_keep_defs(1L, 2L), .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = FALSE, rows = 3L, asked = "column"))
   for (widths in list(NULL, c("auto", "3cm"), c(time = "2.5em", value = ".5in"), c("12pt", "30mm"))) {
     parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "subject", widths = widths)))
     expect_identical(parts$call, asking)
     expect_identical(sum(parts$defs == "#let topictable-topic-width(whole) = {"), 1L)
     expect_identical(sum(parts$defs == "  ([S1],),"), 1L)
   }
-  # A share of the table's width has no width to measure: the table is only
-  # told its rows, and has no value to be wide enough for.
+  # A share of the table's width has no width to measure for mark room: the
+  # call does not ask for mark room and `repeats` is empty (width defs still
+  # supply `topictable-topic-cells` for the narrow-column check and plan).
   for (widths in list(c("1fr", "auto"), c("auto", "40%"), c(time = "2cm", value = "2.5fr"))) {
     parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = "subject", widths = widths)))
     expect_identical(parts$call, told)
-    expect_false(any(grepl("topictable-topic-width", parts$defs, fixed = TRUE)))
-    expect_identical(parts$defs, c(.typst_topic_shared_defs("(continued)", "subject"), .typst_topic_column_defs("([S1], [S2],)", "()")))
+    expect_false(any(grepl("topictable-topic-width", parts$call, fixed = TRUE)))
+    expect_identical(
+      parts$defs,
+      c(.typst_topic_shared_defs("(continued)", "subject"), .typst_topic_column_defs("([S1], [S2],)", "()"), .typst_topic_width_defs())
+    )
   }
+  # With topic_keep = FALSE, the keep-together plan is omitted while width
+  # defs and the narrow-column check remain for column-level topic columns.
+  tt_no_keep <- topic_table(d, topic_cols = "subject", widths = c("1fr", "auto"))
+  tt_no_keep$topic_keep <- FALSE
+  parts_no_keep <- typst_parts(typst_block_lines(tt_no_keep))
+  expect_identical(
+    parts_no_keep$call,
+    c(.typst_topic_narrow_defs(), .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = FALSE, rows = 3L, asked = "column", topic_keep = FALSE))
+  )
+  expect_identical(
+    parts_no_keep$defs,
+    c(.typst_topic_shared_defs("(continued)", "subject"), .typst_topic_column_defs("([S1], [S2],)", "()"), .typst_topic_width_defs())
+  )
   # The heading line the same.
   expect_identical(
     typst_parts(typst_block_lines(topic_table(d, topic_cols = "subject", topic_layout = "header", widths = NULL)))$call,
@@ -848,7 +1063,11 @@ test_that("topic_table writes a mixed layout as the form with its outermost topi
   )
   expect_identical(
     parts$call,
-    .typst_topic_call(1L, 3L, marked_lines = TRUE, asks = TRUE, rows = 4L, asked = c("header", "column", "column"))
+    c(
+      .typst_topic_narrow_defs(),
+      .typst_topic_keep_defs(3L, 2L),
+      .typst_topic_call(1L, 3L, marked_lines = TRUE, asks = TRUE, rows = 4L, asked = c("header", "column", "column"))
+    )
   )
   # Named by topic column, in any order, it is the same table.
   expect_identical(
@@ -890,7 +1109,11 @@ test_that("topic_table writes a mixed layout as the form with its outermost topi
   )
   expect_identical(
     two$call,
-    .typst_topic_call(2L, 3L, marked_lines = FALSE, asks = FALSE, rows = 4L, asked = c("header", "header", "column"))
+    c(
+      .typst_topic_narrow_defs(),
+      .typst_topic_keep_defs(3L, 2L),
+      .typst_topic_call(2L, 3L, marked_lines = FALSE, asks = FALSE, rows = 4L, asked = c("header", "header", "column"))
+    )
   )
 })
 
@@ -908,7 +1131,11 @@ test_that("a heading line needs a column under it", {
   expect_identical(parts$data[10:12], c("#let topictable-topic-rows = (", "  (1, (0, 0,), ()),", ")"))
   expect_identical(
     parts$call,
-    .typst_topic_call(1L, 2L, marked_lines = FALSE, asks = FALSE, rows = 1L, asked = c("header", "column"))
+    c(
+      .typst_topic_narrow_defs(),
+      .typst_topic_keep_defs(2L, 0L),
+      .typst_topic_call(1L, 2L, marked_lines = FALSE, asks = FALSE, rows = 1L, asked = c("header", "column"))
+    )
   )
 })
 
@@ -961,15 +1188,14 @@ test_that("topic_table escapes Typst-significant characters in cell and topic te
   d_quote <- data.frame(`Sub"ject\\` = "S1", value = 1, check.names = FALSE)
   out <- typst_block_lines(topic_table(d_quote, topic_cols = "Sub\"ject\\", caption = "A \"quoted\" \\ caption"))
   expect_identical(
-    out[12:13],
+    out[c(12, 29)],
     c(
       "#let topictable-topic-names = (\"Sub\\\"ject\\\\\",)",
       "#let topictable-topic-where = \"in the table \\\"A \\\"quoted\\\" \\\\ caption\\\", \""
     )
   )
-  expect_identical(
-    typst_parts(out)$call[[4]],
-    .typst_topic_record("0", "column", "A \"quoted\" \\ caption")
+  expect_true(
+    .typst_topic_record("0", "column", "A \"quoted\" \\ caption") %in% typst_parts(out)$call
   )
 })
 
@@ -1001,13 +1227,13 @@ test_that("topic_table writes raw_cols columns as given, in a table with topic c
 test_that("topic_table uses caption to name the table in a refusal and in what it says of itself", {
   d <- data.frame(subject = c("S1", "S1"), value = 1:2)
   out <- typst_block_lines(topic_table(d, topic_cols = "subject", caption = "Listing of things"))
-  expect_identical(out[13], "#let topictable-topic-where = \"in the table \\\"Listing of things\\\", \"")
+  expect_identical(out[29], "#let topictable-topic-where = \"in the table \\\"Listing of things\\\", \"")
   expect_identical(sum(typst_parts(out)$call == .typst_topic_record("0", "column", "Listing of things")), 1L)
   # The caption is not written with the table: Quarto's wrapper has it.
   expect_identical(sum(grepl("Listing of things", out, fixed = TRUE)), 2L)
   # Without a caption the messages name no table.
   plain <- typst_block_lines(topic_table(d, topic_cols = "subject"))
-  expect_identical(plain[13], "#let topictable-topic-where = \"\"")
+  expect_identical(plain[29], "#let topictable-topic-where = \"\"")
   expect_identical(sum(typst_parts(plain)$call == .typst_topic_record("0", "column")), 1L)
 })
 
@@ -1052,14 +1278,7 @@ test_that("the Typst functions that find the form of an \"auto\" table are exact
       "  let tall = measure(width: avail, probe).height",
       "  let (width, height) = if page.flipped { (page.height, page.width) } else { (page.width, page.height) }",
       "  if height == auto { return tall < 100000000pt }",
-      "  let margins = 0pt",
-      "  for side in (\"top\", \"bottom\") {",
-      "    let margin = page.margin",
-      "    if type(margin) == dictionary { margin = margin.at(side, default: auto) }",
-      "    if margin == auto { margin = 2.5 / 21 * if width == auto { height } else { calc.min(width, height) } }",
-      "    let margin = 0% + margin",
-      "    margins += margin.ratio * height + margin.length.to-absolute()",
-      "  }",
+      "  let margins = topictable-topic-margin(\"top\", width, height) + topictable-topic-margin(\"bottom\", width, height)",
       "  tall <= height - margins + 0.01pt",
       "}",
       "#let topictable-topic-fitting(avail) = {",
@@ -1075,27 +1294,32 @@ test_that("the call of an \"auto\" table finds its form first, and then tells, m
   expect_identical(
     .typst_topic_auto_call(marked_lines = TRUE, asks = TRUE, rows = 12L, caption = "Listing 1"),
     c(
-      "#layout(size => context {",
+      "#topictable-topic-guard(layout(size => context {",
       "  let form = topictable-topic-fitting(size.width)",
+      "  let id = here()",
+      "  let starts = topictable-topic-starts(id, 12)",
       "  let claim = topictable-topic-width(topictable-topic-table(",
       "    form,",
       "    topictable-topic-plain,",
       "    topictable-topic-plain,",
       "    topictable-topic-claim,",
       "    topictable-topic-line-claim,",
-      "  )) + 0.01pt <= size.width",
-      "  let id = here()",
-      "  let starts = topictable-topic-starts(id, 12)",
+      "  )) <= size.width",
+      "  let cols = topictable-topic-narrow(form, size.width, topictable-topic-head.with(claim: claim), if claim { topictable-topic-line-claim } else { topictable-topic-plain })",
+      "  let plan = topictable-topic-plan(form, size.width, cols, if claim { topictable-topic-line-claim } else { topictable-topic-plain })",
       "  [#metadata((caption: \"Listing 1\", asked: (\"auto\",), heading: topictable-topic-names.slice(0, form), columns: topictable-topic-names.slice(form)))<topictable-topic-form>]",
       "  topictable-topic-table(",
       "    form,",
-      "    topictable-topic-first.with(id, form + 1),",
-      "    topictable-topic-more.with(id, starts, form + 1),",
+      "    topictable-topic-first,",
+      "    topictable-topic-more,",
       "    topictable-topic-head.with(claim: claim),",
       "    topictable-topic-line.with(id, claim: claim),",
+      "    starts: starts,",
+      "    mark: topictable-topic-mark.with(id),",
+      "    plan: plan,",
       "  )",
       "  topictable-topic-line-shown.update(shown => shown.filter(entry => entry.first() != id))",
-      "})"
+      "}))"
     )
   )
   # No mark, and so no room to ask for and no function for the heading
@@ -1103,19 +1327,46 @@ test_that("the call of an \"auto\" table finds its form first, and then tells, m
   expect_identical(
     .typst_topic_auto_call(marked_lines = FALSE, asks = FALSE, rows = 7L),
     c(
-      "#layout(size => context {",
+      "#topictable-topic-guard(layout(size => context {",
       "  let form = topictable-topic-fitting(size.width)",
       "  let id = here()",
       "  let starts = topictable-topic-starts(id, 7)",
+      "  let cols = topictable-topic-narrow(form, size.width, topictable-topic-head, topictable-topic-plain)",
+      "  let plan = topictable-topic-plan(form, size.width, cols, topictable-topic-plain)",
       "  [#metadata((caption: none, asked: (\"auto\",), heading: topictable-topic-names.slice(0, form), columns: topictable-topic-names.slice(form)))<topictable-topic-form>]",
       "  topictable-topic-table(",
       "    form,",
-      "    topictable-topic-first.with(id, form + 1),",
-      "    topictable-topic-more.with(id, starts, form + 1),",
+      "    topictable-topic-first,",
+      "    topictable-topic-more,",
       "    topictable-topic-head,",
       "    topictable-topic-plain,",
+      "    starts: starts,",
+      "    mark: topictable-topic-mark.with(id),",
+      "    plan: plan,",
       "  )",
-      "})"
+      "}))"
+    )
+  )
+  # With topic_keep = FALSE, the narrow-column check stays and no plan is computed or passed.
+  expect_identical(
+    .typst_topic_auto_call(marked_lines = FALSE, asks = FALSE, rows = 7L, topic_keep = FALSE),
+    c(
+      "#topictable-topic-guard(layout(size => context {",
+      "  let form = topictable-topic-fitting(size.width)",
+      "  let id = here()",
+      "  let starts = topictable-topic-starts(id, 7)",
+      "  let cols = topictable-topic-narrow(form, size.width, topictable-topic-head, topictable-topic-plain)",
+      "  [#metadata((caption: none, asked: (\"auto\",), heading: topictable-topic-names.slice(0, form), columns: topictable-topic-names.slice(form)))<topictable-topic-form>]",
+      "  topictable-topic-table(",
+      "    form,",
+      "    topictable-topic-first,",
+      "    topictable-topic-more,",
+      "    topictable-topic-head,",
+      "    topictable-topic-plain,",
+      "    starts: starts,",
+      "    mark: topictable-topic-mark.with(id),",
+      "  )",
+      "}))"
     )
   )
 })
@@ -1192,11 +1443,13 @@ test_that("topic_table writes an \"auto\" table with what every form of it needs
     )
   )
   expect_identical(parts$builder, .typst_topic_builder(2L, "(auto,) * 2", c("left", "right"), 0L, c("[*Parameter*]", "[*value*]")))
-  # The functions that find the form come after the function they build the
-  # table with, and then the call.
+  # The narrow-column check, keep-together plan, and auto-form functions come
+  # after the builder, followed by the call.
   expect_identical(
     parts$call,
     c(
+      .typst_topic_narrow_defs(),
+      .typst_topic_keep_defs(2L, 2L),
       .typst_topic_auto_defs(2L, 2L),
       .typst_topic_auto_call(marked_lines = TRUE, asks = TRUE, rows = 4L, caption = "Listing 1")
     )
@@ -1218,14 +1471,14 @@ test_that("topic_table writes an \"auto\" table with what every form of it needs
   )
   expect_identical(
     plain$call,
-    c(.typst_topic_auto_defs(2L, 2L), .typst_topic_auto_call(marked_lines = FALSE, asks = FALSE, rows = 4L))
+    c(.typst_topic_narrow_defs(), .typst_topic_keep_defs(2L, 2L), .typst_topic_auto_defs(2L, 2L), .typst_topic_auto_call(marked_lines = FALSE, asks = FALSE, rows = 4L))
   )
   shared <- typst_parts(typst_block_lines(topic_table(
     d, topic_cols = topics, topic_layout = "auto", topic_labels = TRUE, widths = c("1fr", "auto")
   )))
   expect_identical(
     shared$call,
-    c(.typst_topic_auto_defs(2L, 2L), .typst_topic_auto_call(marked_lines = TRUE, asks = FALSE, rows = 4L))
+    c(.typst_topic_narrow_defs(), .typst_topic_keep_defs(2L, 2L), .typst_topic_auto_defs(2L, 2L), .typst_topic_auto_call(marked_lines = TRUE, asks = FALSE, rows = 4L))
   )
 })
 
@@ -1233,13 +1486,17 @@ test_that("an \"auto\" table keeps a column: with only topic columns the innermo
   d <- data.frame(Part = c("A", "A"), Subject = c("S1", "S2"))
   parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = c("Part", "Subject"), topic_layout = "auto")))
   # The last form has one topic column in the heading line, of two.
-  expect_identical(parts$call[seq_along(.typst_topic_auto_defs(2L, 1L))], .typst_topic_auto_defs(2L, 1L))
+  pre2 <- c(.typst_topic_narrow_defs(), .typst_topic_keep_defs(2L, 0L))
+  expect_identical(parts$call[seq_along(pre2)], pre2)
+  expect_identical(parts$call[length(pre2) + seq_along(.typst_topic_auto_defs(2L, 1L))], .typst_topic_auto_defs(2L, 1L))
   expect_identical(parts$data[6:9], c("#let topictable-topic-pieces = (", "  ([A],),", "  (),", ")"))
   # One topic column and nothing else: it stays a column, and the table is
   # written as one that finds its form among the one it has.
   one <- data.frame(Subject = c("S1", "S1"))
   parts_one <- typst_parts(typst_block_lines(topic_table(one, topic_cols = "Subject", topic_layout = "auto")))
-  expect_identical(parts_one$call[seq_along(.typst_topic_auto_defs(1L, 0L))], .typst_topic_auto_defs(1L, 0L))
+  pre1 <- c(.typst_topic_narrow_defs(), .typst_topic_keep_defs(1L, 0L))
+  expect_identical(parts_one$call[seq_along(pre1)], pre1)
+  expect_identical(parts_one$call[length(pre1) + seq_along(.typst_topic_auto_defs(1L, 0L))], .typst_topic_auto_defs(1L, 0L))
   # Without rows the table is a plain one, with its topic columns as
   # columns.
   expect_identical(
@@ -1726,6 +1983,30 @@ test_that("resolve_typst_topic_rules resolves NULL/TRUE/FALSE and refuses anythi
       class = "topictable_error_topic_rules"
     )
   }
+})
+
+test_that("resolve_typst_topic_keep defaults to TRUE and refuses non-boolean values", {
+  expect_identical(resolve_typst_topic_keep(NULL), TRUE)
+  expect_identical(resolve_typst_topic_keep(TRUE), TRUE)
+  expect_identical(resolve_typst_topic_keep(FALSE), FALSE)
+  for (bad in list(NA, "yes", c(TRUE, TRUE), 1, logical(0))) {
+    expect_error(
+      resolve_typst_topic_keep(bad),
+      "`topic_keep` must be a single TRUE or FALSE.",
+      fixed = TRUE,
+      class = "topictable_error_topic_keep"
+    )
+  }
+  d <- data.frame(subject = c("S1", "S1", "S2"), value = 1:3)
+  tt <- topic_table(d, topic_cols = "subject")
+  expect_identical(tt$topic_keep, TRUE)
+  tt$topic_keep <- FALSE
+  parts <- typst_parts(typst_block_lines(tt))
+  expect_identical(
+    parts$call,
+    c(.typst_topic_narrow_defs(), .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = TRUE, rows = 3L, asked = "column", topic_keep = FALSE))
+  )
+  expect_false(any(grepl("topictable-topic-plan", parts$call, fixed = TRUE)))
 })
 
 test_that("resolve_typst_header_cols says so when every column is a topic column", {

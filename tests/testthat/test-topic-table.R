@@ -26,6 +26,7 @@ test_that("topic_table returns a validated topic_table object", {
   expect_identical(tbl$topic_layout, c("header", "column"))
   expect_identical(tbl$topic_continued, "(cont.)")
   expect_identical(tbl$topic_rules, TRUE)
+  expect_identical(tbl$topic_keep, TRUE)
   expect_identical(tbl$align, c("left", "right"))
   expect_identical(tbl$widths, c("3cm", "auto"))
   expect_identical(tbl$header_cols, 1L)
@@ -138,7 +139,7 @@ test_that("topic_table accepts non-sorted contiguous groups and renders them in 
   d <- data.frame(Group = c("B", "B", "A", "A"), Value = 1:4)
   extract_data <- function(lines) {
     heads <- which(startsWith(lines, "#let topictable-topic-heads = "))
-    builder <- which(lines == "#let topictable-topic-table(form, first, more, head, line) = {")
+    builder <- which(lines == "#let topictable-topic-table(form, first, more, head, line, starts: (), mark: topictable-topic-plain, plan: none) = {")
     lines[heads:(builder - 1L)]
   }
   tbl <- topic_table(d, topic_cols = "Group")

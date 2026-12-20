@@ -109,6 +109,7 @@
 # @keywords internal
 .typst_page_member_call <- function(m) {
   columns <- m$first < m$n_topic
+  keep <- columns && !isFALSE(m$topic_keep)
   line <- if (!m$marked_lines) {
     "topictable-topic-plain"
   } else if (m$asks) {
@@ -116,10 +117,13 @@
   } else {
     "topictable-topic-line.with(id)"
   }
+  plan_args <- .typst_topic_plan_args(m$marked_lines, m$asks)
   c(
-    "layout(size => context {",
+    "topictable-topic-guard(layout(size => context {",
     "  let form = decision.form",
     "  let strict = not decision.at(\"lenient\", default: false)",
+    "  let id = here()",
+    if (columns) sprintf("  let starts = topictable-topic-starts(id, %d)", m$rows),
     if (m$asks) {
       c(
         "  let claim = topictable-topic-width(topictable-topic-table(",
@@ -128,24 +132,29 @@
         "    topictable-topic-plain,",
         sprintf("    %s,", if (columns) "topictable-topic-claim" else "topictable-topic-plain"),
         sprintf("    %s,", if (m$marked_lines) "topictable-topic-line-claim" else "topictable-topic-plain"),
-        "  )) + 0.01pt <= size.width"
+        "  )) <= size.width"
       )
     },
-    "  let id = here()",
-    if (columns) sprintf("  let starts = topictable-topic-starts(id, %d)", m$rows),
+    if (columns) sprintf("  let cols = if strict { topictable-topic-narrow(form, size.width, %s, %s) }", plan_args$head, plan_args$line),
+    if (keep) sprintf("  let plan = if strict { topictable-topic-plan(form, size.width, cols, %s) }", plan_args$line),
     .typst_topic_record("form", if (m$auto) "auto" else m$asked, m$caption),
     "  topictable-topic-table(",
     "    form,",
-    sprintf("    %s,", if (columns) .typst_page_strict("topictable-topic-first.with(id, form + 1)") else "topictable-topic-plain"),
-    sprintf("    %s,", if (columns) .typst_page_strict("topictable-topic-more.with(id, starts, form + 1)") else "topictable-topic-plain"),
+    sprintf("    %s,", if (columns) .typst_page_strict("topictable-topic-first") else "topictable-topic-plain"),
+    sprintf("    %s,", if (columns) .typst_page_strict("topictable-topic-more") else "topictable-topic-plain"),
     sprintf(
       "    %s,",
       if (columns) .typst_page_strict(if (m$asks) "topictable-topic-head.with(claim: claim)" else "topictable-topic-head") else "topictable-topic-plain"
     ),
     sprintf("    %s,", line),
+    if (columns) c(
+      "    starts: if strict { starts } else { () },",
+      sprintf("    mark: %s,", .typst_page_strict("topictable-topic-mark.with(id)")),
+      if (keep) "    plan: plan,"
+    ),
     "  )",
     if (m$marked_lines) .typst_topic_line_done(),
-    "})"
+    "}))"
   )
 }
 
@@ -240,8 +249,9 @@ resolve_typst_page_limit <- function(limit = NULL) {
 #'   5. The last resort: the flipped page where there is one, with every
 #'      topic column that can be in the heading line in it, and nothing
 #'      refused: a column or a heading line too narrow for its words lets
-#'      them run over, and a topic column that has to stay a column (a table
-#'      whose every column is a topic column) shows its value in every row.
+#'      them run over, and a topic column that has to stay a column is
+#'      written with plain spanning cells and no checks or page-break
+#'      repeats.
 #' * `"portrait"` or `"landscape"`: the tables are on a page of that
 #'   orientation (the home page or the flipped page, whichever it is, where
 #'   the page can be turned), in the first form, from every topic column a
