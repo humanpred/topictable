@@ -43,7 +43,9 @@
 #'   named list, or `NULL` for defaults (all `NULL`, inherit from document).
 #' @param fill Table-wide background fill and row striping: a
 #'   [topictable_options_fill()] object, a named list, a color shorthand, or
-#'   `NULL` for defaults (`color = NULL`, `stripe = NULL`).
+#'   `NULL` for defaults (`color = NULL`, `stripe = NULL`). In a topic table,
+#'   `stripe` fills only data cells; spanning topic-column cells stay unfilled
+#'   unless `topic_column_fill` is set.
 #' @param align Table-wide alignment (`horizontal` disallowed): a
 #'   [topictable_options_align()] object, a named list, or `NULL` for defaults
 #'   (`numeric = "right"`, `other = "left"`, `vertical = NULL`).
@@ -62,10 +64,12 @@
 #'   (`layout = "column"`, `labels = FALSE`, `label_sep = ": "`,
 #'   `continued = "(continued)"`, `missing_text = "(missing)"`,
 #'   `blank_text = "(blank)"`, `keep_groups = TRUE`,
-#'   `keep_groups_min_fill = 0.5`, `rule$show = FALSE`, `rule$width = "0.5pt"`,
+#'   `keep_groups_min_fill = 0.5`, `rule$show = FALSE`,
 #'   `column$font$bold = FALSE`, `column$align$horizontal = "left"`,
 #'   `heading$repeating = TRUE`, `heading$sep = ", "`,
-#'   `heading$font$bold = TRUE`, `heading$align$horizontal = "left"`).
+#'   `heading$font$bold = TRUE`, `heading$align$horizontal = "left"`). When
+#'   `rule$show` is `TRUE`, `rule$width` inherits table-wide `rule$width` if
+#'   set, else `"0.5pt"`.
 #' @param page Page orientation wrapper options: a [topictable_options_page()]
 #'   object, a named list, or `NULL` for defaults (`orientation = "auto"`,
 #'   `limit = NULL`).

@@ -49,14 +49,19 @@ lines (default: \code{"(blank)"}).}
 \item{keep_groups}{Whether to keep topic groups together on a page when
 feasible (default: \code{TRUE}).}
 
-\item{keep_groups_min_fill}{Minimum fraction of usable page height (in
+\item{keep_groups_min_fill}{Minimum fraction \code{f} of usable page height (in
 \verb{[0, 1]}, default: \code{0.5}) already filled before an outer topic group
-triggers an early break to stay together.}
+triggers an early break to stay together. At outer distance \code{d >= 1}
+above the innermost spanning topic level, the required filled fraction is
+\code{1 - (1 - f)^d} (so \code{f = 0} keeps every fitting outer group together,
+\code{f = 1} keeps only innermost groups together, and \code{f = 0.5} requires
+\code{0.5}, \code{0.75}, ... at successive outer levels).}
 
 \item{rule}{Horizontal group divider rule options: a
 \code{\link[=topictable_options_rule]{topictable_options_rule()}} object, a named list, a logical shorthand for
-\code{show}, or \code{NULL} for slot defaults (\code{show = FALSE}, \code{width = "0.5pt"},
-other fields \code{NULL}).}
+\code{show}, or \code{NULL} for slot defaults (\code{show = FALSE}, other fields \code{NULL};
+when shown, \code{width} inherits table-wide \code{rule$width} if set, else
+\code{"0.5pt"}).}
 
 \item{column}{Styling for topic columns shown as columns (\code{rule}
 disallowed): a \code{\link[=topictable_options_column]{topictable_options_column()}} object, a named list, or

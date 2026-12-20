@@ -731,10 +731,14 @@ test_that(".typst_topic_words lists each word once, splitting where Typst can br
   expect_identical(.typst_topic_words(c("", " ")), "()")
 })
 
-test_that(".typst_strong_word_array lists each word once, written strong", {
-  expect_identical(.typst_strong_word_array(c("Dose group", "Dose")), "([*Dose*], [*group*],)")
+test_that(".typst_styled_words and .typst_header_words list each word once, styled", {
+  bold_font <- topictable_options_font(bold = TRUE)
+  expect_identical(
+    .typst_styled_words(c("Dose group", "Dose"), bold_font, bold_shorthand = TRUE),
+    "([*Dose*], [*group*],)"
+  )
   # No words at all: an empty array, as for a column named only with spaces.
-  expect_identical(.typst_strong_word_array(c("", " ")), "()")
+  expect_identical(.typst_styled_words(c("", " "), bold_font, bold_shorthand = TRUE), "()")
   expect_identical(.typst_header_words(c("Dose group", " ")), c("([*Dose*], [*group*],)", "()"))
 })
 
@@ -1790,10 +1794,6 @@ test_that("resolve_typst_align errors when an unnamed align has the wrong length
     conditionMessage(err),
     "`align` must be named, or the same length as the number of (non-topic) columns."
   )
-})
-
-test_that(".typst_header_cell(bold = FALSE) omits the bold markers", {
-  expect_identical(.typst_header_cell("x", bold = FALSE), "[x]")
 })
 
 test_that("topic_table handles NA cells as empty", {

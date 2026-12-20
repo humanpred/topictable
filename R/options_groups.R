@@ -255,7 +255,7 @@
       keep_groups_min_fill = 0.5
     ),
     subgroups = list(
-      rule = list(group = "rule", defaults = list(show = FALSE, width = "0.5pt"), disallowed = character(0)),
+      rule = list(group = "rule", defaults = list(show = FALSE), disallowed = character(0)),
       column = list(
         group = "column",
         defaults = list(font = list(bold = FALSE), align = list(horizontal = "left")),
@@ -421,7 +421,10 @@ topictable_options_font <- function(..., face = NULL, size = NULL,
 #'   object.
 #' @param stripe Alternating body-row fill color: `NULL` or `NA` (default:
 #'   `NULL`), a color string accepted by [topictable_color()], or a
-#'   `"topictable_color"` object. Allowed only on table-wide `fill`.
+#'   `"topictable_color"` object. Allowed only on table-wide `fill`. In a topic
+#'   table, striping fills only data cells; a topic column's spanning cell
+#'   covers rows from both stripes and stays unfilled unless
+#'   `topic$column$fill` (`topic_column_fill`) is set.
 #' @param ... Additional named options; unknown names raise a
 #'   `topictable_error_options` error.
 #' @param .base Optional base `"topictable_options_fill"` object or named list
@@ -720,13 +723,18 @@ topictable_options_heading <- function(..., repeating = TRUE, sep = ", ",
 #'   lines (default: `"(blank)"`).
 #' @param keep_groups Whether to keep topic groups together on a page when
 #'   feasible (default: `TRUE`).
-#' @param keep_groups_min_fill Minimum fraction of usable page height (in
+#' @param keep_groups_min_fill Minimum fraction `f` of usable page height (in
 #'   `[0, 1]`, default: `0.5`) already filled before an outer topic group
-#'   triggers an early break to stay together.
+#'   triggers an early break to stay together. At outer distance `d >= 1`
+#'   above the innermost spanning topic level, the required filled fraction is
+#'   `1 - (1 - f)^d` (so `f = 0` keeps every fitting outer group together,
+#'   `f = 1` keeps only innermost groups together, and `f = 0.5` requires
+#'   `0.5`, `0.75`, ... at successive outer levels).
 #' @param rule Horizontal group divider rule options: a
 #'   [topictable_options_rule()] object, a named list, a logical shorthand for
-#'   `show`, or `NULL` for slot defaults (`show = FALSE`, `width = "0.5pt"`,
-#'   other fields `NULL`).
+#'   `show`, or `NULL` for slot defaults (`show = FALSE`, other fields `NULL`;
+#'   when shown, `width` inherits table-wide `rule$width` if set, else
+#'   `"0.5pt"`).
 #' @param column Styling for topic columns shown as columns (`rule`
 #'   disallowed): a [topictable_options_column()] object, a named list, or
 #'   `NULL` for slot defaults (`font$bold = FALSE`, `align$horizontal = "left"`).

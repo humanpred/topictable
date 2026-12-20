@@ -52,7 +52,9 @@ named list, or \code{NULL} for defaults (all \code{NULL}, inherit from document)
 
 \item{fill}{Table-wide background fill and row striping: a
 \code{\link[=topictable_options_fill]{topictable_options_fill()}} object, a named list, a color shorthand, or
-\code{NULL} for defaults (\code{color = NULL}, \code{stripe = NULL}).}
+\code{NULL} for defaults (\code{color = NULL}, \code{stripe = NULL}). In a topic table,
+\code{stripe} fills only data cells; spanning topic-column cells stay unfilled
+unless \code{topic_column_fill} is set.}
 
 \item{align}{Table-wide alignment (\code{horizontal} disallowed): a
 \code{\link[=topictable_options_align]{topictable_options_align()}} object, a named list, or \code{NULL} for defaults
@@ -76,10 +78,12 @@ a named list, a length/vector shorthand, or \code{NULL} for defaults (all
 (\code{layout = "column"}, \code{labels = FALSE}, \code{label_sep = ": "},
 \code{continued = "(continued)"}, \code{missing_text = "(missing)"},
 \code{blank_text = "(blank)"}, \code{keep_groups = TRUE},
-\code{keep_groups_min_fill = 0.5}, \code{rule$show = FALSE}, \code{rule$width = "0.5pt"},
+\code{keep_groups_min_fill = 0.5}, \code{rule$show = FALSE},
 \code{column$font$bold = FALSE}, \code{column$align$horizontal = "left"},
 \code{heading$repeating = TRUE}, \code{heading$sep = ", "},
-\code{heading$font$bold = TRUE}, \code{heading$align$horizontal = "left"}).}
+\code{heading$font$bold = TRUE}, \code{heading$align$horizontal = "left"}). When
+\code{rule$show} is \code{TRUE}, \code{rule$width} inherits table-wide \code{rule$width} if
+set, else \code{"0.5pt"}.}
 
 \item{page}{Page orientation wrapper options: a \code{\link[=topictable_options_page]{topictable_options_page()}}
 object, a named list, or \code{NULL} for defaults (\code{orientation = "auto"},

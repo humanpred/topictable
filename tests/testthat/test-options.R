@@ -548,7 +548,7 @@
   topic_keep_groups = TRUE,
   topic_keep_groups_min_fill = 0.5,
   topic_rule_show = FALSE,
-  topic_rule_width = "0.5pt",
+  topic_rule_width = NULL,
   topic_rule_color = NULL,
   topic_rule_style = NULL,
   topic_column_font_face = NULL,

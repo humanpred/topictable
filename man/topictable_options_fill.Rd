@@ -22,7 +22,10 @@ object.}
 
 \item{stripe}{Alternating body-row fill color: \code{NULL} or \code{NA} (default:
 \code{NULL}), a color string accepted by \code{\link[=topictable_color]{topictable_color()}}, or a
-\code{"topictable_color"} object. Allowed only on table-wide \code{fill}.}
+\code{"topictable_color"} object. Allowed only on table-wide \code{fill}. In a topic
+table, striping fills only data cells; a topic column's spanning cell
+covers rows from both stripes and stays unfilled unless
+\code{topic$column$fill} (\code{topic_column_fill}) is set.}
 
 \item{.base}{Optional base \code{"topictable_options_fill"} object or named list
 whose settings are inherited before applying explicit arguments.}

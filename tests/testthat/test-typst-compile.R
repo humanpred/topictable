@@ -2100,3 +2100,24 @@ test_that("a styled topic table with font, fill, stripe, inset, and gutter compi
     ignore_attr = TRUE
   )
 })
+
+test_that("keep_groups_min_fill decides whether an outer group moves whole to the next page or splits between its inner groups", {
+  skip_typst_compile_tests()
+  # Two parts of two subjects (2 and 3 rows) each; a page holds 7 rows. Part
+  # 1 fills page 1 to 5/7. Part 2 fits a page: it moves whole to page 2 when
+  # 5/7 is at least the fill asked for (0 and the default 0.5), and splits
+  # after its first subject when the fill asked for is more (0.9). A subject
+  # is never split.
+  d <- data.frame(
+    part = rep(c("P1", "P2"), each = 5),
+    subject = rep(c("S11", "S12", "S21", "S22"), times = c(2, 3, 2, 3)),
+    id = sprintf("r%02d", 1:10)
+  )
+  fills <- c(0, 0.5, 0.9)
+  rows <- list()
+  for (k in seq_along(fills)) {
+    pages <- compile_typst_table(d, c("part", "subject"), page = seven_row_page, topic_keep_groups_min_fill = fills[[k]])
+    rows[[k]] <- vapply(pages, function(page) sum(page$text %in% d$id), integer(1))
+  }
+  expect_identical(rows, list(c(5L, 5L), c(5L, 5L), c(7L, 3L)))
+})

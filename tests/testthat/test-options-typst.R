@@ -68,6 +68,31 @@
   )
 }
 
+# Build the exact plain-table `table.header(...)` line for
+# `.test_typst_fixture()` with each column name formatted by `fmt`.
+.test_plain_header_line <- function(fmt) {
+  cols <- c("Part", "Subject", "Param", "Value")
+  sprintf(
+    "  table.header(repeat: true, table.hline(), %s, table.hline(),),",
+    paste(sprintf(fmt, cols), collapse = ", ")
+  )
+}
+
+# Check whether `seq_lines` appears as an exact contiguous run inside `lines`.
+.test_has_exact_lines <- function(lines, seq_lines) {
+  n <- length(lines)
+  k <- length(seq_lines)
+  if (k == 0L || k > n) {
+    return(FALSE)
+  }
+  for (i in seq_len(n - k + 1L)) {
+    if (identical(lines[i:(i + k - 1L)], seq_lines)) {
+      return(TRUE)
+    }
+  }
+  FALSE
+}
+
 # Exact per-route Typst verification table covering all 102 reachable leaf
 # routes in `.option_group_specs`. Adding a new option to the spec table fails
 # the completeness gate below until added here.
@@ -120,6 +145,10 @@
   frame_bottom_show = list(
     kind = "plain", val = FALSE, bad = 1,
     default_line = "  table.hline(),",
+    override_seq = c(
+      "  [P2], [S2], [Tmax], [\\u{2212}0.5],",
+      ")"
+    ),
     override_absent = "  table.hline(),"
   ),
   frame_bottom_width = list(
@@ -158,9 +187,9 @@
     override_line = "  stroke: (thickness: 0.5pt, dash: \"dotted\"),"
   ),
   font_face = list(
-    kind = "plain", val = c("Inter", "Arial"), bad = "",
+    kind = "plain", val = c("New Computer Modern", "Libertinus Serif"), bad = "",
     default_absent = "  #set text(",
-    override_line = "  #set text(font: (\"Inter\", \"Arial\",))"
+    override_line = "  #set text(font: (\"New Computer Modern\", \"Libertinus Serif\",))"
   ),
   font_size = list(
     kind = "plain", val = 9.5, bad = -2,
@@ -258,79 +287,79 @@
     override_line = "  table.header(repeat: false, table.hline(), [*Part*], [*Subject*], [*Param*], [*Value*], table.hline(),),"
   ),
   header_font_face = list(
-    kind = "plain", val = "Arial", bad = "",
-    default_line = "  table.header(repeat: true, table.hline(), [*Part*], [*Subject*], [*Param*], [*Value*], table.hline(),),",
-    override_sub = "[#text(font: \"Arial\", weight: \"bold\")[Part]]"
+    kind = "plain", val = "New Computer Modern", bad = "",
+    default_line = .test_plain_header_line("[*%s*]"),
+    override_line = .test_plain_header_line("[#text(font: \"New Computer Modern\", weight: \"bold\")[%s]]")
   ),
   header_font_size = list(
     kind = "plain", val = 11, bad = 0,
-    default_line = "  table.header(repeat: true, table.hline(), [*Part*], [*Subject*], [*Param*], [*Value*], table.hline(),),",
-    override_sub = "[#text(size: 11pt, weight: \"bold\")[Part]]"
+    default_line = .test_plain_header_line("[*%s*]"),
+    override_line = .test_plain_header_line("[#text(size: 11pt, weight: \"bold\")[%s]]")
   ),
   header_font_color = list(
     kind = "plain", val = "#1f2937", bad = "badcolor",
-    default_line = "  table.header(repeat: true, table.hline(), [*Part*], [*Subject*], [*Param*], [*Value*], table.hline(),),",
-    override_sub = "[#text(fill: rgb(\"#1f2937ff\"), weight: \"bold\")[Part]]"
+    default_line = .test_plain_header_line("[*%s*]"),
+    override_line = .test_plain_header_line("[#text(fill: rgb(\"#1f2937ff\"), weight: \"bold\")[%s]]")
   ),
   header_font_bold = list(
     kind = "plain", val = FALSE, bad = "no",
-    default_line = "  table.header(repeat: true, table.hline(), [*Part*], [*Subject*], [*Param*], [*Value*], table.hline(),),",
-    override_sub = "[#text(weight: \"regular\")[Part]]"
+    default_line = .test_plain_header_line("[*%s*]"),
+    override_line = .test_plain_header_line("[#text(weight: \"regular\")[%s]]")
   ),
   header_font_italic = list(
     kind = "plain", val = TRUE, bad = "yes",
-    default_line = "  table.header(repeat: true, table.hline(), [*Part*], [*Subject*], [*Param*], [*Value*], table.hline(),),",
-    override_sub = "[#text(weight: \"bold\", style: \"italic\")[Part]]"
+    default_line = .test_plain_header_line("[*%s*]"),
+    override_line = .test_plain_header_line("[#text(weight: \"bold\", style: \"italic\")[%s]]")
   ),
   header_fill_color = list(
     kind = "plain", val = "#eef2f7", bad = "badcolor",
-    default_line = "  table.header(repeat: true, table.hline(), [*Part*], [*Subject*], [*Param*], [*Value*], table.hline(),),",
-    override_sub = "table.cell(fill: rgb(\"#eef2f7ff\"), [*Part*])"
+    default_line = .test_plain_header_line("[*%s*]"),
+    override_line = .test_plain_header_line("table.cell(fill: rgb(\"#eef2f7ff\"), [*%s*])")
   ),
   header_align_horizontal = list(
     kind = "plain", val = "center", bad = "justify",
-    default_line = "  table.header(repeat: true, table.hline(), [*Part*], [*Subject*], [*Param*], [*Value*], table.hline(),),",
-    override_sub = "table.cell(align: center, [*Part*])"
+    default_line = .test_plain_header_line("[*%s*]"),
+    override_line = .test_plain_header_line("table.cell(align: center, [*%s*])")
   ),
   header_align_vertical = list(
     kind = "plain", val = "bottom", bad = "horizon",
-    default_line = "  table.header(repeat: true, table.hline(), [*Part*], [*Subject*], [*Param*], [*Value*], table.hline(),),",
-    override_sub = "table.cell(align: bottom, [*Part*])"
+    default_line = .test_plain_header_line("[*%s*]"),
+    override_line = .test_plain_header_line("table.cell(align: bottom, [*%s*])")
   ),
   header_inset_all = list(
     kind = "plain", val = 6, bad = -1,
-    default_line = "  table.header(repeat: true, table.hline(), [*Part*], [*Subject*], [*Param*], [*Value*], table.hline(),),",
-    override_sub = "table.cell(inset: 6pt, [*Part*])"
+    default_line = .test_plain_header_line("[*%s*]"),
+    override_line = .test_plain_header_line("table.cell(inset: 6pt, [*%s*])")
   ),
   header_inset_x = list(
     kind = "plain", val = 8, bad = -1,
-    default_line = "  table.header(repeat: true, table.hline(), [*Part*], [*Subject*], [*Param*], [*Value*], table.hline(),),",
-    override_sub = "table.cell(inset: (x: 8pt), [*Part*])"
+    default_line = .test_plain_header_line("[*%s*]"),
+    override_line = .test_plain_header_line("table.cell(inset: (x: 8pt), [*%s*])")
   ),
   header_inset_y = list(
     kind = "plain", val = 4, bad = -1,
-    default_line = "  table.header(repeat: true, table.hline(), [*Part*], [*Subject*], [*Param*], [*Value*], table.hline(),),",
-    override_sub = "table.cell(inset: (y: 4pt), [*Part*])"
+    default_line = .test_plain_header_line("[*%s*]"),
+    override_line = .test_plain_header_line("table.cell(inset: (y: 4pt), [*%s*])")
   ),
   header_inset_top = list(
     kind = "plain", val = 3, bad = -1,
-    default_line = "  table.header(repeat: true, table.hline(), [*Part*], [*Subject*], [*Param*], [*Value*], table.hline(),),",
-    override_sub = "table.cell(inset: (top: 3pt), [*Part*])"
+    default_line = .test_plain_header_line("[*%s*]"),
+    override_line = .test_plain_header_line("table.cell(inset: (top: 3pt), [*%s*])")
   ),
   header_inset_bottom = list(
     kind = "plain", val = 5, bad = -1,
-    default_line = "  table.header(repeat: true, table.hline(), [*Part*], [*Subject*], [*Param*], [*Value*], table.hline(),),",
-    override_sub = "table.cell(inset: (bottom: 5pt), [*Part*])"
+    default_line = .test_plain_header_line("[*%s*]"),
+    override_line = .test_plain_header_line("table.cell(inset: (bottom: 5pt), [*%s*])")
   ),
   header_inset_left = list(
     kind = "plain", val = 7, bad = -1,
-    default_line = "  table.header(repeat: true, table.hline(), [*Part*], [*Subject*], [*Param*], [*Value*], table.hline(),),",
-    override_sub = "table.cell(inset: (left: 7pt), [*Part*])"
+    default_line = .test_plain_header_line("[*%s*]"),
+    override_line = .test_plain_header_line("table.cell(inset: (left: 7pt), [*%s*])")
   ),
   header_inset_right = list(
     kind = "plain", val = 9, bad = -1,
-    default_line = "  table.header(repeat: true, table.hline(), [*Part*], [*Subject*], [*Param*], [*Value*], table.hline(),),",
-    override_sub = "table.cell(inset: (right: 9pt), [*Part*])"
+    default_line = .test_plain_header_line("[*%s*]"),
+    override_line = .test_plain_header_line("table.cell(inset: (right: 9pt), [*%s*])")
   ),
   header_rule_show = list(
     kind = "plain", val = FALSE, bad = "no",
@@ -355,6 +384,10 @@
   header_column_rule_show = list(
     kind = "plain_hc", val = FALSE, bad = "no",
     default_line = "  table.vline(x: 1),",
+    override_seq = c(
+      "  stroke: none,",
+      .test_plain_header_line("[*%s*]")
+    ),
     override_absent = "  table.vline("
   ),
   header_column_rule_width = list(
@@ -373,9 +406,9 @@
     override_line = "  table.vline(x: 1, stroke: (dash: \"dotted\")),"
   ),
   header_column_font_face = list(
-    kind = "plain_hc", val = "Arial", bad = "",
+    kind = "plain_hc", val = "New Computer Modern", bad = "",
     default_line = "  [P1], [S1], [Cmax], [\\u{2212}1.5],",
-    override_line = "  [#text(font: \"Arial\")[P1]], [S1], [Cmax], [\\u{2212}1.5],"
+    override_line = "  [#text(font: \"New Computer Modern\")[P1]], [S1], [Cmax], [\\u{2212}1.5],"
   ),
   header_column_font_size = list(
     kind = "plain_hc", val = 8, bad = 0,
@@ -445,6 +478,19 @@
   topic_keep_groups = list(
     kind = "topic", val = FALSE, bad = "no",
     default_line = "#let topictable-topic-plan(form, avail, cols, line) = {",
+    override_seq = c(
+      "  let cols = topictable-topic-narrow(0, size.width, topictable-topic-head.with(claim: claim), topictable-topic-plain)",
+      "  [#metadata((caption: none, asked: (\"column\", \"column\",), heading: topictable-topic-names.slice(0, 0), columns: topictable-topic-names.slice(0)))<topictable-topic-form>]",
+      "  topictable-topic-table(",
+      "    0,",
+      "    topictable-topic-first,",
+      "    topictable-topic-more,",
+      "    topictable-topic-head.with(claim: claim),",
+      "    topictable-topic-plain,",
+      "    starts: starts,",
+      "    mark: topictable-topic-mark.with(id),",
+      "  )"
+    ),
     override_absent = "topictable-topic-plan"
   ),
   topic_keep_groups_min_fill = list(
@@ -473,9 +519,9 @@
     override_line = "      cells.push(if start <= form { table.hline(y: number + group, stroke: (thickness: 0.5pt, dash: \"dashed\")) } else { table.hline(y: number + group, start: start - 1 - form, stroke: (thickness: 0.5pt, dash: \"dashed\")) })"
   ),
   topic_column_font_face = list(
-    kind = "topic", val = "Arial", bad = "",
+    kind = "topic", val = "New Computer Modern", bad = "",
     default_line = "  ([P1], [P2],),",
-    override_line = "  ([#text(font: \"Arial\")[P1]], [#text(font: \"Arial\")[P2]],),"
+    override_line = "  ([#text(font: \"New Computer Modern\")[P1]], [#text(font: \"New Computer Modern\")[P2]],),"
   ),
   topic_column_font_size = list(
     kind = "topic", val = 8.5, bad = 0,
@@ -523,9 +569,9 @@
     override_line = "        range(form).map(level => topictable-topic-pieces.at(level).at(topics.at(level))).join([ | ]),"
   ),
   topic_heading_font_face = list(
-    kind = "topic", base = list(topic_layout = "header"), val = "Arial", bad = "",
+    kind = "topic", base = list(topic_layout = "header"), val = "New Computer Modern", bad = "",
     default_line = "      cells.push(table.header(level: 2, table.cell(colspan: 4 - form, align: left, line(group, strong(",
-    override_line = "      cells.push(table.header(level: 2, table.cell(colspan: 4 - form, align: left, line(group, text(font: \"Arial\", weight: \"bold\", "
+    override_line = "      cells.push(table.header(level: 2, table.cell(colspan: 4 - form, align: left, line(group, text(font: \"New Computer Modern\", weight: \"bold\", "
   ),
   topic_heading_font_size = list(
     kind = "topic", base = list(topic_layout = "header"), val = 11, bad = 0,
@@ -613,14 +659,22 @@ test_that("every leaf in the option tree reaches Typst with default, exact overr
       expect_false(any(grepl(cs$default_absent, def_out, fixed = TRUE)), info = paste("default_absent:", route))
     }
 
+    # Every case must declare an exact positive assertion (override_line or override_seq).
+    expect_null(cs$override_sub, info = paste("substring assertion disallowed:", route))
+    expect_true(
+      !is.null(cs$override_line) || !is.null(cs$override_seq),
+      info = paste("missing exact positive assertion:", route)
+    )
+
     # Valid non-default value reaches the Typst and differs from default.
     ov_out <- .test_typst_emit(cs$kind, base_opts = base_opts, override = stats::setNames(list(cs$val), route))
     expect_false(identical(ov_out, def_out), info = paste("differs from default:", route))
     if (!is.null(cs$override_line)) {
       expect_true(cs$override_line %in% ov_out, info = paste("override_line:", route))
     }
-    if (!is.null(cs$override_sub)) {
-      expect_true(any(grepl(cs$override_sub, ov_out, fixed = TRUE)), info = paste("override_sub:", route))
+    if (!is.null(cs$override_seq)) {
+      expect_false(.test_has_exact_lines(def_out, cs$override_seq), info = paste("override_seq absent in default:", route))
+      expect_true(.test_has_exact_lines(ov_out, cs$override_seq), info = paste("override_seq:", route))
     }
     if (!is.null(cs$override_absent)) {
       expect_false(any(grepl(cs$override_absent, ov_out, fixed = TRUE)), info = paste("override_absent:", route))
@@ -672,7 +726,32 @@ test_that("rule defaults cascade into frame, header, header_column, topic, and g
   expect_true("      table.hline(stroke: (thickness: 0.8pt, paint: rgb(\"#333333ff\")))," %in% out)
   expect_true("    table.hline(stroke: (thickness: 0.8pt, paint: rgb(\"#333333ff\"), dash: \"dashed\"))," %in% out)
   expect_true(
-    "      cells.push(if start <= form { table.hline(y: number + group, stroke: (thickness: 0.5pt, paint: rgb(\"#333333ff\"), dash: \"dashed\")) } else { table.hline(y: number + group, start: start - 1 - form, stroke: (thickness: 0.5pt, paint: rgb(\"#333333ff\"), dash: \"dashed\")) })" %in% out
+    "      cells.push(if start <= form { table.hline(y: number + group, stroke: (thickness: 0.8pt, paint: rgb(\"#333333ff\"), dash: \"dashed\")) } else { table.hline(y: number + group, start: start - 1 - form, stroke: (thickness: 0.8pt, paint: rgb(\"#333333ff\"), dash: \"dashed\")) })" %in% out
+  )
+
+  # An explicit topic_rule_width overrides root rule_width (even when set to 0.5pt).
+  out_explicit <- format(topic_table(
+    d,
+    topic_cols = "Part",
+    rule_width = 0.8,
+    rule_color = "#333333",
+    rule_style = "dashed",
+    topic_rule = TRUE,
+    topic_rule_width = 0.5
+  ))
+  expect_true(
+    "      cells.push(if start <= form { table.hline(y: number + group, stroke: (thickness: 0.5pt, paint: rgb(\"#333333ff\"), dash: \"dashed\")) } else { table.hline(y: number + group, start: start - 1 - form, stroke: (thickness: 0.5pt, paint: rgb(\"#333333ff\"), dash: \"dashed\")) })" %in% out_explicit
+  )
+
+  # When neither topic_rule_width nor rule_width is set, the topic rule falls back to 0.5pt.
+  out_fallback <- format(topic_table(
+    d,
+    topic_cols = "Part",
+    rule_color = "#333333",
+    topic_rule = TRUE
+  ))
+  expect_true(
+    "      cells.push(if start <= form { table.hline(y: number + group, stroke: (thickness: 0.5pt, paint: rgb(\"#333333ff\"))) } else { table.hline(y: number + group, start: start - 1 - form, stroke: (thickness: 0.5pt, paint: rgb(\"#333333ff\"))) })" %in% out_fallback
   )
 })
 
@@ -795,4 +874,181 @@ test_that("user text options are escaped via typst_escape and .typst_string", {
   expect_true("  ([Part \\-\\> P1], [Part \\-\\> P2],)," %in% out_topic)
   expect_true("  ([Subject \\-\\> S1], [Subject \\-\\> \\[empty\\]], [Subject \\-\\> \\<NA\\>], [Subject \\-\\> S2],)," %in% out_topic)
   expect_true("        range(form).map(level => topictable-topic-pieces.at(level).at(topics.at(level))).join([ \\/ ])," %in% out_topic)
+})
+
+test_that(".typst_topic_keep_defs uses 1 - (1 - f)^d for outer fill thresholds without a special f = 1 branch", {
+  keep2 <- .typst_topic_keep_defs(2L, 2L)
+  expect_true("  let min-fill = 0.5" %in% keep2)
+  expect_true("    let is-outer = level < 1" %in% keep2)
+  expect_true("    let req-fill = if is-outer { 1.0 - calc.pow(1.0 - min-fill, 1 - level) } else { 0.0 }" %in% keep2)
+  expect_true(.test_has_exact_lines(
+    keep2,
+    c(
+      "      if g-fits and is-outer and used > 0pt and used + gutter + gh > room + 0.01pt {",
+      "        if room <= 0pt or used + 0.01pt < req-fill * room {",
+      "          g-fits = false",
+      "        }",
+      "      }"
+    )
+  ))
+  expect_false(any(grepl("0.000001", keep2, fixed = TRUE)))
+
+  keep3_zero <- .typst_topic_keep_defs(3L, 1L, opts = topictable_options(topic_keep_groups_min_fill = 0))
+  expect_true("  let min-fill = 0" %in% keep3_zero)
+  expect_true("    let is-outer = level < 2" %in% keep3_zero)
+  expect_true("    let req-fill = if is-outer { 1.0 - calc.pow(1.0 - min-fill, 2 - level) } else { 0.0 }" %in% keep3_zero)
+
+  keep3_one <- .typst_topic_keep_defs(3L, 1L, opts = topictable_options(topic_keep_groups_min_fill = 1))
+  expect_true("  let min-fill = 1" %in% keep3_one)
+  expect_true("    let req-fill = if is-outer { 1.0 - calc.pow(1.0 - min-fill, 2 - level) } else { 0.0 }" %in% keep3_one)
+  expect_false(any(grepl("0.000001", keep3_one, fixed = TRUE)))
+})
+
+test_that("vertical alignment with NULL horizontal emits the vertical keyword alone (never auto + vertical)", {
+  expect_null(.typst_combine_align(NULL, NULL))
+  expect_null(.typst_combine_align("auto", NULL))
+  expect_identical(.typst_combine_align(NULL, "middle"), "horizon")
+  expect_identical(.typst_combine_align("auto", "middle"), "horizon")
+  expect_identical(.typst_combine_align(NA_character_, "bottom"), "bottom")
+  expect_identical(.typst_combine_align("left", "middle"), "left + horizon")
+  expect_identical(.typst_combine_align("right", NULL), "right")
+
+  d <- data.frame(a = c("x", "y"), n = 1:2, m = 3:4)
+  out_num_null <- format(topic_table(d, align_numeric = NULL, align_vertical = "middle"))
+  expect_true("  align: (left + horizon, horizon, horizon,)," %in% out_num_null)
+  expect_false(any(grepl("auto +", out_num_null, fixed = TRUE)))
+
+  out_both_null <- format(topic_table(d, align_numeric = NULL, align_other = NULL, align_vertical = "bottom"))
+  expect_true("  align: (bottom, bottom, bottom,)," %in% out_both_null)
+
+  out_hc_null <- format(topic_table(d, header_cols = 1, align_other = NULL, header_column_align_vertical = "middle"))
+  expect_true("  align: (horizon, right, right,)," %in% out_hc_null)
+
+  d_topic <- .test_typst_fixture()
+  out_tc_v <- format(topic_table(
+    d_topic,
+    topic_cols = "Part",
+    topic_column_align_horizontal = NULL,
+    topic_column_align_vertical = "middle"
+  ))
+  expect_true("    align: (horizon,) * (1 - form) + (left, left, right,)," %in% out_tc_v)
+  expect_false(any(grepl("auto +", out_tc_v, fixed = TRUE)))
+
+  out_tc_inherit_v <- format(topic_table(
+    d_topic,
+    topic_cols = "Part",
+    topic_column_align_horizontal = NULL,
+    align_vertical = "bottom"
+  ))
+  expect_true("    align: (bottom,) * (1 - form) + (left + bottom, left + bottom, right + bottom,)," %in% out_tc_inherit_v)
+
+  out_tc_both_null <- format(topic_table(
+    d_topic,
+    topic_cols = "Part",
+    topic_column_align_horizontal = NULL
+  ))
+  expect_true("    align: (auto,) * (1 - form) + (left, left, right,)," %in% out_tc_both_null)
+
+  out_tc_zero_rows <- format(topic_table(
+    d_topic[0, ],
+    topic_cols = "Part",
+    topic_column_align_horizontal = NULL,
+    topic_column_align_vertical = "middle"
+  ))
+  expect_true("  align: (horizon, left, left, right,)," %in% out_tc_zero_rows)
+})
+
+test_that("stripes combine cleanly with heading lines and spanning topic columns", {
+  d <- .test_typst_fixture()
+  out_unfilled <- format(topic_table(
+    d,
+    topic_cols = c("Part", "Subject"),
+    topic_layout = c("header", "column"),
+    fill_color = "#ffffff",
+    fill_stripe = "#f0f0f0",
+    topic_heading_fill = "#dce4ed"
+  ))
+  expect_true("    fill: rgb(\"#ffffffff\")," %in% out_unfilled)
+  expect_true("      cells.push(table.header(level: 2, table.cell(colspan: 4 - form, align: left, fill: rgb(\"#dce4edff\"), line(group, strong(" %in% out_unfilled)
+  expect_true("          cells.push(if span > 1 { table.cell(rowspan: span, breakable: false, body) } else { body })" %in% out_unfilled)
+  expect_true("          cells.push(if span > 1 { table.cell(rowspan: span, breakable: true, body) } else { body })" %in% out_unfilled)
+  expect_true("    let stripe = calc.rem(number, 2) == 0" %in% out_unfilled)
+  expect_true("          table.cell(fill: rgb(\"#f0f0f0ff\"), cell)" %in% out_unfilled)
+  expect_true("      if not header and fields.all(field => field in (\"body\", \"rowspan\", \"breakable\", \"fill\")) {" %in% out_unfilled)
+  expect_true("        and fields.all(field => field in (\"body\", \"colspan\", \"align\", \"fill\"))) {" %in% out_unfilled)
+
+  out_filled <- format(topic_table(
+    d,
+    topic_cols = c("Part", "Subject"),
+    topic_layout = c("header", "column"),
+    fill_stripe = "#f0f0f0",
+    topic_heading_fill = "#dce4ed",
+    topic_column_fill = "#f7f9fc"
+  ))
+  expect_true("      cells.push(table.header(level: 2, table.cell(colspan: 4 - form, align: left, fill: rgb(\"#dce4edff\"), line(group, strong(" %in% out_filled)
+  expect_true("          cells.push(if span > 1 { table.cell(rowspan: span, breakable: false, fill: rgb(\"#f7f9fcff\"), body) } else { table.cell(fill: rgb(\"#f7f9fcff\"), body) })" %in% out_filled)
+  expect_true("          table.cell(fill: rgb(\"#f0f0f0ff\"), cell)" %in% out_filled)
+})
+
+test_that("every route override and combined option table compiles silently in one Typst document", {
+  skip_typst_compile_tests()
+  routes <- .test_typst_collect_routes()
+  old_opt <- options(topictable.options = NULL)
+  on.exit(options(old_opt), add = TRUE)
+
+  blocks <- vector("list", length(routes))
+  for (i in seq_along(routes)) {
+    route <- names(routes)[[i]]
+    cs <- .test_typst_route_cases[[route]]
+    base_opts <- if (is.null(cs$base)) list() else cs$base
+    ov <- stats::setNames(list(cs$val), route)
+    lines <- .test_typst_emit(cs$kind, base_opts = base_opts, override = ov)
+    blocks[[i]] <- if (identical(cs$kind, "page")) {
+      c(
+        lines,
+        "#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", [",
+        topic_table_page_slot(1),
+        "])",
+        topic_table_page_close(),
+        ""
+      )
+    } else if (identical(cs$kind, "figure")) {
+      c(
+        "#[",
+        lines,
+        "#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: [Caption], [",
+        "  #table([a])",
+        "])",
+        "]",
+        ""
+      )
+    } else {
+      c("#[", lines, "]", "")
+    }
+  }
+
+  d <- .test_typst_fixture()
+  d3 <- data.frame(
+    A = c("A1", "A1", "A1", "A2", "A2"),
+    B = c("B1", "B1", "B2", "B1", "B1"),
+    C = c("C1", "C2", "C1", "C1", "C2"),
+    v = 1:5
+  )
+  combined_blocks <- list(
+    c("#[", format(topic_table(d, align_numeric = NULL, align_vertical = "middle")), "]", ""),
+    c("#[", format(topic_table(d, topic_cols = "Part", topic_column_align_horizontal = NULL, topic_column_align_vertical = "middle")), "]", ""),
+    c("#[", format(topic_table(d, topic_cols = c("Part", "Subject"), topic_layout = c("header", "column"), fill_stripe = "#f0f0f0", topic_heading_fill = "#dce4ed", topic_column_fill = "#f7f9fc")), "]", ""),
+    c("#[", format(topic_table(d3, topic_cols = c("A", "B", "C"), topic_keep_groups_min_fill = 0)), "]", ""),
+    c("#[", format(topic_table(d3, topic_cols = c("A", "B", "C"), topic_keep_groups_min_fill = 1)), "]", "")
+  )
+
+  doc <- c(
+    "#set page(paper: \"us-letter\", margin: 1in)",
+    "#set text(size: 9pt)",
+    "#show figure: set block(breakable: true)",
+    unlist(blocks, use.names = FALSE),
+    unlist(combined_blocks, use.names = FALSE)
+  )
+  compiled <- compile_typst(doc)
+  expect_silent_typst_compile(compiled)
 })

@@ -113,10 +113,11 @@
 }
 
 # Resolve a rule slot's Typst stroke argument against the table-wide default
-# rule (and an optional fallback width such as `"0.5pt"` for `grid$show = TRUE`).
-# Returns `NULL` when every resolved stroke property is at Typst's default
-# (no explicit width, no explicit color, solid style), a bare length when only
-# width is set with solid style, or a Typst stroke dictionary otherwise.
+# rule (and an optional fallback width such as `"0.5pt"` for `grid$show = TRUE`
+# or `topic$rule$show = TRUE`). Returns `NULL` when every resolved stroke
+# property is at Typst's default (no explicit width, no explicit color, solid
+# style), a bare length when only width is set with solid style, or a Typst
+# stroke dictionary otherwise.
 #
 # @param slot_rule A `"topictable_options_rule"` object for the specific slot.
 # @param default_rule The table-wide `"topictable_options_rule"` (`opts$rule`).
@@ -176,6 +177,21 @@
 .typst_vline <- function(x, stroke = NULL) {
   args <- c(sprintf("x: %s", x), if (!is.null(stroke)) sprintf("stroke: %s", stroke))
   sprintf("table.vline(%s)", paste(args, collapse = ", "))
+}
+
+# Build the optional top frame, column-header, and bottom frame `table.hline()`
+# expressions from `opts`. Each element is a single Typst `table.hline(...)`
+# string when shown, or `NULL` when suppressed.
+#
+# @param opts A `"topictable_options"` object.
+# @returns A named list with elements `top`, `header`, and `bottom`.
+# @keywords internal
+.typst_frame_hlines <- function(opts) {
+  list(
+    top = if (isTRUE(opts$frame$top$show)) .typst_hline(.typst_stroke(opts$frame$top, opts$rule)),
+    header = if (isTRUE(opts$header$rule$show)) .typst_hline(.typst_stroke(opts$header$rule, opts$rule)),
+    bottom = if (isTRUE(opts$frame$bottom$show)) .typst_hline(.typst_stroke(opts$frame$bottom, opts$rule))
+  )
 }
 
 # Build the `#table(...)` `stroke:` line (without indentation) for `opts$grid`,
@@ -342,23 +358,56 @@
 
 # Combine optional horizontal and vertical alignment values into a Typst
 # alignment expression (`"left"`, `"horizon"`, `"left + horizon"`, or `NULL`).
+# Missing horizontal values (`NULL`, `NA`, or `"auto"`) yield the vertical
+# keyword alone (or `NULL` when vertical is also unset) rather than invalid
+# `auto + <vertical>`.
 #
-# @param h Horizontal alignment string or `NULL`.
+# @param h Horizontal alignment string (`"left"`, `"center"`, `"right"`),
+#   `"auto"`, `NA_character_`, or `NULL`.
 # @param v Vertical alignment string (`"top"`, `"middle"`, `"bottom"`) or `NULL`.
 # @returns `NULL` or a single Typst alignment expression string.
 # @keywords internal
 .typst_combine_align <- function(h, v) {
+  h_unset <- is.null(h) || (length(h) == 1L && is.na(h)) || identical(h, "auto")
   tv <- .typst_valign(v)
-  if (is.null(h) && is.null(tv)) {
+  if (h_unset && is.null(tv)) {
     return(NULL)
   }
   if (is.null(tv)) {
     return(h)
   }
-  if (is.null(h)) {
+  if (h_unset) {
     return(tv)
   }
   paste0(h, " + ", tv)
+}
+
+# Resolve the Typst horizontal alignment expression for topic heading lines
+# (`"auto"` when `topic$heading$align$horizontal` is `NULL`).
+#
+# @param opts A `"topictable_options"` object.
+# @returns A single Typst alignment keyword string.
+# @keywords internal
+.typst_heading_align <- function(opts) {
+  if (is.null(opts$topic$heading$align$horizontal)) "auto" else opts$topic$heading$align$horizontal
+}
+
+# Resolve the Typst alignment expression for topic columns shown as columns,
+# combining `topic$column$align$horizontal` with `topic$column$align$vertical`
+# (falling back to table-wide `align$vertical`), or `"auto"` when both are
+# unset.
+#
+# @param opts A `"topictable_options"` object.
+# @returns A single Typst alignment expression string.
+# @keywords internal
+.typst_topic_col_align <- function(opts) {
+  tc_v <- if (!is.null(opts$topic$column$align$vertical)) {
+    opts$topic$column$align$vertical
+  } else {
+    opts$align$vertical
+  }
+  combined <- .typst_combine_align(opts$topic$column$align$horizontal, tc_v)
+  if (is.null(combined)) "auto" else combined
 }
 
 # Resolve per-column Typst alignment strings for data columns by combining
@@ -383,7 +432,9 @@
     } else {
       opts$align$vertical
     }
-    out[[j]] <- .typst_combine_align(h_align[[j]], v)
+    h <- if (is.na(h_align[[j]]) || identical(h_align[[j]], "auto")) NULL else h_align[[j]]
+    combined <- .typst_combine_align(h, v)
+    out[[j]] <- if (is.null(combined)) "auto" else combined
   }
   out
 }
@@ -946,16 +997,14 @@
   n_data <- length(heads)
   span_end_level <- if (n_data > 0) n_topic else n_topic - 1L
   show_topic_rules <- isTRUE(topic_rules) || isTRUE(opts$topic$rule$show)
-  topic_rule_stroke <- if (show_topic_rules) .typst_stroke(opts$topic$rule, opts$rule) else NULL
+  topic_rule_stroke <- if (show_topic_rules) .typst_stroke(opts$topic$rule, opts$rule, default_width = "0.5pt") else NULL
   heading_repeat <- if (isTRUE(opts$topic$heading$repeating)) "" else "repeat: false, "
-  heading_align <- if (is.null(opts$topic$heading$align$horizontal)) "auto" else opts$topic$heading$align$horizontal
+  heading_align <- .typst_heading_align(opts)
   heading_fill <- if (is.null(opts$topic$heading$fill$color)) "" else sprintf("fill: %s, ", .typst_color(opts$topic$heading$fill$color))
   heading_sep <- .typst_escape_inline(opts$topic$heading$sep)
   heading_style <- .typst_heading_style_wrap(opts$topic$heading$font)
   tc_fill <- if (is.null(opts$topic$column$fill$color)) NULL else .typst_color(opts$topic$column$fill$color)
-  tc_h <- if (is.null(opts$topic$column$align$horizontal)) "auto" else opts$topic$column$align$horizontal
-  tc_v <- if (!is.null(opts$topic$column$align$vertical)) opts$topic$column$align$vertical else opts$align$vertical
-  topic_col_align <- .typst_combine_align(tc_h, tc_v)
+  topic_col_align <- .typst_topic_col_align(opts)
   grid_arg <- .typst_grid_stroke_arg(opts)
   fill_arg <- .typst_table_fill_arg(opts$fill, plain = FALSE)
   stripe_rgb <- if (is.null(opts$fill$stripe)) NULL else .typst_color(opts$fill$stripe)
@@ -966,15 +1015,10 @@
     )
   }
   header_repeat <- if (isTRUE(opts$header$repeating)) "true" else "false"
-  top_hline <- if (isTRUE(opts$frame$top$show)) {
-    sprintf("      %s,", .typst_hline(.typst_stroke(opts$frame$top, opts$rule)))
-  }
-  header_hline <- if (isTRUE(opts$header$rule$show)) {
-    sprintf("      %s,", .typst_hline(.typst_stroke(opts$header$rule, opts$rule)))
-  }
-  bottom_hline <- if (isTRUE(opts$frame$bottom$show)) {
-    sprintf("    %s,", .typst_hline(.typst_stroke(opts$frame$bottom, opts$rule)))
-  }
+  hlines <- .typst_frame_hlines(opts)
+  top_hline <- if (!is.null(hlines$top)) sprintf("      %s,", hlines$top)
+  header_hline <- if (!is.null(hlines$header)) sprintf("      %s,", hlines$header)
+  bottom_hline <- if (!is.null(hlines$bottom)) sprintf("    %s,", hlines$bottom)
   header_attrs <- .typst_header_cell_attrs(opts)
   topic_head_expr <- if (length(header_attrs) == 0L) {
     "head(level + 1, topictable-topic-heads.at(level))"
@@ -1264,7 +1308,12 @@
 # each group's height is the maximum of its topic value's height and the sum
 # of its child groups' heights (plus row gutters). A group is marked fitting
 # only when `gh + 0.01pt <= room` so rounding never produces an oversized
-# unbreakable span. For a group longer than a page whose wrapped topic value
+# unbreakable span. At outer distance `d >= 1` above the innermost spanning
+# level, an outer group triggers an early break to stay whole only when the
+# current page is already filled to at least `1 - (1 - f)^d` of `room`
+# (`f = topic$keep_groups_min_fill`, so `f = 0` keeps every fitting outer
+# group, `f = 1` keeps only innermost groups, and `f = 0.5` requires `0.5`,
+# `0.75`, ...). For a group longer than a page whose wrapped topic value
 # is taller than its opening or closing child unit, `tail-starts` and
 # `head-ends` record minimal non-overlapping unbreakable suffix and prefix
 # spans covering the value's height within the page, preventing short tails
@@ -1280,7 +1329,7 @@
   span_end_level <- if (n_data > 0) n_topic else n_topic - 1L
   heading_style <- .typst_heading_style_wrap(opts$topic$heading$font)
   heading_sep <- .typst_escape_inline(opts$topic$heading$sep)
-  heading_align <- if (is.null(opts$topic$heading$align$horizontal)) "auto" else opts$topic$heading$align$horizontal
+  heading_align <- .typst_heading_align(opts)
   has_outer <- span_end_level > 1L
   min_fill_str <- .format_number(opts$topic$keep_groups_min_fill)
   c(
@@ -1414,7 +1463,7 @@
     if (has_outer) {
       c(
         sprintf("    let is-outer = level < %d", span_end_level - 1L),
-        sprintf("    let req-fill = if is-outer { 1.0 - (1.0 - min-fill) / calc.pow(2, %d - level - 1) } else { 0.0 }", span_end_level - 1L),
+        sprintf("    let req-fill = if is-outer { 1.0 - calc.pow(1.0 - min-fill, %d - level) } else { 0.0 }", span_end_level - 1L),
         "    let used = 0pt"
       )
     },
@@ -1436,13 +1485,9 @@
     "      let g-fits = gh + 0.01pt <= room",
     if (has_outer) {
       c(
-        "      if g-fits and is-outer {",
-        "        if req-fill >= 1.0 - 0.000001 {",
+        "      if g-fits and is-outer and used > 0pt and used + gutter + gh > room + 0.01pt {",
+        "        if room <= 0pt or used + 0.01pt < req-fill * room {",
         "          g-fits = false",
-        "        } else if used > 0pt and used + gutter + gh > room + 0.01pt {",
-        "          if room <= 0pt or used + 0.01pt < req-fill * room {",
-        "            g-fits = false",
-        "          }",
         "        }",
         "      }",
         "      if is-outer {",
@@ -1843,11 +1888,6 @@
   .typst_content_array(words[nzchar(words)])
 }
 
-# The words of escaped texts written strong (as a column header and a
-# heading line write them), as one Typst array of content.
-#
-# @param texts Escaped texts.
-# @returns A single string of Typst source.
 # The words of escaped texts styled with an optional `"topictable_options_font"`,
 # as one Typst array of content.
 #
@@ -1873,31 +1913,15 @@
   .typst_content_array(words)
 }
 
-# The words of escaped texts written strong (as a column header and a
-# heading line write them by default), as one Typst array of content.
-#
-# @param texts Escaped texts.
-# @returns A single string of Typst source.
-# @keywords internal
-.typst_strong_word_array <- function(texts) {
-  words <- unlist(strsplit(texts, "[ \t\r\n\f\v]+"))
-  words <- words[nzchar(words)]
-  .typst_content_array(sprintf("*%s*", words))
-}
-
-# The words of each column's header, styled with `font_opt` (default strong),
+# The words of each column's header, styled with `font_opt` (default bold),
 # one Typst array of content per column.
 #
 # @param names The column names.
-# @param font_opt Optional `"topictable_options_font"` object (`opts$header$font`).
-#   When `NULL`, words are written strong.
+# @param font_opt A `"topictable_options_font"` object (`opts$header$font`).
 # @returns A character vector, one string of Typst source per name.
 # @keywords internal
-.typst_header_words <- function(names, font_opt = NULL) {
+.typst_header_words <- function(names, font_opt = topictable_options_font(bold = TRUE)) {
   escaped <- typst_escape(names)
-  if (is.null(font_opt)) {
-    return(vapply(escaped, .typst_strong_word_array, character(1), USE.NAMES = FALSE))
-  }
   out <- character(length(escaped))
   for (i in seq_along(escaped)) {
     out[[i]] <- .typst_styled_words(escaped[[i]], font_opt, bold_shorthand = TRUE)
@@ -2127,10 +2151,6 @@ resolve_typst_align <- function(x, align = NULL, numeric = "right", other = "lef
 # `table.cell(colspan: n)[label]`.
 .typst_cell <- function(label) {
   sprintf("[%s]", label)
-}
-
-.typst_header_cell <- function(label, bold = TRUE) {
-  if (bold) sprintf("[*%s*]", label) else sprintf("[%s]", label)
 }
 
 #' Resolve per-column Typst column widths
@@ -2924,20 +2944,17 @@ knit_print.topic_table <- function(x, ...) {
     # No group to show: a table as Typst has it, with the topic columns that
     # are not in a heading line in its column header.
     lead <- seq_len(n_topic)[topic_layout != "header"]
-    tc_h <- if (is.null(opts$topic$column$align$horizontal)) "auto" else opts$topic$column$align$horizontal
-    tc_v <- if (!is.null(opts$topic$column$align$vertical)) opts$topic$column$align$vertical else opts$align$vertical
-    topic_col_align <- .typst_combine_align(tc_h, tc_v)
+    topic_col_align <- .typst_topic_col_align(opts)
     grid_arg <- .typst_grid_stroke_arg(opts)
     fill_arg <- .typst_table_fill_arg(opts$fill, plain = TRUE)
     vline_line <- if (header_cols > 0 && isTRUE(opts$header$column$rule$show)) {
       sprintf("  %s,", .typst_vline(length(lead) + header_cols, .typst_stroke(opts$header$column$rule, opts$rule)))
     }
     header_repeat <- if (isTRUE(opts$header$repeating)) "true" else "false"
-    top_hline <- if (isTRUE(opts$frame$top$show)) .typst_hline(.typst_stroke(opts$frame$top, opts$rule))
-    header_hline <- if (isTRUE(opts$header$rule$show)) .typst_hline(.typst_stroke(opts$header$rule, opts$rule))
-    bottom_hline <- if (isTRUE(opts$frame$bottom$show)) sprintf("  %s,", .typst_hline(.typst_stroke(opts$frame$bottom, opts$rule)))
+    hlines <- .typst_frame_hlines(opts)
+    bottom_hline <- if (!is.null(hlines$bottom)) sprintf("  %s,", hlines$bottom)
     lead_heads <- .typst_wrap_cell(topic_heads[lead], header_attrs)
-    header_items <- c(top_hline, lead_heads, heads, header_hline)
+    header_items <- c(hlines$top, lead_heads, heads, hlines$header)
     row_lines <- if (n_row > 0L) {
       sprintf("  %s,", vapply(cells, paste, character(1), collapse = ", "))
     } else {
