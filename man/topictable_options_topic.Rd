@@ -38,7 +38,7 @@ column).}
 
 \item{continued}{Continuation mark appended to repeated topic values on
 later pages: a single non-blank string (default: \code{"(continued)"}), or
-\code{NULL} / \code{NA} for no mark.}
+\code{NA} for no mark.}
 
 \item{missing_text}{Non-blank display text for missing (\code{NA} / \code{NaN}) topic
 values in heading lines (default: \code{"(missing)"}).}
@@ -59,7 +59,7 @@ above the innermost spanning topic level, the required filled fraction is
 
 \item{rule}{Horizontal group divider rule options: a
 \code{\link[=topictable_options_rule]{topictable_options_rule()}} object, a named list, a logical shorthand for
-\code{show}, or \code{NULL} for slot defaults (\code{show = FALSE}, other fields \code{NULL};
+\code{show}, or \code{NULL} for slot defaults (\code{show = FALSE}, other fields \code{NA};
 when shown, \code{width} inherits table-wide \code{rule$width} if set, else
 \code{"0.5pt"}).}
 
@@ -88,5 +88,5 @@ rules, topic column styling, and topic heading-line styling.
 }
 \examples{
 topictable_options_topic()
-topictable_options_topic(layout = "auto", rule = TRUE, continued = NULL)
+topictable_options_topic(layout = "auto", rule = TRUE, continued = NA)
 }

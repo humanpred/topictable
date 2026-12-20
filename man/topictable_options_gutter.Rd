@@ -16,11 +16,11 @@ topictable_options_gutter(
 \item{...}{Additional named options; unknown names raise a
 \code{topictable_error_options} error.}
 
-\item{column}{Spacing between columns: \code{NULL} or \code{NA} (default: \code{NULL}), a
+\item{column}{Spacing between columns: \code{NA} (default: \code{NA}), a
 single non-negative finite number in \code{pt}, or a non-negative length string
 with unit \code{pt}, \code{mm}, \code{cm}, \verb{in}, or \code{em}.}
 
-\item{row}{Spacing between rows: \code{NULL} or \code{NA} (default: \code{NULL}), a single
+\item{row}{Spacing between rows: \code{NA} (default: \code{NA}), a single
 non-negative finite number in \code{pt}, or a non-negative length string with
 unit \code{pt}, \code{mm}, \code{cm}, \verb{in}, or \code{em}.}
 
@@ -36,7 +36,7 @@ An object of class \code{c("topictable_options_gutter", "topictable_options_grou
 \description{
 Creates a validated \code{"topictable_options_gutter"} object describing spacing
 between table columns and rows. Standalone calls default both options to
-\code{NULL} (unset / inherit).
+\code{NA} (unset / inherit).
 }
 \examples{
 topictable_options_gutter(column = 4, row = 2)

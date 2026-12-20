@@ -29,15 +29,15 @@ topictable_options(
 \code{font_face = "Arial"}, \code{topic_rule = TRUE}, \code{header_column_rule_width = 1}).
 Placed first so option names are matched exactly without partial matching.}
 
-\item{na_text}{Display text for \code{NA} body cells: \code{NULL} or \code{NA} (default:
-\code{NULL}, empty cell), or a single non-blank string.}
+\item{na_text}{Display text for \code{NA} body cells: \code{NA} (default:
+\code{NA}, empty cell), or a single non-blank string.}
 
 \item{minus_sign}{Whether to replace hyphen-minus (\code{"-"}) with the Unicode
 minus sign in numeric columns (default: \code{TRUE}).}
 
 \item{rule}{Table-wide default rule styling (\code{show} disallowed): a
 \code{\link[=topictable_options_rule]{topictable_options_rule()}} object, a named list, or \code{NULL} for defaults
-(\code{style = "solid"}, \code{width = NULL}, \code{color = NULL}).}
+(\code{style = "solid"}, \code{width = NA}, \code{color = NA}).}
 
 \item{frame}{Top and bottom frame rules: a \code{\link[=topictable_options_frame]{topictable_options_frame()}}
 object, a named list, or \code{NULL} for defaults (\code{top$show = TRUE},
@@ -58,15 +58,15 @@ unless \code{topic_column_fill} is set.}
 
 \item{align}{Table-wide alignment (\code{horizontal} disallowed): a
 \code{\link[=topictable_options_align]{topictable_options_align()}} object, a named list, or \code{NULL} for defaults
-(\code{numeric = "right"}, \code{other = "left"}, \code{vertical = NULL}).}
+(\code{numeric = "right"}, \code{other = "left"}, \code{vertical = NA}).}
 
 \item{inset}{Table-wide cell padding: a \code{\link[=topictable_options_inset]{topictable_options_inset()}} object,
 a named list, a length/vector shorthand, or \code{NULL} for defaults (all
-\code{NULL}).}
+\code{NA}).}
 
 \item{gutter}{Table-wide column and row gutter spacing: a
 \code{\link[=topictable_options_gutter]{topictable_options_gutter()}} object, a named list, or \code{NULL} for defaults
-(\code{column = NULL}, \code{row = NULL}).}
+(\code{column = NA}, \code{row = NA}).}
 
 \item{header}{Column header and row-header column options: a
 \code{\link[=topictable_options_header]{topictable_options_header()}} object, a named list, or \code{NULL} for defaults
@@ -87,7 +87,7 @@ set, else \code{"0.5pt"}.}
 
 \item{page}{Page orientation wrapper options: a \code{\link[=topictable_options_page]{topictable_options_page()}}
 object, a named list, or \code{NULL} for defaults (\code{orientation = "auto"},
-\code{limit = NULL}).}
+\code{limit = NA}).}
 
 \item{figure}{Quarto figure rule options: a \code{\link[=topictable_options_figure]{topictable_options_figure()}}
 object, a named list, or \code{NULL} for defaults (\code{breakable = TRUE},
@@ -115,11 +115,13 @@ named lists, as scalar shorthands (such as \code{topic_rule = TRUE} or
 \details{
 When the same option is specified at multiple levels (for example inside a
 nested group object and again as a flattened argument in an outer call), the
-outermost call always wins. Passing \code{NULL} (or \code{NA}) for a nullable leaf
-clears that leaf to \code{NULL} (unset / inherit), while passing \code{NULL} for a
-subgroup (such as \code{header_font = NULL} or \code{header = NULL}) resets that
-subgroup to its slot defaults (for example, \code{header_font = NULL} restores
-\code{header$font$bold = TRUE} and clears the other header font fields). To
+outermost call always wins. \code{NA} is the only "none": passing \code{NA} for a
+leaf sets it to none (unset / inherit, or no mark for \code{topic_continued}),
+and passing \code{NA} for a subgroup (such as \code{header_font = NA} or
+\code{header = NA}) resets that subgroup to its slot defaults (for example,
+\code{header_font = NA} restores \code{header$font$bold = TRUE} and clears the other
+header font fields). \code{NULL} is an option not given: it keeps the value from
+\code{.base} or the default, exactly as if the argument were left out. To
 restore a single leaf to its default without resetting sibling leaves in its
 group, pass its default value explicitly (for example
 \code{header_font_bold = TRUE}).
@@ -141,11 +143,11 @@ house <- topictable_options(
 )
 update(house, font_size = 8.5, topic_rule = TRUE)
 
-# Clear a single leaf with NULL (unset / inherit):
-update(house, header_font_bold = NULL)
+# Clear a single leaf with NA (unset / inherit):
+update(house, header_font_bold = NA)
 
 # Reset a whole subgroup back to its slot defaults:
-update(house, header_font = NULL)
+update(house, header_font = NA)
 
 # Restore one leaf to its default without resetting sibling leaves:
 update(house, header_font_bold = TRUE)

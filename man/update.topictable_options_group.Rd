@@ -23,7 +23,7 @@
 Unused by \code{format()}, \code{print()}, and \code{as.list()}.}
 
 \item{all}{Logical scalar (\code{FALSE} by default). When \code{TRUE}, display every
-option including unset (\code{NULL}) leaves, marking modified options with \code{*}.}
+option including unset (\code{NA}) leaves, marking modified options with \code{*}.}
 }
 \value{
 \itemize{

@@ -327,7 +327,7 @@
 #'
 #' Creates a validated `"topictable_options_rule"` object describing a table
 #' rule (horizontal line, vertical line, or cell grid stroke). Standalone calls
-#' default every option to `NULL` (unset / inherit) so the object can be reused
+#' default every option to `NA` (unset / inherit) so the object can be reused
 #' across slots (`frame`, `header`, `topic`, `grid`, and table-wide `rule`)
 #' without overwriting slot-specific defaults.
 #'
@@ -335,22 +335,22 @@
 #' (for example `topic_rule = TRUE` or `frame_top = FALSE`) may be passed as a
 #' shorthand for `topictable_options_rule(show = ...)`.
 #'
-#' @param show Whether to draw the rule: `NULL` or `NA` (default: `NULL`,
+#' @param show Whether to draw the rule: `NA` (default: `NA`,
 #'   unset / inherit), `TRUE`, or `FALSE`.
-#' @param width Rule thickness: `NULL` or `NA` (default: `NULL`), a single
+#' @param width Rule thickness: `NA` (default: `NA`), a single
 #'   positive finite number interpreted in `pt` (for example `0.5` becomes
 #'   `"0.5pt"`), or a positive length string with unit `pt`, `mm`, `cm`, `in`,
 #'   or `em`.
-#' @param color Rule color: `NULL` or `NA` (default: `NULL`), a color string
+#' @param color Rule color: `NA` (default: `NA`), a color string
 #'   accepted by [topictable_color()], or a `"topictable_color"` object.
-#' @param style Line dash style: `NULL` or `NA` (default: `NULL`), `"solid"`,
+#' @param style Line dash style: `NA` (default: `NA`), `"solid"`,
 #'   `"dashed"`, or `"dotted"`.
 #' @param ... Additional named options; unknown names raise a
 #'   `topictable_error_options` error.
 #' @param .base Optional base `"topictable_options_rule"` object or named list
 #'   whose settings are inherited before applying explicit arguments.
 #' @param .disallowed Character vector of option names disallowed in this group
-#'   (default: `character(0)`). Explicit non-`NULL` values for disallowed names
+#'   (default: `character(0)`). Explicit values (`NA` included) for disallowed names
 #'   raise a `topictable_error_disallowed` error; values inherited through
 #'   `.base` are ignored.
 #' @returns An object of class `c("topictable_options_rule",
@@ -369,20 +369,20 @@ topictable_options_rule <- function(..., show = NULL, width = NULL,
 #'
 #' Creates a validated `"topictable_options_font"` object describing text
 #' typography for a table or table section. Standalone calls default every
-#' option to `NULL` (unset / inherit) so a font theme can be reused across
+#' option to `NA` (unset / inherit) so a font theme can be reused across
 #' table-wide, header, column, and heading slots without overwriting slot
 #' defaults such as bold column headers.
 #'
-#' @param face Font family name(s): `NULL` or `NA` (default: `NULL`), or a
+#' @param face Font family name(s): `NA` (default: `NA`), or a
 #'   non-empty character vector of non-blank font family names (fallback order).
-#' @param size Font size: `NULL` or `NA` (default: `NULL`), a single positive
+#' @param size Font size: `NA` (default: `NA`), a single positive
 #'   finite number interpreted in `pt` (for example `9.5` becomes `"9.5pt"`),
 #'   or a positive length string with unit `pt`, `mm`, `cm`, `in`, or `em`.
-#' @param color Text color: `NULL` or `NA` (default: `NULL`), a color string
+#' @param color Text color: `NA` (default: `NA`), a color string
 #'   accepted by [topictable_color()], or a `"topictable_color"` object.
-#' @param bold Bold weight: `NULL` or `NA` (default: `NULL`), `TRUE`, or
+#' @param bold Bold weight: `NA` (default: `NA`), `TRUE`, or
 #'   `FALSE`.
-#' @param italic Italic style: `NULL` or `NA` (default: `NULL`), `TRUE`, or
+#' @param italic Italic style: `NA` (default: `NA`), `TRUE`, or
 #'   `FALSE`.
 #' @param ... Additional named options; unknown names raise a
 #'   `topictable_error_options` error.
@@ -406,7 +406,7 @@ topictable_options_font <- function(..., face = NULL, size = NULL,
 #'
 #' Creates a validated `"topictable_options_fill"` object describing background
 #' fill and alternating row striping. Standalone calls default every option to
-#' `NULL` (unset / inherit). When mounted in a section where `stripe` is
+#' `NA` (unset / inherit). When mounted in a section where `stripe` is
 #' disallowed (such as `header`, `header$column`, `topic$column`, or
 #' `topic$heading`), a pre-built `"topictable_options_fill"` object can still
 #' be reused directly and its `stripe` value is ignored, while explicitly
@@ -416,11 +416,11 @@ topictable_options_font <- function(..., face = NULL, size = NULL,
 #' object (for example `header_fill = "grey95"`) may be passed as a shorthand
 #' for `topictable_options_fill(color = ...)`.
 #'
-#' @param color Background fill color: `NULL` or `NA` (default: `NULL`), a
+#' @param color Background fill color: `NA` (default: `NA`), a
 #'   color string accepted by [topictable_color()], or a `"topictable_color"`
 #'   object.
-#' @param stripe Alternating body-row fill color: `NULL` or `NA` (default:
-#'   `NULL`), a color string accepted by [topictable_color()], or a
+#' @param stripe Alternating body-row fill color: `NA` (default:
+#'   `NA`), a color string accepted by [topictable_color()], or a
 #'   `"topictable_color"` object. Allowed only on table-wide `fill`. In a topic
 #'   table, striping fills only data cells; a topic column's spanning cell
 #'   covers rows from both stripes and stays unfilled unless
@@ -446,7 +446,7 @@ topictable_options_fill <- function(..., color = NULL, stripe = NULL,
 #'
 #' Creates a validated `"topictable_options_align"` object describing
 #' horizontal and vertical cell alignment. Standalone calls default every
-#' option to `NULL` (unset / inherit).
+#' option to `NA` (unset / inherit).
 #'
 #' When mounted in an alignment slot where `horizontal` is allowed (such as
 #' `header`, `header$column`, `topic$column`, or `topic$heading`), a single
@@ -454,12 +454,12 @@ topictable_options_fill <- function(..., color = NULL, stripe = NULL,
 #' shorthand for `topictable_options_align(horizontal = ...)`.
 #'
 #' @param numeric Default horizontal alignment for numeric data columns:
-#'   `NULL` or `NA` (default: `NULL`), `"left"`, `"center"`, or `"right"`.
+#'   `NA` (default: `NA`), `"left"`, `"center"`, or `"right"`.
 #' @param other Default horizontal alignment for non-numeric data columns:
-#'   `NULL` or `NA` (default: `NULL`), `"left"`, `"center"`, or `"right"`.
+#'   `NA` (default: `NA`), `"left"`, `"center"`, or `"right"`.
 #' @param horizontal Horizontal alignment for a specific table section:
-#'   `NULL` or `NA` (default: `NULL`), `"left"`, `"center"`, or `"right"`.
-#' @param vertical Vertical alignment: `NULL` or `NA` (default: `NULL`),
+#'   `NA` (default: `NA`), `"left"`, `"center"`, or `"right"`.
+#' @param vertical Vertical alignment: `NA` (default: `NA`),
 #'   `"top"`, `"middle"`, or `"bottom"`.
 #' @param ... Additional named options; unknown names raise a
 #'   `topictable_error_options` error.
@@ -483,27 +483,27 @@ topictable_options_align <- function(..., numeric = NULL, other = NULL,
 #'
 #' Creates a validated `"topictable_options_inset"` object describing cell
 #' padding on all sides, horizontally/vertically, or per edge. Standalone calls
-#' default every option to `NULL` (unset / inherit).
+#' default every option to `NA` (unset / inherit).
 #'
 #' When mounted in an inset slot (`inset` or `header$inset`), a single unnamed
 #' length (for example `inset = 4` or `inset = "4pt"`) coerces to `all`, and a
 #' named vector (for example `inset = c(x = 6, y = 3)`) coerces to the matching
 #' inset sides.
 #'
-#' @param all Uniform padding on all sides: `NULL` or `NA` (default: `NULL`),
+#' @param all Uniform padding on all sides: `NA` (default: `NA`),
 #'   a single non-negative finite number in `pt`, or a non-negative length
 #'   string with unit `pt`, `mm`, `cm`, `in`, or `em`.
-#' @param x Horizontal padding (`left` and `right`): `NULL` or `NA` (default:
-#'   `NULL`), or a non-negative length.
-#' @param y Vertical padding (`top` and `bottom`): `NULL` or `NA` (default:
-#'   `NULL`), or a non-negative length.
-#' @param top Top padding: `NULL` or `NA` (default: `NULL`), or a non-negative
+#' @param x Horizontal padding (`left` and `right`): `NA` (default:
+#'   `NA`), or a non-negative length.
+#' @param y Vertical padding (`top` and `bottom`): `NA` (default:
+#'   `NA`), or a non-negative length.
+#' @param top Top padding: `NA` (default: `NA`), or a non-negative
 #'   length.
-#' @param bottom Bottom padding: `NULL` or `NA` (default: `NULL`), or a
+#' @param bottom Bottom padding: `NA` (default: `NA`), or a
 #'   non-negative length.
-#' @param left Left padding: `NULL` or `NA` (default: `NULL`), or a
+#' @param left Left padding: `NA` (default: `NA`), or a
 #'   non-negative length.
-#' @param right Right padding: `NULL` or `NA` (default: `NULL`), or a
+#' @param right Right padding: `NA` (default: `NA`), or a
 #'   non-negative length.
 #' @param ... Additional named options; unknown names raise a
 #'   `topictable_error_options` error.
@@ -528,12 +528,12 @@ topictable_options_inset <- function(..., all = NULL, x = NULL, y = NULL,
 #'
 #' Creates a validated `"topictable_options_gutter"` object describing spacing
 #' between table columns and rows. Standalone calls default both options to
-#' `NULL` (unset / inherit).
+#' `NA` (unset / inherit).
 #'
-#' @param column Spacing between columns: `NULL` or `NA` (default: `NULL`), a
+#' @param column Spacing between columns: `NA` (default: `NA`), a
 #'   single non-negative finite number in `pt`, or a non-negative length string
 #'   with unit `pt`, `mm`, `cm`, `in`, or `em`.
-#' @param row Spacing between rows: `NULL` or `NA` (default: `NULL`), a single
+#' @param row Spacing between rows: `NA` (default: `NA`), a single
 #'   non-negative finite number in `pt`, or a non-negative length string with
 #'   unit `pt`, `mm`, `cm`, `in`, or `em`.
 #' @param ... Additional named options; unknown names raise a
@@ -559,10 +559,10 @@ topictable_options_gutter <- function(..., column = NULL, row = NULL,
 #'
 #' @param top Top rule options: a [topictable_options_rule()] object, a named
 #'   list, a logical shorthand for `show`, or `NULL` for slot defaults
-#'   (`show = TRUE`, other fields `NULL`).
+#'   (`show = TRUE`, other fields `NA`).
 #' @param bottom Bottom rule options: a [topictable_options_rule()] object, a
 #'   named list, a logical shorthand for `show`, or `NULL` for slot defaults
-#'   (`show = TRUE`, other fields `NULL`).
+#'   (`show = TRUE`, other fields `NA`).
 #' @param ... Flattened child options such as `top_width`, `top_color`,
 #'   `bottom_show`, or `bottom_style`.
 #' @param .base Optional base `"topictable_options_frame"` object or named list.
@@ -588,17 +588,17 @@ topictable_options_frame <- function(..., top = NULL, bottom = NULL,
 #'
 #' @param rule Vertical separator rule options: a [topictable_options_rule()]
 #'   object, a named list, a logical shorthand for `show`, or `NULL` for slot
-#'   defaults (all `NULL` standalone; `show = TRUE` inside `header$column`;
+#'   defaults (all `NA` standalone; `show = TRUE` inside `header$column`;
 #'   disallowed inside `topic$column`).
 #' @param font Font options: a [topictable_options_font()] object, a named
-#'   list, or `NULL` for slot defaults (all `NULL` standalone; `bold = FALSE`
+#'   list, or `NULL` for slot defaults (all `NA` standalone; `bold = FALSE`
 #'   inside `topic$column`).
 #' @param fill Fill options (`stripe` disallowed): a
 #'   [topictable_options_fill()] object, a named list, a color shorthand, or
-#'   `NULL` for slot defaults (all `NULL`).
+#'   `NULL` for slot defaults (all `NA`).
 #' @param align Alignment options (`numeric` and `other` disallowed): a
 #'   [topictable_options_align()] object, a named list, a horizontal alignment
-#'   shorthand, or `NULL` for slot defaults (all `NULL` standalone;
+#'   shorthand, or `NULL` for slot defaults (all `NA` standalone;
 #'   `horizontal = "left"` inside `topic$column`).
 #' @param ... Flattened child options such as `rule_width`, `font_bold`,
 #'   `fill_color`, or `align_vertical`.
@@ -626,22 +626,22 @@ topictable_options_column <- function(..., rule = NULL, font = NULL,
 #'   (default: `TRUE`).
 #' @param font Header font options: a [topictable_options_font()] object, a
 #'   named list, or `NULL` for slot defaults (`bold = TRUE`, other fields
-#'   `NULL`).
+#'   `NA`).
 #' @param fill Header fill options (`stripe` disallowed): a
 #'   [topictable_options_fill()] object, a named list, a color shorthand, or
-#'   `NULL` for slot defaults (`color = NULL`).
+#'   `NULL` for slot defaults (`color = NA`).
 #' @param align Header alignment options (`numeric` and `other` disallowed): a
 #'   [topictable_options_align()] object, a named list, a horizontal alignment
-#'   shorthand, or `NULL` for slot defaults (all `NULL`).
+#'   shorthand, or `NULL` for slot defaults (all `NA`).
 #' @param inset Header cell padding options: a [topictable_options_inset()]
 #'   object, a named list, a length/vector shorthand, or `NULL` for slot
-#'   defaults (all `NULL`).
+#'   defaults (all `NA`).
 #' @param rule Horizontal rule below the column header: a
 #'   [topictable_options_rule()] object, a named list, a logical shorthand for
-#'   `show`, or `NULL` for slot defaults (`show = TRUE`, other fields `NULL`).
+#'   `show`, or `NULL` for slot defaults (`show = TRUE`, other fields `NA`).
 #' @param column Row-header column styling (`header_cols`): a
 #'   [topictable_options_column()] object, a named list, or `NULL` for slot
-#'   defaults (`rule$show = TRUE`, other fields `NULL`).
+#'   defaults (`rule$show = TRUE`, other fields `NA`).
 #' @param ... Flattened child options such as `font_face`, `fill_color`,
 #'   `rule_width`, or `column_rule_width`.
 #' @param .base Optional base `"topictable_options_header"` object or named
@@ -673,10 +673,10 @@ topictable_options_header <- function(..., repeating = TRUE, font = NULL,
 #'   line (default: `", "`).
 #' @param font Heading-line font options: a [topictable_options_font()] object,
 #'   a named list, or `NULL` for slot defaults (`bold = TRUE`, other fields
-#'   `NULL`).
+#'   `NA`).
 #' @param fill Heading-line fill options (`stripe` disallowed): a
 #'   [topictable_options_fill()] object, a named list, a color shorthand, or
-#'   `NULL` for slot defaults (`color = NULL`).
+#'   `NULL` for slot defaults (`color = NA`).
 #' @param align Heading-line alignment options (`numeric`, `other`, and
 #'   `vertical` disallowed): a [topictable_options_align()] object, a named
 #'   list, a horizontal alignment shorthand, or `NULL` for slot defaults
@@ -716,7 +716,7 @@ topictable_options_heading <- function(..., repeating = TRUE, sep = ", ",
 #'   `labels = TRUE` (default: `": "`).
 #' @param continued Continuation mark appended to repeated topic values on
 #'   later pages: a single non-blank string (default: `"(continued)"`), or
-#'   `NULL` / `NA` for no mark.
+#'   `NA` for no mark.
 #' @param missing_text Non-blank display text for missing (`NA` / `NaN`) topic
 #'   values in heading lines (default: `"(missing)"`).
 #' @param blank_text Non-blank display text for blank topic values in heading
@@ -732,7 +732,7 @@ topictable_options_heading <- function(..., repeating = TRUE, sep = ", ",
 #'   `0.5`, `0.75`, ... at successive outer levels).
 #' @param rule Horizontal group divider rule options: a
 #'   [topictable_options_rule()] object, a named list, a logical shorthand for
-#'   `show`, or `NULL` for slot defaults (`show = FALSE`, other fields `NULL`;
+#'   `show`, or `NULL` for slot defaults (`show = FALSE`, other fields `NA`;
 #'   when shown, `width` inherits table-wide `rule$width` if set, else
 #'   `"0.5pt"`).
 #' @param column Styling for topic columns shown as columns (`rule`
@@ -752,7 +752,7 @@ topictable_options_heading <- function(..., repeating = TRUE, sep = ", ",
 #'   "topictable_options_group")`.
 #' @examples
 #' topictable_options_topic()
-#' topictable_options_topic(layout = "auto", rule = TRUE, continued = NULL)
+#' topictable_options_topic(layout = "auto", rule = TRUE, continued = NA)
 #' @export
 topictable_options_topic <- function(..., layout = "column", labels = FALSE,
                                      label_sep = ": ",
@@ -775,7 +775,7 @@ topictable_options_topic <- function(..., layout = "column", labels = FALSE,
 #' @param orientation Requested page orientation: `"auto"` (default),
 #'   `"portrait"`, or `"landscape"`.
 #' @param limit Optional positive finite numeric threshold for automatic
-#'   orientation selection, or `NULL` / `NA` (default: `NULL`) for automatic
+#'   orientation selection, or `NA` (default) for automatic
 #'   behavior.
 #' @param ... Additional named options; unknown names raise a
 #'   `topictable_error_options` error.

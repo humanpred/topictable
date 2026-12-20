@@ -10,11 +10,13 @@
 #'
 #' When the same option is specified at multiple levels (for example inside a
 #' nested group object and again as a flattened argument in an outer call), the
-#' outermost call always wins. Passing `NULL` (or `NA`) for a nullable leaf
-#' clears that leaf to `NULL` (unset / inherit), while passing `NULL` for a
-#' subgroup (such as `header_font = NULL` or `header = NULL`) resets that
-#' subgroup to its slot defaults (for example, `header_font = NULL` restores
-#' `header$font$bold = TRUE` and clears the other header font fields). To
+#' outermost call always wins. `NA` is the only "none": passing `NA` for a
+#' leaf sets it to none (unset / inherit, or no mark for `topic_continued`),
+#' and passing `NA` for a subgroup (such as `header_font = NA` or
+#' `header = NA`) resets that subgroup to its slot defaults (for example,
+#' `header_font = NA` restores `header$font$bold = TRUE` and clears the other
+#' header font fields). `NULL` is an option not given: it keeps the value from
+#' `.base` or the default, exactly as if the argument were left out. To
 #' restore a single leaf to its default without resetting sibling leaves in its
 #' group, pass its default value explicitly (for example
 #' `header_font_bold = TRUE`).
@@ -26,13 +28,13 @@
 #' @param ... Flattened options routed by subgroup prefix (for example
 #'   `font_face = "Arial"`, `topic_rule = TRUE`, `header_column_rule_width = 1`).
 #'   Placed first so option names are matched exactly without partial matching.
-#' @param na_text Display text for `NA` body cells: `NULL` or `NA` (default:
-#'   `NULL`, empty cell), or a single non-blank string.
+#' @param na_text Display text for `NA` body cells: `NA` (default:
+#'   `NA`, empty cell), or a single non-blank string.
 #' @param minus_sign Whether to replace hyphen-minus (`"-"`) with the Unicode
 #'   minus sign in numeric columns (default: `TRUE`).
 #' @param rule Table-wide default rule styling (`show` disallowed): a
 #'   [topictable_options_rule()] object, a named list, or `NULL` for defaults
-#'   (`style = "solid"`, `width = NULL`, `color = NULL`).
+#'   (`style = "solid"`, `width = NA`, `color = NA`).
 #' @param frame Top and bottom frame rules: a [topictable_options_frame()]
 #'   object, a named list, or `NULL` for defaults (`top$show = TRUE`,
 #'   `bottom$show = TRUE`).
@@ -48,13 +50,13 @@
 #'   unless `topic_column_fill` is set.
 #' @param align Table-wide alignment (`horizontal` disallowed): a
 #'   [topictable_options_align()] object, a named list, or `NULL` for defaults
-#'   (`numeric = "right"`, `other = "left"`, `vertical = NULL`).
+#'   (`numeric = "right"`, `other = "left"`, `vertical = NA`).
 #' @param inset Table-wide cell padding: a [topictable_options_inset()] object,
 #'   a named list, a length/vector shorthand, or `NULL` for defaults (all
-#'   `NULL`).
+#'   `NA`).
 #' @param gutter Table-wide column and row gutter spacing: a
 #'   [topictable_options_gutter()] object, a named list, or `NULL` for defaults
-#'   (`column = NULL`, `row = NULL`).
+#'   (`column = NA`, `row = NA`).
 #' @param header Column header and row-header column options: a
 #'   [topictable_options_header()] object, a named list, or `NULL` for defaults
 #'   (`repeating = TRUE`, `font$bold = TRUE`, `rule$show = TRUE`,
@@ -72,7 +74,7 @@
 #'   set, else `"0.5pt"`.
 #' @param page Page orientation wrapper options: a [topictable_options_page()]
 #'   object, a named list, or `NULL` for defaults (`orientation = "auto"`,
-#'   `limit = NULL`).
+#'   `limit = NA`).
 #' @param figure Quarto figure rule options: a [topictable_options_figure()]
 #'   object, a named list, or `NULL` for defaults (`breakable = TRUE`,
 #'   `caption_sticky = TRUE`, `caption_position = "top"`).
@@ -96,11 +98,11 @@
 #' )
 #' update(house, font_size = 8.5, topic_rule = TRUE)
 #'
-#' # Clear a single leaf with NULL (unset / inherit):
-#' update(house, header_font_bold = NULL)
+#' # Clear a single leaf with NA (unset / inherit):
+#' update(house, header_font_bold = NA)
 #'
 #' # Reset a whole subgroup back to its slot defaults:
-#' update(house, header_font = NULL)
+#' update(house, header_font = NA)
 #'
 #' # Restore one leaf to its default without resetting sibling leaves:
 #' update(house, header_font_bold = TRUE)
@@ -159,7 +161,7 @@ as_topictable_options <- function(x, .base = NULL, ...) {
 #' @param object,x A `"topictable_options_group"` object (including
 #'   `"topictable_options"`).
 #' @param all Logical scalar (`FALSE` by default). When `TRUE`, display every
-#'   option including unset (`NULL`) leaves, marking modified options with `*`.
+#'   option including unset (`NA`) leaves, marking modified options with `*`.
 #' @param ... For `update()`, named option overrides (direct or flattened).
 #'   Unused by `format()`, `print()`, and `as.list()`.
 #' @returns
@@ -198,7 +200,7 @@ format.topictable_options_group <- function(x, all = FALSE, ...) {
   )
   cls <- meta$spec$class
   is_pure_leaf <- length(meta$spec$subgroups) == 0L &&
-    all(vapply(defaults, is.null, logical(1)))
+    all(vapply(unclass(defaults), is.null, logical(1)))
   set_fields <- if (is_pure_leaf && !is.null(attr(x, "set"))) attr(x, "set") else character(0)
   n_changed <- .count_option_diffs(x, defaults, meta$group, meta$disallowed, set_fields = set_fields)
   label <- if (is_pure_leaf) "set" else "modified"
@@ -390,6 +392,10 @@ as.list.topictable_options_group <- function(x, ...) {
   # dropped silently below.
   base_obj <- .unpack_base(base, group, spec)
 
+  # An explicit `NULL` is an option not given: it keeps the `.base` or default
+  # value. Only `NA` sets an option to none.
+  explicit <- explicit[!vapply(explicit, is.null, logical(1))]
+
   # Partition explicit arguments into direct leaves, direct subgroups, and
   # prefix-routed subgroup overrides using longest prefix matching.
   direct_leaves <- list()
@@ -434,7 +440,7 @@ as.list.topictable_options_group <- function(x, ...) {
     has_base <- lf %in% base_obj$set
 
     if (in_disallowed) {
-      if (has_explicit && !.is_unset(direct_leaves[[lf]])) {
+      if (has_explicit) {
         topictable_abort(
           sprintf("`%s` is not allowed in this option group.", full_name),
           c("disallowed", "options")
@@ -482,8 +488,7 @@ as.list.topictable_options_group <- function(x, ...) {
     routed <- routed_subs[[s]]
 
     if (in_disallowed) {
-      routed_non_unset <- length(routed) > 0L && any(!vapply(routed, .is_unset, logical(1)))
-      if ((has_direct && !.is_unset(direct_subs[[s]])) || routed_non_unset) {
+      if (has_direct || length(routed) > 0L) {
         topictable_abort(
           sprintf("`%s%s` is not allowed in this option group.", path, s),
           c("disallowed", "options")
@@ -528,7 +533,7 @@ as.list.topictable_options_group <- function(x, ...) {
       } else {
         direct_explicit <- .coerce_subgroup_shorthand(dval, sub_spec$group, paste0(path, s))
         bad_sh <- intersect(names(direct_explicit), sub_spec$disallowed)
-        bad_sh <- bad_sh[!vapply(direct_explicit[bad_sh], .is_unset, logical(1))]
+        bad_sh <- bad_sh[!vapply(direct_explicit[bad_sh], is.null, logical(1))]
         if (length(bad_sh) > 0L) {
           .abort_disallowed_shorthand(paste0(path, s), sub_spec$group, bad_sh[[1L]])
         }
@@ -1064,14 +1069,21 @@ as.list.topictable_options_group <- function(x, ...) {
   )
 }
 
-# Recursively strip `"topictable_options_group"` classes into plain named lists.
+# Recursively strip `"topictable_options_group"` classes into plain named
+# lists. A leaf set to none is `NA` in the list, since `NULL` there would mean
+# "not given" and rebuild with the default; a disallowed leaf stays `NULL`.
 .options_to_plain_list <- function(x) {
   if (!inherits(x, "topictable_options_group") || !is.list(x)) {
     return(x)
   }
+  meta <- .group_meta(x, "x")
+  leaf_names <- setdiff(.spec_names(meta$spec$leaves), meta$disallowed)
   nms <- names(x)
   out <- lapply(unclass(x), .options_to_plain_list)
   names(out) <- nms
+  for (lf in intersect(leaf_names, nms[vapply(out, is.null, logical(1))])) {
+    out[lf] <- list(NA)
+  }
   out
 }
 
@@ -1082,7 +1094,7 @@ as.list.topictable_options_group <- function(x, ...) {
 # Format a single leaf option value for compact printing.
 .format_option_value <- function(val) {
   if (is.null(val)) {
-    return("NULL")
+    return("NA")
   }
   if (inherits(val, "topictable_color")) {
     return(.format_color_display(val, quote_hex = TRUE))

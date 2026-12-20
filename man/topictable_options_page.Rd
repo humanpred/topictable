@@ -20,7 +20,7 @@ topictable_options_page(
 \code{"portrait"}, or \code{"landscape"}.}
 
 \item{limit}{Optional positive finite numeric threshold for automatic
-orientation selection, or \code{NULL} / \code{NA} (default: \code{NULL}) for automatic
+orientation selection, or \code{NA} (default) for automatic
 behavior.}
 
 \item{.base}{Optional base \code{"topictable_options_page"} object or named list.}

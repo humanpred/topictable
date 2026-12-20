@@ -19,15 +19,15 @@ topictable_options_align(
 \code{topictable_error_options} error.}
 
 \item{numeric}{Default horizontal alignment for numeric data columns:
-\code{NULL} or \code{NA} (default: \code{NULL}), \code{"left"}, \code{"center"}, or \code{"right"}.}
+\code{NA} (default: \code{NA}), \code{"left"}, \code{"center"}, or \code{"right"}.}
 
 \item{other}{Default horizontal alignment for non-numeric data columns:
-\code{NULL} or \code{NA} (default: \code{NULL}), \code{"left"}, \code{"center"}, or \code{"right"}.}
+\code{NA} (default: \code{NA}), \code{"left"}, \code{"center"}, or \code{"right"}.}
 
 \item{horizontal}{Horizontal alignment for a specific table section:
-\code{NULL} or \code{NA} (default: \code{NULL}), \code{"left"}, \code{"center"}, or \code{"right"}.}
+\code{NA} (default: \code{NA}), \code{"left"}, \code{"center"}, or \code{"right"}.}
 
-\item{vertical}{Vertical alignment: \code{NULL} or \code{NA} (default: \code{NULL}),
+\item{vertical}{Vertical alignment: \code{NA} (default: \code{NA}),
 \code{"top"}, \code{"middle"}, or \code{"bottom"}.}
 
 \item{.base}{Optional base \code{"topictable_options_align"} object or named list
@@ -42,7 +42,7 @@ An object of class \code{c("topictable_options_align", "topictable_options_group
 \description{
 Creates a validated \code{"topictable_options_align"} object describing
 horizontal and vertical cell alignment. Standalone calls default every
-option to \code{NULL} (unset / inherit).
+option to \code{NA} (unset / inherit).
 }
 \details{
 When mounted in an alignment slot where \code{horizontal} is allowed (such as

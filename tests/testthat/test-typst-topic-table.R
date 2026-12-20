@@ -1560,7 +1560,8 @@ test_that("the continuation mark is \"(continued)\" by default, another text, or
   expect_identical(format(topic_table(d, "subject"))[[1L]], "#let topictable-topic-continued = [ (continued)]")
   expect_identical(topic_table(d, "subject", topic_continued = "(cont.)")$options$topic$continued, "(cont.)")
   expect_identical(format(topic_table(d, "subject", topic_continued = "(cont.)"))[[1L]], "#let topictable-topic-continued = [ (cont.)]")
-  for (none in list(NULL, NA, NA_character_, NA_real_, NA_integer_)) {
+  expect_identical(topic_table(d, "subject", topic_continued = NULL)$options$topic$continued, "(continued)")
+  for (none in list(NA, NA_character_, NA_real_, NA_integer_)) {
     tbl <- topic_table(d, "subject", topic_continued = none)
     expect_null(tbl$options$topic$continued)
     expect_identical(format(tbl)[[1L]], "#let topictable-topic-continued = []")
@@ -1608,7 +1609,8 @@ test_that(".resolve_topic_layout_for_cols gives each topic column \"column\" or 
 test_that("topic_layout validation refuses values that are not a layout, or not one for each topic column", {
   topics <- c("Part", "Subject")
   d <- data.frame(Part = "A", Subject = "S1", value = 1)
-  for (bad in list("row", 1, NA_character_, c("column", NA), character(0), TRUE, c("header", "row"), NULL)) {
+  expect_identical(topic_table(d, topic_cols = topics, topic_layout = NULL), topic_table(d, topic_cols = topics))
+  for (bad in list("row", 1, NA_character_, c("column", NA), character(0), TRUE, c("header", "row"))) {
     expect_error(
       topic_table(d, topic_cols = topics, topic_layout = bad),
       "`topic_layout` must be \"column\", \"header\", or \"auto\" (a single value or one per topic column).",
@@ -1994,7 +1996,8 @@ test_that("topic_keep_groups defaults to TRUE and refuses non-boolean values", {
   d <- data.frame(subject = c("S1", "S1", "S2"), value = 1:3)
   tt <- topic_table(d, topic_cols = "subject")
   expect_identical(tt$options$topic$keep_groups, TRUE)
-  for (bad in list(NULL, NA, "yes", c(TRUE, TRUE), 1, logical(0))) {
+  expect_identical(topic_table(d, topic_cols = "subject", topic_keep_groups = NULL), tt)
+  for (bad in list(NA, "yes", c(TRUE, TRUE), 1, logical(0))) {
     expect_error(
       topic_table(d, topic_cols = "subject", topic_keep_groups = bad),
       "`topic_keep_groups` must be a single TRUE or FALSE.",

@@ -258,7 +258,7 @@
 #' tables take the first form that fits on it, and the record says `"auto"`.
 #'
 #' `page$limit` (flattened as `page_limit`) is the wrap limit of step 1. Its
-#' default (`NULL` or `NA`) is the ratio of
+#' default (`NA`) is the ratio of
 #' the heights of the text on the home page and on the flipped page (about
 #' 1.4 on US letter with margins of an inch: (11 - 2) / (8.5 - 2)), so that
 #' by default a table stays on the home page unless the flipped page would

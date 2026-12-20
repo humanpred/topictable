@@ -26,27 +26,27 @@ topictable_options_header(
 
 \item{font}{Header font options: a \code{\link[=topictable_options_font]{topictable_options_font()}} object, a
 named list, or \code{NULL} for slot defaults (\code{bold = TRUE}, other fields
-\code{NULL}).}
+\code{NA}).}
 
 \item{fill}{Header fill options (\code{stripe} disallowed): a
 \code{\link[=topictable_options_fill]{topictable_options_fill()}} object, a named list, a color shorthand, or
-\code{NULL} for slot defaults (\code{color = NULL}).}
+\code{NULL} for slot defaults (\code{color = NA}).}
 
 \item{align}{Header alignment options (\code{numeric} and \code{other} disallowed): a
 \code{\link[=topictable_options_align]{topictable_options_align()}} object, a named list, a horizontal alignment
-shorthand, or \code{NULL} for slot defaults (all \code{NULL}).}
+shorthand, or \code{NULL} for slot defaults (all \code{NA}).}
 
 \item{inset}{Header cell padding options: a \code{\link[=topictable_options_inset]{topictable_options_inset()}}
 object, a named list, a length/vector shorthand, or \code{NULL} for slot
-defaults (all \code{NULL}).}
+defaults (all \code{NA}).}
 
 \item{rule}{Horizontal rule below the column header: a
 \code{\link[=topictable_options_rule]{topictable_options_rule()}} object, a named list, a logical shorthand for
-\code{show}, or \code{NULL} for slot defaults (\code{show = TRUE}, other fields \code{NULL}).}
+\code{show}, or \code{NULL} for slot defaults (\code{show = TRUE}, other fields \code{NA}).}
 
 \item{column}{Row-header column styling (\code{header_cols}): a
 \code{\link[=topictable_options_column]{topictable_options_column()}} object, a named list, or \code{NULL} for slot
-defaults (\code{rule$show = TRUE}, other fields \code{NULL}).}
+defaults (\code{rule$show = TRUE}, other fields \code{NA}).}
 
 \item{.base}{Optional base \code{"topictable_options_header"} object or named
 list.}

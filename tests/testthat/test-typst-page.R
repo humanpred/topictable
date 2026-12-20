@@ -552,7 +552,8 @@ test_that("the page settings of a page wrapper are checked, with errors that say
       sprintf("#topictable-page((topictable-page-member-1,), asked: \"%s\", limit: auto)[", orientation)
     )
   }
-  for (bad in list("none", "Auto", c("auto", "portrait"), NA_character_, NULL, 1, TRUE)) {
+  expect_identical(topic_table_page_open(list(t1), page_orientation = NULL), topic_table_page_open(list(t1)))
+  for (bad in list("none", "Auto", c("auto", "portrait"), NA_character_, 1, TRUE)) {
     expect_error(
       topic_table_page_open(list(t1), page_orientation = bad),
       class = "topictable_error_page_orientation"
@@ -667,7 +668,6 @@ test_that("topic_table_page_open, slot, and close emit the page wrapper and vali
     class = "topictable_error_labels"
   )
   expect_error(topic_table_page_open(list(t1), page_orientation = "none"), class = "topictable_error_page_orientation")
-  expect_error(topic_table_page_open(list(t1), page_orientation = NULL), class = "topictable_error_page_orientation")
   expect_error(topic_table_page_open(list(t1), page_orientation = "Landscape"), class = "topictable_error_page_orientation")
   expect_error(topic_table_page_open(list(t1), page_limit = 0), class = "topictable_error_page_limit")
   expect_error(topic_table_page_open(list(t1), bogus = 1), class = "topictable_error_options")

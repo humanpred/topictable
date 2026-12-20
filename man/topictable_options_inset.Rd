@@ -21,26 +21,26 @@ topictable_options_inset(
 \item{...}{Additional named options; unknown names raise a
 \code{topictable_error_options} error.}
 
-\item{all}{Uniform padding on all sides: \code{NULL} or \code{NA} (default: \code{NULL}),
+\item{all}{Uniform padding on all sides: \code{NA} (default: \code{NA}),
 a single non-negative finite number in \code{pt}, or a non-negative length
 string with unit \code{pt}, \code{mm}, \code{cm}, \verb{in}, or \code{em}.}
 
-\item{x}{Horizontal padding (\code{left} and \code{right}): \code{NULL} or \code{NA} (default:
-\code{NULL}), or a non-negative length.}
+\item{x}{Horizontal padding (\code{left} and \code{right}): \code{NA} (default:
+\code{NA}), or a non-negative length.}
 
-\item{y}{Vertical padding (\code{top} and \code{bottom}): \code{NULL} or \code{NA} (default:
-\code{NULL}), or a non-negative length.}
+\item{y}{Vertical padding (\code{top} and \code{bottom}): \code{NA} (default:
+\code{NA}), or a non-negative length.}
 
-\item{top}{Top padding: \code{NULL} or \code{NA} (default: \code{NULL}), or a non-negative
+\item{top}{Top padding: \code{NA} (default: \code{NA}), or a non-negative
 length.}
 
-\item{bottom}{Bottom padding: \code{NULL} or \code{NA} (default: \code{NULL}), or a
+\item{bottom}{Bottom padding: \code{NA} (default: \code{NA}), or a
 non-negative length.}
 
-\item{left}{Left padding: \code{NULL} or \code{NA} (default: \code{NULL}), or a
+\item{left}{Left padding: \code{NA} (default: \code{NA}), or a
 non-negative length.}
 
-\item{right}{Right padding: \code{NULL} or \code{NA} (default: \code{NULL}), or a
+\item{right}{Right padding: \code{NA} (default: \code{NA}), or a
 non-negative length.}
 
 \item{.base}{Optional base \code{"topictable_options_inset"} object or named list
@@ -55,7 +55,7 @@ An object of class \code{c("topictable_options_inset", "topictable_options_group
 \description{
 Creates a validated \code{"topictable_options_inset"} object describing cell
 padding on all sides, horizontally/vertically, or per edge. Standalone calls
-default every option to \code{NULL} (unset / inherit).
+default every option to \code{NA} (unset / inherit).
 }
 \details{
 When mounted in an inset slot (\code{inset} or \code{header$inset}), a single unnamed

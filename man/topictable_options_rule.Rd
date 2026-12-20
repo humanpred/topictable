@@ -18,25 +18,25 @@ topictable_options_rule(
 \item{...}{Additional named options; unknown names raise a
 \code{topictable_error_options} error.}
 
-\item{show}{Whether to draw the rule: \code{NULL} or \code{NA} (default: \code{NULL},
+\item{show}{Whether to draw the rule: \code{NA} (default: \code{NA},
 unset / inherit), \code{TRUE}, or \code{FALSE}.}
 
-\item{width}{Rule thickness: \code{NULL} or \code{NA} (default: \code{NULL}), a single
+\item{width}{Rule thickness: \code{NA} (default: \code{NA}), a single
 positive finite number interpreted in \code{pt} (for example \code{0.5} becomes
 \code{"0.5pt"}), or a positive length string with unit \code{pt}, \code{mm}, \code{cm}, \verb{in},
 or \code{em}.}
 
-\item{color}{Rule color: \code{NULL} or \code{NA} (default: \code{NULL}), a color string
+\item{color}{Rule color: \code{NA} (default: \code{NA}), a color string
 accepted by \code{\link[=topictable_color]{topictable_color()}}, or a \code{"topictable_color"} object.}
 
-\item{style}{Line dash style: \code{NULL} or \code{NA} (default: \code{NULL}), \code{"solid"},
+\item{style}{Line dash style: \code{NA} (default: \code{NA}), \code{"solid"},
 \code{"dashed"}, or \code{"dotted"}.}
 
 \item{.base}{Optional base \code{"topictable_options_rule"} object or named list
 whose settings are inherited before applying explicit arguments.}
 
 \item{.disallowed}{Character vector of option names disallowed in this group
-(default: \code{character(0)}). Explicit non-\code{NULL} values for disallowed names
+(default: \code{character(0)}). Explicit values (\code{NA} included) for disallowed names
 raise a \code{topictable_error_disallowed} error; values inherited through
 \code{.base} are ignored.}
 }
@@ -46,7 +46,7 @@ An object of class \code{c("topictable_options_rule", "topictable_options_group"
 \description{
 Creates a validated \code{"topictable_options_rule"} object describing a table
 rule (horizontal line, vertical line, or cell grid stroke). Standalone calls
-default every option to \code{NULL} (unset / inherit) so the object can be reused
+default every option to \code{NA} (unset / inherit) so the object can be reused
 across slots (\code{frame}, \code{header}, \code{topic}, \code{grid}, and table-wide \code{rule})
 without overwriting slot-specific defaults.
 }

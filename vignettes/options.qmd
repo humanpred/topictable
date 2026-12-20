@@ -109,9 +109,16 @@ opts_compact
 show_typst(typst_excerpt(tt1, patterns = "^  #set text\\("))
 ```
 
+`NA` is the only "none": it clears an option, or resets a whole group to its defaults. `NULL` is an option not given, so it changes nothing.
+
+```{r}
+update(opts, header_fill = NA)
+identical(update(opts, header_fill = NULL), opts)
+```
+
 ## Option groups
 
-Leaf groups — `topictable_options_font()`, `topictable_options_rule()`, and `topictable_options_fill()` — leave unset fields as `NULL` so you can define a style once and mount it in several places without overwriting slot defaults (such as bold headers or visible frame rules). When the same option is set at more than one level, the outermost setting wins: below, `header_font_size = 10` overrides the `9pt` size from `house_font` inside `header`.
+Leaf groups — `topictable_options_font()`, `topictable_options_rule()`, and `topictable_options_fill()` — leave the fields you don't set unset, so you can define a style once and mount it in several places without overwriting slot defaults (such as bold headers or visible frame rules). When the same option is set at more than one level, the outermost setting wins: below, `header_font_size = 10` overrides the `9pt` size from `house_font` inside `header`.
 
 ```{r}
 house_font <- topictable_options_font(face = "Arial", size = 9)
@@ -211,7 +218,7 @@ tt_sess$options$font$size
 
 ## Topic presentation options
 
-The `topic` group controls where topic columns appear (`topic_layout`: `"column"`, `"header"`, a mixed vector with `"header"` before `"column"`, or `"auto"`), whether heading lines include column names (`topic_labels`, `topic_label_sep`), and how missing or empty topic values display in heading lines (`topic_missing_text`, `topic_blank_text`). Set `topic_continued = NA` (or `NULL`) to omit the continuation mark; `topic_keep_groups = TRUE` keeps fitting groups together across page breaks, with `topic_keep_groups_min_fill` (in `[0, 1]`, default `0.5`) setting the minimum page fill before an outer group breaks early.
+The `topic` group controls where topic columns appear (`topic_layout`: `"column"`, `"header"`, a mixed vector with `"header"` before `"column"`, or `"auto"`), whether heading lines include column names (`topic_labels`, `topic_label_sep`), and how missing or empty topic values display in heading lines (`topic_missing_text`, `topic_blank_text`). Set `topic_continued = NA` to omit the continuation mark (`NULL`, like any option not given, keeps the default `"(continued)"`); `topic_keep_groups = TRUE` keeps fitting groups together across page breaks, with `topic_keep_groups_min_fill` (in `[0, 1]`, default `0.5`) setting the minimum page fill before an outer group breaks early.
 
 ```{r}
 d2 <- data.frame(

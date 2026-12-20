@@ -122,7 +122,7 @@ limit), and the record's orientation is \code{"auto"}. So is it with
 tables take the first form that fits on it, and the record says \code{"auto"}.
 
 \code{page$limit} (flattened as \code{page_limit}) is the wrap limit of step 1. Its
-default (\code{NULL} or \code{NA}) is the ratio of
+default (\code{NA}) is the ratio of
 the heights of the text on the home page and on the flipped page (about
 1.4 on US letter with margins of an inch: (11 - 2) / (8.5 - 2)), so that
 by default a table stays on the home page unless the flipped page would

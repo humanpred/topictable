@@ -16,12 +16,12 @@ topictable_options_fill(
 \item{...}{Additional named options; unknown names raise a
 \code{topictable_error_options} error.}
 
-\item{color}{Background fill color: \code{NULL} or \code{NA} (default: \code{NULL}), a
+\item{color}{Background fill color: \code{NA} (default: \code{NA}), a
 color string accepted by \code{\link[=topictable_color]{topictable_color()}}, or a \code{"topictable_color"}
 object.}
 
-\item{stripe}{Alternating body-row fill color: \code{NULL} or \code{NA} (default:
-\code{NULL}), a color string accepted by \code{\link[=topictable_color]{topictable_color()}}, or a
+\item{stripe}{Alternating body-row fill color: \code{NA} (default:
+\code{NA}), a color string accepted by \code{\link[=topictable_color]{topictable_color()}}, or a
 \code{"topictable_color"} object. Allowed only on table-wide \code{fill}. In a topic
 table, striping fills only data cells; a topic column's spanning cell
 covers rows from both stripes and stays unfilled unless
@@ -39,7 +39,7 @@ An object of class \code{c("topictable_options_fill", "topictable_options_group"
 \description{
 Creates a validated \code{"topictable_options_fill"} object describing background
 fill and alternating row striping. Standalone calls default every option to
-\code{NULL} (unset / inherit). When mounted in a section where \code{stripe} is
+\code{NA} (unset / inherit). When mounted in a section where \code{stripe} is
 disallowed (such as \code{header}, \code{header$column}, \code{topic$column}, or
 \code{topic$heading}), a pre-built \code{"topictable_options_fill"} object can still
 be reused directly and its \code{stripe} value is ignored, while explicitly

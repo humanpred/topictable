@@ -193,7 +193,7 @@ page.
 
 The continuation mark (\code{topic$continued}, flattened as \code{topic_continued})
 is \code{"(continued)"} by default. Supply another single string with visible
-text, or \code{NA} / \code{NULL} for no mark: a repeated value is then the value
+text, or \code{NA} for no mark: a repeated value is then the value
 alone. Empty or blank strings are refused. The mark costs a table nothing:
 with the mark every row is as tall, and every page holds the same rows, as
 without it, and no table

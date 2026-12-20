@@ -27,11 +27,11 @@ line (default: \code{", "}).}
 
 \item{font}{Heading-line font options: a \code{\link[=topictable_options_font]{topictable_options_font()}} object,
 a named list, or \code{NULL} for slot defaults (\code{bold = TRUE}, other fields
-\code{NULL}).}
+\code{NA}).}
 
 \item{fill}{Heading-line fill options (\code{stripe} disallowed): a
 \code{\link[=topictable_options_fill]{topictable_options_fill()}} object, a named list, a color shorthand, or
-\code{NULL} for slot defaults (\code{color = NULL}).}
+\code{NULL} for slot defaults (\code{color = NA}).}
 
 \item{align}{Heading-line alignment options (\code{numeric}, \code{other}, and
 \code{vertical} disallowed): a \code{\link[=topictable_options_align]{topictable_options_align()}} object, a named

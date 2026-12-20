@@ -691,17 +691,17 @@ test_that("every leaf in the option tree reaches Typst with default, exact overr
   }
 })
 
-test_that("grid_show distinguishes FALSE (stroke: none), NULL (inherit), and TRUE (resolved stroke)", {
+test_that("grid_show distinguishes FALSE (stroke: none), NA (inherit), and TRUE (resolved stroke)", {
   d <- data.frame(x = 1:2, y = c("a", "b"))
   def <- format(topic_table(d))
-  inherit <- format(topic_table(d, grid_show = NULL))
-  inherit_na <- format(topic_table(d, grid_show = NA))
+  inherit <- format(topic_table(d, grid_show = NA))
+  given_null <- format(topic_table(d, grid_show = NULL))
   shown <- format(topic_table(d, grid = TRUE))
   custom <- format(topic_table(d, grid = TRUE, grid_width = 0.75, grid_color = "grey50", grid_style = "dashed"))
 
   expect_true("  stroke: none," %in% def)
   expect_false(any(grepl("^  stroke:", inherit)))
-  expect_identical(inherit_na, inherit)
+  expect_identical(given_null, def)
   expect_true("  stroke: 0.5pt," %in% shown)
   expect_true("  stroke: (thickness: 0.75pt, paint: rgb(\"#7f7f7fff\"), dash: \"dashed\")," %in% custom)
 })
@@ -796,15 +796,15 @@ test_that("font bold inheritance works for root, header, topic column, and topic
   expect_true("  #set text(weight: \"bold\")" %in% bold_root)
   expect_true("  ([#text(weight: \"regular\")[P1]], [#text(weight: \"regular\")[P2]],)," %in% bold_root)
 
-  # Clearing topic_column_font_bold = NULL inherits root bold without emitting weight: "regular".
-  inherit_tc <- format(topic_table(d, topic_cols = "Part", font_bold = TRUE, topic_column_font_bold = NULL))
+  # Clearing topic_column_font_bold = NA inherits root bold without emitting weight: "regular".
+  inherit_tc <- format(topic_table(d, topic_cols = "Part", font_bold = TRUE, topic_column_font_bold = NA))
   expect_true("  ([P1], [P2],)," %in% inherit_tc)
 
-  # Clearing header_font_bold = NULL and topic_heading_font_bold = NULL emits unstyled text.
-  plain_hdr <- format(topic_table(d, header_font_bold = NULL))
+  # Clearing header_font_bold = NA and topic_heading_font_bold = NA emits unstyled text.
+  plain_hdr <- format(topic_table(d, header_font_bold = NA))
   expect_true("  table.header(repeat: true, table.hline(), [Part], [Subject], [Param], [Value], table.hline(),)," %in% plain_hdr)
 
-  plain_hdg <- format(topic_table(d, topic_cols = "Part", topic_layout = "header", topic_heading_font_bold = NULL))
+  plain_hdg <- format(topic_table(d, topic_cols = "Part", topic_layout = "header", topic_heading_font_bold = NA))
   expect_true("      cells.push(table.header(level: 2, table.cell(colspan: 4 - form, align: left, line(group, " %in% plain_hdg)
   expect_true("  width: measure(body + topictable-topic-continued).width," %in% plain_hdg)
 })
@@ -823,7 +823,7 @@ test_that("align_numeric, align_other, and header_column_align yield to explicit
   ))
   expect_true("  align: (left, center, right,)," %in% out_override)
 
-  out_auto <- format(topic_table(d, align_numeric = NULL, align_other = NULL))
+  out_auto <- format(topic_table(d, align_numeric = NA, align_other = NA))
   expect_true("  align: (auto, auto, auto,)," %in% out_auto)
 })
 
@@ -904,7 +904,7 @@ test_that(".typst_topic_keep_defs uses 1 - (1 - f)^d for outer fill thresholds w
   expect_false(any(grepl("0.000001", keep3_one, fixed = TRUE)))
 })
 
-test_that("vertical alignment with NULL horizontal emits the vertical keyword alone (never auto + vertical)", {
+test_that("vertical alignment with no horizontal emits the vertical keyword alone (never auto + vertical)", {
   expect_null(.typst_combine_align(NULL, NULL))
   expect_null(.typst_combine_align("auto", NULL))
   expect_identical(.typst_combine_align(NULL, "middle"), "horizon")
@@ -914,21 +914,21 @@ test_that("vertical alignment with NULL horizontal emits the vertical keyword al
   expect_identical(.typst_combine_align("right", NULL), "right")
 
   d <- data.frame(a = c("x", "y"), n = 1:2, m = 3:4)
-  out_num_null <- format(topic_table(d, align_numeric = NULL, align_vertical = "middle"))
+  out_num_null <- format(topic_table(d, align_numeric = NA, align_vertical = "middle"))
   expect_true("  align: (left + horizon, horizon, horizon,)," %in% out_num_null)
   expect_false(any(grepl("auto +", out_num_null, fixed = TRUE)))
 
-  out_both_null <- format(topic_table(d, align_numeric = NULL, align_other = NULL, align_vertical = "bottom"))
+  out_both_null <- format(topic_table(d, align_numeric = NA, align_other = NA, align_vertical = "bottom"))
   expect_true("  align: (bottom, bottom, bottom,)," %in% out_both_null)
 
-  out_hc_null <- format(topic_table(d, header_cols = 1, align_other = NULL, header_column_align_vertical = "middle"))
+  out_hc_null <- format(topic_table(d, header_cols = 1, align_other = NA, header_column_align_vertical = "middle"))
   expect_true("  align: (horizon, right, right,)," %in% out_hc_null)
 
   d_topic <- .test_typst_fixture()
   out_tc_v <- format(topic_table(
     d_topic,
     topic_cols = "Part",
-    topic_column_align_horizontal = NULL,
+    topic_column_align_horizontal = NA,
     topic_column_align_vertical = "middle"
   ))
   expect_true("    align: (horizon,) * (1 - form) + (left, left, right,)," %in% out_tc_v)
@@ -937,7 +937,7 @@ test_that("vertical alignment with NULL horizontal emits the vertical keyword al
   out_tc_inherit_v <- format(topic_table(
     d_topic,
     topic_cols = "Part",
-    topic_column_align_horizontal = NULL,
+    topic_column_align_horizontal = NA,
     align_vertical = "bottom"
   ))
   expect_true("    align: (bottom,) * (1 - form) + (left + bottom, left + bottom, right + bottom,)," %in% out_tc_inherit_v)
@@ -945,14 +945,14 @@ test_that("vertical alignment with NULL horizontal emits the vertical keyword al
   out_tc_both_null <- format(topic_table(
     d_topic,
     topic_cols = "Part",
-    topic_column_align_horizontal = NULL
+    topic_column_align_horizontal = NA
   ))
   expect_true("    align: (auto,) * (1 - form) + (left, left, right,)," %in% out_tc_both_null)
 
   out_tc_zero_rows <- format(topic_table(
     d_topic[0, ],
     topic_cols = "Part",
-    topic_column_align_horizontal = NULL,
+    topic_column_align_horizontal = NA,
     topic_column_align_vertical = "middle"
   ))
   expect_true("  align: (horizon, left, left, right,)," %in% out_tc_zero_rows)
@@ -1035,8 +1035,8 @@ test_that("every route override and combined option table compiles silently in o
     v = 1:5
   )
   combined_blocks <- list(
-    c("#[", format(topic_table(d, align_numeric = NULL, align_vertical = "middle")), "]", ""),
-    c("#[", format(topic_table(d, topic_cols = "Part", topic_column_align_horizontal = NULL, topic_column_align_vertical = "middle")), "]", ""),
+    c("#[", format(topic_table(d, align_numeric = NA, align_vertical = "middle")), "]", ""),
+    c("#[", format(topic_table(d, topic_cols = "Part", topic_column_align_horizontal = NA, topic_column_align_vertical = "middle")), "]", ""),
     c("#[", format(topic_table(d, topic_cols = c("Part", "Subject"), topic_layout = c("header", "column"), fill_stripe = "#f0f0f0", topic_heading_fill = "#dce4ed", topic_column_fill = "#f7f9fc")), "]", ""),
     c("#[", format(topic_table(d3, topic_cols = c("A", "B", "C"), topic_keep_groups_min_fill = 0)), "]", ""),
     c("#[", format(topic_table(d3, topic_cols = c("A", "B", "C"), topic_keep_groups_min_fill = 1)), "]", "")

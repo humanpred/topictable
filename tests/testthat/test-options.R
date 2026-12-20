@@ -156,7 +156,7 @@
         list(raw = "0.2cm", expected = "0.2cm"),
         list(raw = "1in", expected = "1in"),
         list(raw = "1.25em", expected = "1.25em"),
-        list(raw = NULL, expected = NULL),
+        list(raw = NA, expected = NULL),
         list(raw = NA, expected = NULL)
       ),
       invalid = list(0, -1, "0pt", "-1pt", "10px", "50%", "", "   ", NaN, Inf, TRUE, c(1, 2), "1pt); #panic()")
@@ -169,7 +169,7 @@
         list(raw = "0pt", expected = "0pt"),
         list(raw = "0.5em", expected = "0.5em"),
         list(raw = ".25in", expected = "0.25in"),
-        list(raw = NULL, expected = NULL),
+        list(raw = NA, expected = NULL),
         list(raw = NA, expected = NULL)
       ),
       invalid = list(-0.5, "-1pt", "10px", "50%", "", "   ", NaN, Inf, TRUE, c(1, 2), "1pt); #panic()")
@@ -182,7 +182,7 @@
         list(raw = "luma(50%)", expected = topictable_color("luma(50%)")),
         list(raw = "teal", expected = topictable_color("teal")),
         list(raw = topictable_color("red", alpha = 0.2), expected = topictable_color("red", alpha = 0.2)),
-        list(raw = NULL, expected = NULL),
+        list(raw = NA, expected = NULL),
         list(raw = NA, expected = NULL)
       ),
       invalid = list("", "   ", "not_a_color", "#12", 123, TRUE, NaN, c("red", "blue"), "#000000\"); #panic()")
@@ -193,7 +193,7 @@
       extra = list(
         list(raw = "left", expected = "left"),
         list(raw = "right", expected = "right"),
-        list(raw = NULL, expected = NULL),
+        list(raw = NA, expected = NULL),
         list(raw = NA, expected = NULL)
       ),
       invalid = list("", "   ", "justify", "top", 1, TRUE, NaN, c("left", "right"), "left); #panic()")
@@ -204,7 +204,7 @@
       extra = list(
         list(raw = "top", expected = "top"),
         list(raw = "bottom", expected = "bottom"),
-        list(raw = NULL, expected = NULL),
+        list(raw = NA, expected = NULL),
         list(raw = NA, expected = NULL)
       ),
       invalid = list("", "   ", "horizon", "left", 1, TRUE, NaN, c("top", "bottom"), "top); #panic()")
@@ -215,7 +215,7 @@
       extra = list(
         list(raw = "solid", expected = "solid"),
         list(raw = "dotted", expected = "dotted"),
-        list(raw = NULL, expected = NULL),
+        list(raw = NA, expected = NULL),
         list(raw = NA, expected = NULL)
       ),
       invalid = list("", "   ", "double", 1, TRUE, NaN, c("solid", "dashed"), "solid); #panic()")
@@ -225,7 +225,7 @@
       expected = TRUE,
       extra = list(
         list(raw = FALSE, expected = FALSE),
-        list(raw = NULL, expected = NULL),
+        list(raw = NA, expected = NULL),
         list(raw = NA, expected = NULL)
       ),
       invalid = list(1, "TRUE", "", NaN, c(TRUE, FALSE), logical(0))
@@ -236,7 +236,7 @@
       extra = list(
         list(raw = TRUE, expected = TRUE)
       ),
-      invalid = list(NULL, NA, NaN, 1, "FALSE", "", c(TRUE, FALSE), logical(0))
+      invalid = list(NA, NaN, 1, "FALSE", "", c(TRUE, FALSE), logical(0))
     ),
     text = list(
       raw = " | ",
@@ -244,13 +244,13 @@
       extra = list(
         list(raw = "custom", expected = "custom")
       ),
-      invalid = list(NULL, NA, "", "   ", "\u00a0", 1, TRUE, c("a", "b"), character(0))
+      invalid = list(NA, "", "   ", "\u00a0", 1, TRUE, c("a", "b"), character(0))
     ),
     opt_text = list(
       raw = "--",
       expected = "--",
       extra = list(
-        list(raw = NULL, expected = NULL),
+        list(raw = NA, expected = NULL),
         list(raw = NA, expected = NULL)
       ),
       invalid = list("", "   ", "\u00a0", 1, TRUE, NaN, c("a", "b"), character(0))
@@ -260,7 +260,7 @@
       expected = "(cont.)",
       extra = list(
         list(raw = "(cont.)", expected = "(cont.)"),
-        list(raw = NULL, expected = NULL),
+        list(raw = NA, expected = NULL),
         list(raw = NA, expected = NULL)
       ),
       invalid = list("", "   ", "\u00a0", 1, TRUE, NaN, c("a", "b"), character(0))
@@ -270,7 +270,7 @@
       expected = c("Inter", "Arial"),
       extra = list(
         list(raw = "Arial", expected = "Arial"),
-        list(raw = NULL, expected = NULL),
+        list(raw = NA, expected = NULL),
         list(raw = NA, expected = NULL)
       ),
       invalid = list("", "   ", c("Arial", ""), c("Arial", NA), "Arial\n", 1, TRUE, NaN, character(0))
@@ -285,7 +285,7 @@
         list(raw = c(Subject = "column", Part = "header"), expected = c(Subject = "column", Part = "header"))
       ),
       invalid = list(
-        NULL, NA, "", "bogus", character(0), 1, TRUE,
+        NA, "", "bogus", character(0), 1, TRUE,
         c("auto", "column"),
         c("column", "header"),
         c(Part = "header", "column"),
@@ -301,7 +301,7 @@
         list(raw = 0L, expected = 0),
         list(raw = 1L, expected = 1)
       ),
-      invalid = list(NULL, NA, NaN, -0.01, 1.01, Inf, "0.5", TRUE, c(0.2, 0.5))
+      invalid = list(NA, NaN, -0.01, 1.01, Inf, "0.5", TRUE, c(0.2, 0.5))
     ),
     page_orientation = list(
       raw = "landscape",
@@ -310,14 +310,14 @@
         list(raw = "auto", expected = "auto"),
         list(raw = "portrait", expected = "portrait")
       ),
-      invalid = list(NULL, NA, "", "   ", "wide", 1, TRUE, c("auto", "portrait"), "auto); #panic()")
+      invalid = list(NA, "", "   ", "wide", 1, TRUE, c("auto", "portrait"), "auto); #panic()")
     ),
     pos_number = list(
       raw = 1.5,
       expected = 1.5,
       extra = list(
         list(raw = 2L, expected = 2),
-        list(raw = NULL, expected = NULL),
+        list(raw = NA, expected = NULL),
         list(raw = NA, expected = NULL)
       ),
       invalid = list(0, -1, NaN, Inf, -Inf, "1.5", TRUE, c(1, 2), numeric(0))
@@ -328,7 +328,7 @@
       extra = list(
         list(raw = "top", expected = "top")
       ),
-      invalid = list(NULL, NA, "", "   ", "left", 1, TRUE, c("top", "bottom"), "top); #panic()")
+      invalid = list(NA, "", "   ", "left", 1, TRUE, c("top", "bottom"), "top); #panic()")
     ),
     stop("Unhandled validator in test table: ", validator)
   )
@@ -675,6 +675,16 @@ test_that("every leaf option validates defaults, valid overrides, and classed er
       # Standalone default.
       expect_identical(def_obj[[lf]], .test_leaf_defaults[[key]], info = key)
 
+      # An explicit NULL is an option not given: the default, standalone and
+      # on top of a base that sets the leaf.
+      null_args <- list()
+      null_args[lf] <- list(NULL)
+      expect_identical(do.call(ctor, null_args), def_obj, info = key)
+      set_args <- list()
+      set_args[lf] <- list(vspec$raw)
+      set_obj <- do.call(ctor, set_args)
+      expect_identical(do.call(ctor, c(list(.base = set_obj), null_args)), set_obj, info = key)
+
       # Valid primary and extra values.
       cases <- c(list(list(raw = vspec$raw, expected = vspec$expected)), vspec$extra)
       for (cs in cases) {
@@ -824,7 +834,8 @@ test_that("every disallowed slot errors when explicit and is ignored through .ba
     direct_args[d$field] <- list(val)
     expect_error(do.call(ctor, direct_args), class = "topictable_error_disallowed")
 
-    # 4. Explicit NULL and NA are allowed and store NULL.
+    # 4. Explicit NULL is an option not given, so it is allowed; NA is a
+    # value (none) and is refused like any other.
     null_args <- list()
     null_args[key] <- list(NULL)
     res_null <- do.call(topictable_options, null_args)
@@ -833,9 +844,7 @@ test_that("every disallowed slot errors when explicit and is ignored through .ba
 
     na_args <- list()
     na_args[key] <- list(NA)
-    res_na <- do.call(topictable_options, na_args)
-    expect_null(.test_get_nested(res_na, d$path))
-    expect_identical(res_na, def_root, info = paste("NA disallowed:", key))
+    expect_error(do.call(topictable_options, na_args), class = "topictable_error_disallowed")
 
     # 5. Pre-built group object with disallowed field set: ignored via .base.
     prebuilt_args <- list()
@@ -856,12 +865,12 @@ test_that("every disallowed slot errors when explicit and is ignored through .ba
     expect_error(do.call(ctor, both_args), class = "topictable_error_disallowed")
   }
 
-  # Disallowed subgroup leaf routes (`topic_column_rule_*`) also error when
-  # non-NULL and succeed when NULL/NA.
+  # Disallowed subgroup leaf routes (`topic_column_rule_*`) also error for any
+  # value, NA included, and are ignored when NULL (not given).
   expect_error(topictable_options(topic_column_rule_width = 1), class = "topictable_error_disallowed")
   expect_error(topictable_options(topic_column_rule_show = TRUE), class = "topictable_error_disallowed")
+  expect_error(topictable_options(topic_column_rule_show = NA), class = "topictable_error_disallowed")
   expect_null(topictable_options(topic_column_rule_width = NULL)$topic$column$rule)
-  expect_null(topictable_options(topic_column_rule_show = NA)$topic$column$rule)
 })
 
 # ==============================================================================
@@ -883,18 +892,25 @@ test_that("outermost-wins precedence holds at every nesting depth", {
   expect_identical(root_obj$header$column$rule$width, "1pt")
   expect_identical(root_obj$header$column$rule$color, topictable_color("grey60"))
 
-  # Outer explicit NULL clears inner leaf.
-  cleared_leaf <- topictable_options(header = h_obj, header_column_rule_width = NULL)
+  # Outer explicit NULL is not given and keeps the inner leaf.
+  expect_identical(
+    topictable_options(header = h_obj, header_column_rule_width = NULL),
+    topictable_options(header = h_obj)
+  )
+
+  # Outer explicit NA clears inner leaf.
+  cleared_leaf <- topictable_options(header = h_obj, header_column_rule_width = NA)
   expect_null(cleared_leaf$header$column$rule$width)
   expect_identical(cleared_leaf$header$column$rule$color, topictable_color("grey60"))
 
-  # Outer explicit NULL resets inner subgroup to slot defaults.
-  reset_col <- topictable_options(header = h_obj, header_column = NULL)
+  # Outer explicit NA resets inner subgroup to slot defaults; NULL keeps it.
+  expect_identical(topictable_options(header = h_obj, header_column = NULL), topictable_options(header = h_obj))
+  reset_col <- topictable_options(header = h_obj, header_column = NA)
   expect_null(reset_col$header$column$rule$width)
   expect_null(reset_col$header$column$rule$color)
   expect_true(reset_col$header$column$rule$show)
 
-  reset_header <- topictable_options(.base = root_obj, header = NULL)
+  reset_header <- topictable_options(.base = root_obj, header = NA)
   expect_identical(reset_header, topictable_options())
 
   # Mixed nested and flattened in as_topictable_options(): flattened (outer) wins.
@@ -913,11 +929,11 @@ test_that("reused pre-built subgroups preserve slot defaults unless explicitly s
   expect_identical(h$font$size, "9pt")
   expect_true(h$font$bold)
 
-  # Explicitly setting bold = FALSE or bold = NULL overrides slot default.
+  # Explicitly setting bold = FALSE or bold = NA overrides slot default.
   h_regular <- topictable_options_header(font = topictable_options_font(face = "Arial", bold = FALSE))
   expect_false(h_regular$font$bold)
 
-  h_inherit <- topictable_options_header(font = topictable_options_font(face = "Arial", bold = NULL))
+  h_inherit <- topictable_options_header(font = topictable_options_font(face = "Arial", bold = NA))
   expect_null(h_inherit$font$bold)
 
   # Pre-built fill with stripe reuses cleanly in header while dropping stripe.
@@ -1078,14 +1094,16 @@ test_that(".base and update() work at leaf, section, and root levels", {
   expect_identical(o_list_base$header$font$face, "Arial")
   expect_identical(o_list_base$header$font$size, "10pt")
 
-  # NULL leaf clears that leaf; NULL group resets to slot defaults; explicit
-  # default restores a single leaf without resetting sibling leaves.
+  # NA leaf clears that leaf; NA group resets to slot defaults; NULL changes
+  # nothing; explicit default restores a single leaf without resetting
+  # sibling leaves.
   hf_base <- topictable_options(header_font_face = "Arial", header_font_bold = FALSE)
-  hf_cleared <- update(hf_base, header_font_bold = NULL)
+  expect_identical(update(hf_base, header_font_bold = NULL, header_font = NULL), hf_base)
+  hf_cleared <- update(hf_base, header_font_bold = NA)
   expect_null(hf_cleared$header$font$bold)
   expect_identical(hf_cleared$header$font$face, "Arial")
 
-  hf_reset <- update(hf_base, header_font = NULL)
+  hf_reset <- update(hf_base, header_font = NA)
   expect_true(hf_reset$header$font$bold)
   expect_null(hf_reset$header$font$face)
 
@@ -1296,7 +1314,7 @@ test_that(".resolve_table_options merges plain lists onto session default and re
   expect_identical(topictable:::.resolve_table_options(NULL), session_theme)
 
   # Plain list deep-merges onto session default (flat and nested).
-  m_flat <- topictable:::.resolve_table_options(list(font_size = 8.5, topic_continued = NULL))
+  m_flat <- topictable:::.resolve_table_options(list(font_size = 8.5, topic_continued = NA))
   expect_identical(m_flat$font$face, "Inter")
   expect_identical(m_flat$font$size, "8.5pt")
   expect_true(m_flat$topic$rule$show)
@@ -1341,7 +1359,7 @@ test_that("format() and print() show compact diffs, defaults, and all = TRUE", {
   all_def <- format(def, all = TRUE)
   expect_identical(all_def[[1L]], "<topictable_options> (defaults)")
   expect_true(any(grepl("minus_sign: TRUE", all_def, fixed = TRUE)))
-  expect_true(any(grepl("na_text: NULL", all_def, fixed = TRUE)))
+  expect_true(any(grepl("na_text: NA", all_def, fixed = TRUE)))
   expect_false(any(grepl("stripe:", all_def[seq(which(grepl("^  header:$", all_def)), length(all_def))], fixed = TRUE)))
 
   mod <- topictable_options(
@@ -1352,9 +1370,9 @@ test_that("format() and print() show compact diffs, defaults, and all = TRUE", {
   )
   mod_lines <- format(mod)
   expect_identical(mod_lines[[1L]], "<topictable_options> (4 modified)")
-  expect_true(any(grepl("face: \"Arial\" (default: NULL)", mod_lines, fixed = TRUE)))
-  expect_true(any(grepl("size: \"9pt\" (default: NULL)", mod_lines, fixed = TRUE)))
-  expect_true(any(grepl("width: \"1pt\" (default: NULL)", mod_lines, fixed = TRUE)))
+  expect_true(any(grepl("face: \"Arial\" (default: NA)", mod_lines, fixed = TRUE)))
+  expect_true(any(grepl("size: \"9pt\" (default: NA)", mod_lines, fixed = TRUE)))
+  expect_true(any(grepl("width: \"1pt\" (default: NA)", mod_lines, fixed = TRUE)))
   expect_true(any(grepl("show: TRUE (default: FALSE)", mod_lines, fixed = TRUE)))
   expect_false(any(grepl("minus_sign", mod_lines, fixed = TRUE)))
 
@@ -1376,7 +1394,7 @@ test_that("format() and print() show compact diffs, defaults, and all = TRUE", {
   expect_true(any(grepl("face: \"Arial\"", f_lines, fixed = TRUE)))
   expect_true(any(grepl("size: \"9pt\"", f_lines, fixed = TRUE)))
   expect_false(any(grepl("italic", f_lines, fixed = TRUE)))
-  expect_true(any(grepl("italic: NULL", format(f_set, all = TRUE), fixed = TRUE)))
+  expect_true(any(grepl("italic: NA", format(f_set, all = TRUE), fixed = TRUE)))
 
   # print() returns x invisibly.
   expect_output(ret <- print(mod), "<topictable_options> \\(4 modified\\)")

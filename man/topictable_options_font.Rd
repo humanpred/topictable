@@ -19,20 +19,20 @@ topictable_options_font(
 \item{...}{Additional named options; unknown names raise a
 \code{topictable_error_options} error.}
 
-\item{face}{Font family name(s): \code{NULL} or \code{NA} (default: \code{NULL}), or a
+\item{face}{Font family name(s): \code{NA} (default: \code{NA}), or a
 non-empty character vector of non-blank font family names (fallback order).}
 
-\item{size}{Font size: \code{NULL} or \code{NA} (default: \code{NULL}), a single positive
+\item{size}{Font size: \code{NA} (default: \code{NA}), a single positive
 finite number interpreted in \code{pt} (for example \code{9.5} becomes \code{"9.5pt"}),
 or a positive length string with unit \code{pt}, \code{mm}, \code{cm}, \verb{in}, or \code{em}.}
 
-\item{color}{Text color: \code{NULL} or \code{NA} (default: \code{NULL}), a color string
+\item{color}{Text color: \code{NA} (default: \code{NA}), a color string
 accepted by \code{\link[=topictable_color]{topictable_color()}}, or a \code{"topictable_color"} object.}
 
-\item{bold}{Bold weight: \code{NULL} or \code{NA} (default: \code{NULL}), \code{TRUE}, or
+\item{bold}{Bold weight: \code{NA} (default: \code{NA}), \code{TRUE}, or
 \code{FALSE}.}
 
-\item{italic}{Italic style: \code{NULL} or \code{NA} (default: \code{NULL}), \code{TRUE}, or
+\item{italic}{Italic style: \code{NA} (default: \code{NA}), \code{TRUE}, or
 \code{FALSE}.}
 
 \item{.base}{Optional base \code{"topictable_options_font"} object or named list
@@ -47,7 +47,7 @@ An object of class \code{c("topictable_options_font", "topictable_options_group"
 \description{
 Creates a validated \code{"topictable_options_font"} object describing text
 typography for a table or table section. Standalone calls default every
-option to \code{NULL} (unset / inherit) so a font theme can be reused across
+option to \code{NA} (unset / inherit) so a font theme can be reused across
 table-wide, header, column, and heading slots without overwriting slot
 defaults such as bold column headers.
 }

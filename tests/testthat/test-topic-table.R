@@ -123,10 +123,11 @@ test_that("topic_table treats NA and NULL captions as no caption and refuses emp
   }
 })
 
-test_that("topic_table treats NA and NULL as no mark and refuses empty or blank topic_continued", {
+test_that("topic_table treats NA as no mark, NULL as the default, and refuses empty or blank topic_continued", {
   d <- data.frame(g = c("A", "A"), v = 1:2)
   expect_identical(topic_table(d, "g")$options$topic$continued, "(continued)")
-  for (none in list(NULL, NA, NA_character_, NA_real_)) {
+  expect_identical(topic_table(d, "g", topic_continued = NULL)$options$topic$continued, "(continued)")
+  for (none in list(NA, NA_character_, NA_real_)) {
     tbl <- topic_table(d, "g", topic_continued = none)
     expect_null(tbl$options$topic$continued)
     expect_identical(format(tbl)[[1L]], "#let topictable-topic-continued = []")
@@ -513,7 +514,7 @@ test_that("topic_table resolves session defaults, options, and ... with outermos
   expect_identical(tbl_replaced$options$topic$continued, "(continued)")
 
   # Changing the session default later does not affect a table already made.
-  options(topictable.options = list(topic_layout = "column", topic_rule = FALSE, topic_continued = NULL))
+  options(topictable.options = list(topic_layout = "column", topic_rule = FALSE, topic_continued = NA))
   expect_identical(tbl_session$options$topic$layout, "header")
   expect_identical(tbl_session$options$topic$rule$show, TRUE)
   expect_identical(tbl_session$options$topic$continued, "(more)")

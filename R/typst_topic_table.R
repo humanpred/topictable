@@ -2418,7 +2418,7 @@ resolve_typst_caption <- function(caption = NULL) {
 #'
 #' The continuation mark (`topic$continued`, flattened as `topic_continued`)
 #' is `"(continued)"` by default. Supply another single string with visible
-#' text, or `NA` / `NULL` for no mark: a repeated value is then the value
+#' text, or `NA` for no mark: a repeated value is then the value
 #' alone. Empty or blank strings are refused. The mark costs a table nothing:
 #' with the mark every row is as tall, and every page holds the same rows, as
 #' without it, and no table
