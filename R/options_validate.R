@@ -55,7 +55,7 @@
     ok <- length(x) == 1L && !is.na(x) && is.finite(x) && (if (allow_zero) x >= 0 else x > 0)
     if (!ok) {
       topictable_abort(
-        sprintf("`%s` must be NULL, NA, a single %s finite number (in pt), or a %s length string.", arg, kind, kind),
+        sprintf("`%s` must be NA, a single %s finite number (in pt), or a %s length string.", arg, kind, kind),
         err_class
       )
     }
@@ -75,7 +75,7 @@
   }
   topictable_abort(
     sprintf(
-      "`%s` must be NULL, NA, a single %s finite number (in pt), or a %s length string with unit pt, mm, cm, in, or em.",
+      "`%s` must be NA, a single %s finite number (in pt), or a %s length string with unit pt, mm, cm, in, or em.",
       arg, kind, kind
     ),
     err_class
@@ -91,7 +91,7 @@
     return(unname(x))
   }
   opts <- paste(encodeString(choices, quote = "\""), collapse = ", ")
-  prefix <- if (optional) "NULL, NA, or one of " else "one of "
+  prefix <- if (optional) "NA or one of " else "one of "
   topictable_abort(sprintf("`%s` must be %s%s.", arg, prefix, opts), err_class)
 }
 
@@ -103,7 +103,7 @@
   if (!is.object(x) && is.logical(x) && length(x) == 1L && !is.na(x)) {
     return(unname(x))
   }
-  prefix <- if (optional) "NULL, NA, or a single TRUE or FALSE" else "a single TRUE or FALSE"
+  prefix <- if (optional) "NA or a single TRUE or FALSE" else "a single TRUE or FALSE"
   topictable_abort(sprintf("`%s` must be %s.", arg, prefix), err_class)
 }
 
@@ -118,7 +118,7 @@
       return(if (trim) .trim_blank(val) else val)
     }
   }
-  prefix <- if (optional) "NULL, NA, or a single non-blank string" else "a single non-blank string"
+  prefix <- if (optional) "NA or a single non-blank string" else "a single non-blank string"
   topictable_abort(sprintf("`%s` must be %s.", arg, prefix), err_class)
 }
 
@@ -133,7 +133,7 @@
     return(unname(x))
   }
   topictable_abort(
-    sprintf("`%s` must be NULL, NA, or a non-empty character vector of non-blank font family names.", arg),
+    sprintf("`%s` must be NA or a non-empty character vector of non-blank font family names.", arg),
     err_class
   )
 }
@@ -190,7 +190,7 @@
       is.finite(x) && x >= 0 && x <= 1) {
     return(as.numeric(unname(x)))
   }
-  prefix <- if (optional) "NULL, NA, or a single finite number" else "a single finite number"
+  prefix <- if (optional) "NA or a single finite number" else "a single finite number"
   topictable_abort(sprintf("`%s` must be %s between 0 and 1.", arg, prefix), err_class)
 }
 
@@ -203,5 +203,5 @@
       is.finite(x) && x > 0) {
     return(as.numeric(unname(x)))
   }
-  topictable_abort(sprintf("`%s` must be NULL, NA, or a single positive finite number.", arg), err_class)
+  topictable_abort(sprintf("`%s` must be NA or a single positive finite number.", arg), err_class)
 }

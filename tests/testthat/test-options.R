@@ -1156,25 +1156,29 @@ test_that("as_topictable_options(as.list(x)) round-trips identically", {
     rule_width = 0.75,
     rule_color = topictable_color("grey40", alpha = 0.8),
     frame_top = FALSE,
-    grid_show = NULL,
+    grid_show = NA,
     font_face = c("Inter", "Arial"),
     font_size = 9.5,
     fill_color = "white",
     fill_stripe = "grey96",
     inset = c(x = 6, y = 3),
     gutter_column = 2,
-    header_font_bold = NULL,
+    header_font_bold = NA,
     header_fill = "teal",
     header_column_rule_width = 1,
     topic_layout = c(Part = "header", Subject = "column"),
-    topic_continued = NULL,
+    topic_continued = NA,
     topic_rule = TRUE,
     topic_keep_groups_min_fill = 0.75,
     page_orientation = "landscape",
     page_limit = 1.5,
     figure_caption_position = "bottom"
   )
-  expect_identical(as_topictable_options(as.list(rich)), rich)
+  rebuilt <- as_topictable_options(as.list(rich))
+  expect_identical(rebuilt, rich)
+  expect_null(rebuilt$grid$show)
+  expect_null(rebuilt$header$font$bold)
+  expect_null(rebuilt$topic$continued)
   expect_identical(as_topictable_options(rich), rich)
   expect_identical(as_topictable_options(NULL), def)
   expect_identical(as_topictable_options(NULL, .base = rich), rich)
@@ -1463,4 +1467,50 @@ test_that("container, name, routing, and metadata errors signal topictable_error
   expect_error(topictable_options_font(.disallowed = 1), class = "topictable_error_options")
   expect_error(topictable_options_font(.disallowed = NA_character_), class = "topictable_error_options")
   expect_error(topictable_options_font(.disallowed = "nonexistent"), class = "topictable_error_options")
+})
+
+test_that("a standalone group with a leaf set to NA keeps it through as.list() and still clears a base", {
+  f <- topictable_options_font(size = NA)
+  expect_identical(attr(f, "set"), "size")
+  expect_identical(as.list(f), list(face = NULL, size = NA, color = NULL, bold = NULL, italic = NULL))
+  rebuilt <- as_topictable_options_font(as.list(f))
+  expect_identical(rebuilt, f)
+  base <- topictable_options(font_size = 9)
+  expect_null(topictable_options(font = rebuilt, .base = base)$font$size)
+  expect_identical(topictable_options(font = topictable_options_font(), .base = base)$font$size, "9pt")
+})
+
+test_that("NULL in the session option or a plain-list .base keeps the value; NA clears it", {
+  old <- options(topictable.options = topictable_options(font_size = 9, topic_continued = "(cont.)"))
+  on.exit(options(old), add = TRUE)
+  kept <- topictable:::.resolve_table_options(list(font_size = NULL, topic_continued = NULL))
+  expect_identical(kept$font$size, "9pt")
+  expect_identical(kept$topic$continued, "(cont.)")
+  cleared <- topictable:::.resolve_table_options(list(font_size = NA, topic_continued = NA))
+  expect_null(cleared$font$size)
+  expect_null(cleared$topic$continued)
+
+  options(topictable.options = NULL)
+  expect_identical(
+    topictable_options(.base = list(topic = list(continued = NULL)))$topic$continued,
+    "(continued)"
+  )
+  expect_null(topictable_options(.base = list(topic = list(continued = NA)))$topic$continued)
+})
+
+test_that("every subgroup of every group resets with NA and is kept with NULL", {
+  ns <- asNamespace("topictable")
+  for (g in names(topictable:::.option_group_specs)) {
+    spec <- topictable:::.option_group_specs[[g]]
+    ctor <- get(spec$constructor, envir = ns)
+    def_obj <- ctor()
+    for (sg in .test_spec_names(spec$subgroups)) {
+      na_args <- list()
+      na_args[sg] <- list(NA)
+      expect_identical(do.call(ctor, na_args)[[sg]], def_obj[[sg]], info = paste(g, sg))
+      null_args <- list()
+      null_args[sg] <- list(NULL)
+      expect_identical(do.call(ctor, c(list(.base = def_obj), null_args)), def_obj, info = paste(g, sg))
+    }
+  }
 })

@@ -59,16 +59,16 @@ above the innermost spanning topic level, the required filled fraction is
 
 \item{rule}{Horizontal group divider rule options: a
 \code{\link[=topictable_options_rule]{topictable_options_rule()}} object, a named list, a logical shorthand for
-\code{show}, or \code{NULL} for slot defaults (\code{show = FALSE}, other fields \code{NA};
+\code{show}, or \code{NA} for slot defaults (\code{show = FALSE}, other fields \code{NA};
 when shown, \code{width} inherits table-wide \code{rule$width} if set, else
 \code{"0.5pt"}).}
 
 \item{column}{Styling for topic columns shown as columns (\code{rule}
 disallowed): a \code{\link[=topictable_options_column]{topictable_options_column()}} object, a named list, or
-\code{NULL} for slot defaults (\code{font$bold = FALSE}, \code{align$horizontal = "left"}).}
+\code{NA} for slot defaults (\code{font$bold = FALSE}, \code{align$horizontal = "left"}).}
 
 \item{heading}{Styling for topic heading lines: a
-\code{\link[=topictable_options_heading]{topictable_options_heading()}} object, a named list, or \code{NULL} for slot
+\code{\link[=topictable_options_heading]{topictable_options_heading()}} object, a named list, or \code{NA} for slot
 defaults (\code{repeating = TRUE}, \code{sep = ", "}, \code{font$bold = TRUE},
 \code{align$horizontal = "left"}).}
 

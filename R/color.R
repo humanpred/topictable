@@ -109,7 +109,7 @@ topictable_color <- function(x, alpha = NULL, palette = c("auto", "r", "typst"))
 
   if (is.object(x) || !is.character(x) || length(x) != 1L || is.na(x)) {
     topictable_abort(
-      sprintf("`%s` must be NULL, NA, a `topictable_color`, or a single color string.", arg),
+      sprintf("`%s` must be NA, a `topictable_color`, or a single color string.", arg),
       err_class
     )
   }
@@ -117,7 +117,7 @@ topictable_color <- function(x, alpha = NULL, palette = c("auto", "r", "typst"))
   raw_str <- unname(x)
   if (.is_blank_string(raw_str)) {
     topictable_abort(
-      sprintf("`%s` must not be empty or blank; use NULL or NA for unset.", arg),
+      sprintf("`%s` must not be empty or blank; use NA for unset.", arg),
       err_class
     )
   }

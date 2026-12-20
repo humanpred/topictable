@@ -1323,3 +1323,23 @@ test_that("topictable-page-overruns compares a heading line against the area wid
   expect_identical(res$decisions$step, c(5L, 5L))
   expect_identical(res$decisions$overruns, c("false", "true"))
 })
+
+test_that("page and figure options keep the session value for NULL and clear or reset it for NA", {
+  old <- options(topictable.options = topictable_options(page_limit = 3, figure_caption_position = "bottom"))
+  on.exit(options(old), add = TRUE)
+  t1 <- topic_table(data.frame(x = 1:2, y = c("a", "b")))
+  kept <- topic_table_page_open(list(t1), page_limit = NULL)
+  cleared <- topic_table_page_open(list(t1), page_limit = NA)
+  expect_identical(
+    kept[startsWith(kept, "#topictable-page(")],
+    "#topictable-page((topictable-page-member-1,), asked: \"auto\", limit: 3)["
+  )
+  expect_identical(
+    cleared[startsWith(cleared, "#topictable-page(")],
+    "#topictable-page((topictable-page-member-1,), asked: \"auto\", limit: auto)["
+  )
+  sticky_bottom <- "#show figure.caption.where(kind: \"quarto-float-tbl\", position: bottom): set block(sticky: true)"
+  sticky_top <- "#show figure.caption.where(kind: \"quarto-float-tbl\", position: top): set block(sticky: true)"
+  expect_identical(unname(typst_figure_rules(figure_caption_position = NULL)[["caption_sticky"]]), sticky_bottom)
+  expect_identical(unname(typst_figure_rules(figure = NA)[["caption_sticky"]]), sticky_top)
+})

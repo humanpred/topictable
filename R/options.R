@@ -33,36 +33,36 @@
 #' @param minus_sign Whether to replace hyphen-minus (`"-"`) with the Unicode
 #'   minus sign in numeric columns (default: `TRUE`).
 #' @param rule Table-wide default rule styling (`show` disallowed): a
-#'   [topictable_options_rule()] object, a named list, or `NULL` for defaults
+#'   [topictable_options_rule()] object, a named list, or `NA` for defaults
 #'   (`style = "solid"`, `width = NA`, `color = NA`).
 #' @param frame Top and bottom frame rules: a [topictable_options_frame()]
-#'   object, a named list, or `NULL` for defaults (`top$show = TRUE`,
+#'   object, a named list, or `NA` for defaults (`top$show = TRUE`,
 #'   `bottom$show = TRUE`).
 #' @param grid Cell grid stroke rules: a [topictable_options_rule()] object, a
-#'   named list, a logical shorthand for `show`, or `NULL` for defaults
+#'   named list, a logical shorthand for `show`, or `NA` for defaults
 #'   (`show = FALSE`).
 #' @param font Table-wide font options: a [topictable_options_font()] object, a
-#'   named list, or `NULL` for defaults (all `NULL`, inherit from document).
+#'   named list, or `NA` for defaults (all `NA`, inherit from document).
 #' @param fill Table-wide background fill and row striping: a
 #'   [topictable_options_fill()] object, a named list, a color shorthand, or
-#'   `NULL` for defaults (`color = NULL`, `stripe = NULL`). In a topic table,
+#'   `NA` for defaults (`color = NA`, `stripe = NA`). In a topic table,
 #'   `stripe` fills only data cells; spanning topic-column cells stay unfilled
 #'   unless `topic_column_fill` is set.
 #' @param align Table-wide alignment (`horizontal` disallowed): a
-#'   [topictable_options_align()] object, a named list, or `NULL` for defaults
+#'   [topictable_options_align()] object, a named list, or `NA` for defaults
 #'   (`numeric = "right"`, `other = "left"`, `vertical = NA`).
 #' @param inset Table-wide cell padding: a [topictable_options_inset()] object,
-#'   a named list, a length/vector shorthand, or `NULL` for defaults (all
+#'   a named list, a length/vector shorthand, or `NA` for defaults (all
 #'   `NA`).
 #' @param gutter Table-wide column and row gutter spacing: a
-#'   [topictable_options_gutter()] object, a named list, or `NULL` for defaults
+#'   [topictable_options_gutter()] object, a named list, or `NA` for defaults
 #'   (`column = NA`, `row = NA`).
 #' @param header Column header and row-header column options: a
-#'   [topictable_options_header()] object, a named list, or `NULL` for defaults
+#'   [topictable_options_header()] object, a named list, or `NA` for defaults
 #'   (`repeating = TRUE`, `font$bold = TRUE`, `rule$show = TRUE`,
 #'   `column$rule$show = TRUE`).
 #' @param topic Topic column, heading-line, rule, and group-keeping options: a
-#'   [topictable_options_topic()] object, a named list, or `NULL` for defaults
+#'   [topictable_options_topic()] object, a named list, or `NA` for defaults
 #'   (`layout = "column"`, `labels = FALSE`, `label_sep = ": "`,
 #'   `continued = "(continued)"`, `missing_text = "(missing)"`,
 #'   `blank_text = "(blank)"`, `keep_groups = TRUE`,
@@ -73,10 +73,10 @@
 #'   `rule$show` is `TRUE`, `rule$width` inherits table-wide `rule$width` if
 #'   set, else `"0.5pt"`.
 #' @param page Page orientation wrapper options: a [topictable_options_page()]
-#'   object, a named list, or `NULL` for defaults (`orientation = "auto"`,
+#'   object, a named list, or `NA` for defaults (`orientation = "auto"`,
 #'   `limit = NA`).
 #' @param figure Quarto figure rule options: a [topictable_options_figure()]
-#'   object, a named list, or `NULL` for defaults (`breakable = TRUE`,
+#'   object, a named list, or `NA` for defaults (`breakable = TRUE`,
 #'   `caption_sticky = TRUE`, `caption_position = "top"`).
 #' @param .base Optional base `"topictable_options"` object or named list whose
 #'   values are inherited before applying explicit arguments. Disallowed options
@@ -468,7 +468,9 @@ as.list.topictable_options_group <- function(x, ...) {
     out[lf] <- list(resolved)
 
     if (track_diffs_only) {
-      if (!identical(resolved, eff_default)) {
+      # A leaf given as NA is recorded as set even where none is its default,
+      # so it still clears a `.base` when the object is mounted elsewhere.
+      if (!identical(resolved, eff_default) || (has_explicit && .is_unset(raw_val))) {
         set_fields <- c(set_fields, lf)
       }
     } else if (has_explicit || has_base) {
@@ -1071,17 +1073,17 @@ as.list.topictable_options_group <- function(x, ...) {
 
 # Recursively strip `"topictable_options_group"` classes into plain named
 # lists. A leaf set to none is `NA` in the list, since `NULL` there would mean
-# "not given" and rebuild with the default; a disallowed leaf stays `NULL`.
+# "not given" and rebuild with the default; a leaf that was never set stays
+# `NULL`, so the list rebuilds the same `set` record.
 .options_to_plain_list <- function(x) {
   if (!inherits(x, "topictable_options_group") || !is.list(x)) {
     return(x)
   }
-  meta <- .group_meta(x, "x")
-  leaf_names <- setdiff(.spec_names(meta$spec$leaves), meta$disallowed)
+  set_leaves <- attr(x, "set")
   nms <- names(x)
   out <- lapply(unclass(x), .options_to_plain_list)
   names(out) <- nms
-  for (lf in intersect(leaf_names, nms[vapply(out, is.null, logical(1))])) {
+  for (lf in intersect(set_leaves, nms[vapply(out, is.null, logical(1))])) {
     out[lf] <- list(NA)
   }
   out

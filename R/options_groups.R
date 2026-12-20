@@ -558,10 +558,10 @@ topictable_options_gutter <- function(..., column = NULL, row = NULL,
 #' and bottom horizontal rules framing a table.
 #'
 #' @param top Top rule options: a [topictable_options_rule()] object, a named
-#'   list, a logical shorthand for `show`, or `NULL` for slot defaults
+#'   list, a logical shorthand for `show`, or `NA` for slot defaults
 #'   (`show = TRUE`, other fields `NA`).
 #' @param bottom Bottom rule options: a [topictable_options_rule()] object, a
-#'   named list, a logical shorthand for `show`, or `NULL` for slot defaults
+#'   named list, a logical shorthand for `show`, or `NA` for slot defaults
 #'   (`show = TRUE`, other fields `NA`).
 #' @param ... Flattened child options such as `top_width`, `top_color`,
 #'   `bottom_show`, or `bottom_style`.
@@ -587,18 +587,18 @@ topictable_options_frame <- function(..., top = NULL, bottom = NULL,
 #' and `other` are disallowed.
 #'
 #' @param rule Vertical separator rule options: a [topictable_options_rule()]
-#'   object, a named list, a logical shorthand for `show`, or `NULL` for slot
+#'   object, a named list, a logical shorthand for `show`, or `NA` for slot
 #'   defaults (all `NA` standalone; `show = TRUE` inside `header$column`;
 #'   disallowed inside `topic$column`).
 #' @param font Font options: a [topictable_options_font()] object, a named
-#'   list, or `NULL` for slot defaults (all `NA` standalone; `bold = FALSE`
+#'   list, or `NA` for slot defaults (all `NA` standalone; `bold = FALSE`
 #'   inside `topic$column`).
 #' @param fill Fill options (`stripe` disallowed): a
 #'   [topictable_options_fill()] object, a named list, a color shorthand, or
-#'   `NULL` for slot defaults (all `NA`).
+#'   `NA` for slot defaults (all `NA`).
 #' @param align Alignment options (`numeric` and `other` disallowed): a
 #'   [topictable_options_align()] object, a named list, a horizontal alignment
-#'   shorthand, or `NULL` for slot defaults (all `NA` standalone;
+#'   shorthand, or `NA` for slot defaults (all `NA` standalone;
 #'   `horizontal = "left"` inside `topic$column`).
 #' @param ... Flattened child options such as `rule_width`, `font_bold`,
 #'   `fill_color`, or `align_vertical`.
@@ -625,22 +625,22 @@ topictable_options_column <- function(..., rule = NULL, font = NULL,
 #' @param repeating Whether the column header repeats at the top of each page
 #'   (default: `TRUE`).
 #' @param font Header font options: a [topictable_options_font()] object, a
-#'   named list, or `NULL` for slot defaults (`bold = TRUE`, other fields
+#'   named list, or `NA` for slot defaults (`bold = TRUE`, other fields
 #'   `NA`).
 #' @param fill Header fill options (`stripe` disallowed): a
 #'   [topictable_options_fill()] object, a named list, a color shorthand, or
-#'   `NULL` for slot defaults (`color = NA`).
+#'   `NA` for slot defaults (`color = NA`).
 #' @param align Header alignment options (`numeric` and `other` disallowed): a
 #'   [topictable_options_align()] object, a named list, a horizontal alignment
-#'   shorthand, or `NULL` for slot defaults (all `NA`).
+#'   shorthand, or `NA` for slot defaults (all `NA`).
 #' @param inset Header cell padding options: a [topictable_options_inset()]
-#'   object, a named list, a length/vector shorthand, or `NULL` for slot
+#'   object, a named list, a length/vector shorthand, or `NA` for slot
 #'   defaults (all `NA`).
 #' @param rule Horizontal rule below the column header: a
 #'   [topictable_options_rule()] object, a named list, a logical shorthand for
-#'   `show`, or `NULL` for slot defaults (`show = TRUE`, other fields `NA`).
+#'   `show`, or `NA` for slot defaults (`show = TRUE`, other fields `NA`).
 #' @param column Row-header column styling (`header_cols`): a
-#'   [topictable_options_column()] object, a named list, or `NULL` for slot
+#'   [topictable_options_column()] object, a named list, or `NA` for slot
 #'   defaults (`rule$show = TRUE`, other fields `NA`).
 #' @param ... Flattened child options such as `font_face`, `fill_color`,
 #'   `rule_width`, or `column_rule_width`.
@@ -672,14 +672,14 @@ topictable_options_header <- function(..., repeating = TRUE, font = NULL,
 #' @param sep Non-blank separator joining multiple topic columns in a heading
 #'   line (default: `", "`).
 #' @param font Heading-line font options: a [topictable_options_font()] object,
-#'   a named list, or `NULL` for slot defaults (`bold = TRUE`, other fields
+#'   a named list, or `NA` for slot defaults (`bold = TRUE`, other fields
 #'   `NA`).
 #' @param fill Heading-line fill options (`stripe` disallowed): a
 #'   [topictable_options_fill()] object, a named list, a color shorthand, or
-#'   `NULL` for slot defaults (`color = NA`).
+#'   `NA` for slot defaults (`color = NA`).
 #' @param align Heading-line alignment options (`numeric`, `other`, and
 #'   `vertical` disallowed): a [topictable_options_align()] object, a named
-#'   list, a horizontal alignment shorthand, or `NULL` for slot defaults
+#'   list, a horizontal alignment shorthand, or `NA` for slot defaults
 #'   (`horizontal = "left"`).
 #' @param ... Flattened child options such as `font_italic`, `fill_color`, or
 #'   `align_horizontal`.
@@ -732,14 +732,14 @@ topictable_options_heading <- function(..., repeating = TRUE, sep = ", ",
 #'   `0.5`, `0.75`, ... at successive outer levels).
 #' @param rule Horizontal group divider rule options: a
 #'   [topictable_options_rule()] object, a named list, a logical shorthand for
-#'   `show`, or `NULL` for slot defaults (`show = FALSE`, other fields `NA`;
+#'   `show`, or `NA` for slot defaults (`show = FALSE`, other fields `NA`;
 #'   when shown, `width` inherits table-wide `rule$width` if set, else
 #'   `"0.5pt"`).
 #' @param column Styling for topic columns shown as columns (`rule`
 #'   disallowed): a [topictable_options_column()] object, a named list, or
-#'   `NULL` for slot defaults (`font$bold = FALSE`, `align$horizontal = "left"`).
+#'   `NA` for slot defaults (`font$bold = FALSE`, `align$horizontal = "left"`).
 #' @param heading Styling for topic heading lines: a
-#'   [topictable_options_heading()] object, a named list, or `NULL` for slot
+#'   [topictable_options_heading()] object, a named list, or `NA` for slot
 #'   defaults (`repeating = TRUE`, `sep = ", "`, `font$bold = TRUE`,
 #'   `align$horizontal = "left"`).
 #' @param ... Flattened child options such as `rule_show`, `rule_width`,

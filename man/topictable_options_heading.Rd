@@ -26,16 +26,16 @@ continuation pages (default: \code{TRUE}).}
 line (default: \code{", "}).}
 
 \item{font}{Heading-line font options: a \code{\link[=topictable_options_font]{topictable_options_font()}} object,
-a named list, or \code{NULL} for slot defaults (\code{bold = TRUE}, other fields
+a named list, or \code{NA} for slot defaults (\code{bold = TRUE}, other fields
 \code{NA}).}
 
 \item{fill}{Heading-line fill options (\code{stripe} disallowed): a
 \code{\link[=topictable_options_fill]{topictable_options_fill()}} object, a named list, a color shorthand, or
-\code{NULL} for slot defaults (\code{color = NA}).}
+\code{NA} for slot defaults (\code{color = NA}).}
 
 \item{align}{Heading-line alignment options (\code{numeric}, \code{other}, and
 \code{vertical} disallowed): a \code{\link[=topictable_options_align]{topictable_options_align()}} object, a named
-list, a horizontal alignment shorthand, or \code{NULL} for slot defaults
+list, a horizontal alignment shorthand, or \code{NA} for slot defaults
 (\code{horizontal = "left"}).}
 
 \item{.base}{Optional base \code{"topictable_options_heading"} object or named

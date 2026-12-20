@@ -316,7 +316,7 @@
 #'   `getOption("topictable.options")`, or package defaults), a
 #'   [topictable_options()] object, or a plain named list of options. Page
 #'   wrapper settings live in `page$orientation` (`"auto"`, `"portrait"`, or
-#'   `"landscape"`; default `"auto"`) and `page$limit` (`NULL` / `NA` for the
+#'   `"landscape"`; default `"auto"`) and `page$limit` (`NA` for the
 #'   automatic height ratio, or a single positive finite number).
 #' @param ... Flattened option overrides routed like [topictable_options()]
 #'   (for example `page_orientation = "landscape"`, `page_limit = 1.25`),

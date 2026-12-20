@@ -19,21 +19,21 @@ topictable_options_column(
 \code{fill_color}, or \code{align_vertical}.}
 
 \item{rule}{Vertical separator rule options: a \code{\link[=topictable_options_rule]{topictable_options_rule()}}
-object, a named list, a logical shorthand for \code{show}, or \code{NULL} for slot
+object, a named list, a logical shorthand for \code{show}, or \code{NA} for slot
 defaults (all \code{NA} standalone; \code{show = TRUE} inside \code{header$column};
 disallowed inside \code{topic$column}).}
 
 \item{font}{Font options: a \code{\link[=topictable_options_font]{topictable_options_font()}} object, a named
-list, or \code{NULL} for slot defaults (all \code{NA} standalone; \code{bold = FALSE}
+list, or \code{NA} for slot defaults (all \code{NA} standalone; \code{bold = FALSE}
 inside \code{topic$column}).}
 
 \item{fill}{Fill options (\code{stripe} disallowed): a
 \code{\link[=topictable_options_fill]{topictable_options_fill()}} object, a named list, a color shorthand, or
-\code{NULL} for slot defaults (all \code{NA}).}
+\code{NA} for slot defaults (all \code{NA}).}
 
 \item{align}{Alignment options (\code{numeric} and \code{other} disallowed): a
 \code{\link[=topictable_options_align]{topictable_options_align()}} object, a named list, a horizontal alignment
-shorthand, or \code{NULL} for slot defaults (all \code{NA} standalone;
+shorthand, or \code{NA} for slot defaults (all \code{NA} standalone;
 \code{horizontal = "left"} inside \code{topic$column}).}
 
 \item{.base}{Optional base \code{"topictable_options_column"} object or named

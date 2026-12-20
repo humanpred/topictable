@@ -135,7 +135,7 @@ test_that("topic_table treats NA as no mark, NULL as the default, and refuses em
   for (blank in list("", " ", "\u00a0", "\u200b")) {
     expect_error(
       topic_table(d, "g", topic_continued = blank),
-      "`topic_continued` must be NULL, NA, or a single non-blank string.",
+      "`topic_continued` must be NA or a single non-blank string.",
       fixed = TRUE,
       class = "topictable_error_topic_continued"
     )
@@ -643,4 +643,15 @@ test_that("a table made again with other topic columns needs a layout that match
   t1 <- topic_table(d, c("A", "B"), topic_layout = c("header", "column"))
   expect_error(topic_table(t1, topic_cols = "A"), class = "topictable_error_topic_layout")
   expect_identical(topic_table(t1, topic_cols = "A", topic_layout = "header")$options$topic$layout, "header")
+})
+
+test_that("restyling a table with NULL options keeps them, and NA clears them", {
+  d <- data.frame(g = c("A", "A"), v = 1:2)
+  tt <- topic_table(d, "g", font_size = 9, topic_continued = "(cont.)", header_fill = "grey90")
+  same <- topic_table(tt, font_size = NULL, topic_continued = NULL, header_fill = NULL)
+  expect_identical(same$options, tt$options)
+  cleared <- topic_table(tt, font_size = NA, topic_continued = NA, header_fill = NA)
+  expect_null(cleared$options$font$size)
+  expect_null(cleared$options$topic$continued)
+  expect_null(cleared$options$header$fill$color)
 })

@@ -25,7 +25,7 @@ refused.}
 \code{getOption("topictable.options")}, or package defaults), a
 \code{\link[=topictable_options]{topictable_options()}} object, or a plain named list of options. Page
 wrapper settings live in \code{page$orientation} (\code{"auto"}, \code{"portrait"}, or
-\code{"landscape"}; default \code{"auto"}) and \code{page$limit} (\code{NULL} / \code{NA} for the
+\code{"landscape"}; default \code{"auto"}) and \code{page$limit} (\code{NA} for the
 automatic height ratio, or a single positive finite number).}
 
 \item{...}{Flattened option overrides routed like \code{\link[=topictable_options]{topictable_options()}}

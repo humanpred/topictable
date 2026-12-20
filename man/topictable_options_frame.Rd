@@ -17,11 +17,11 @@ topictable_options_frame(
 \code{bottom_show}, or \code{bottom_style}.}
 
 \item{top}{Top rule options: a \code{\link[=topictable_options_rule]{topictable_options_rule()}} object, a named
-list, a logical shorthand for \code{show}, or \code{NULL} for slot defaults
+list, a logical shorthand for \code{show}, or \code{NA} for slot defaults
 (\code{show = TRUE}, other fields \code{NA}).}
 
 \item{bottom}{Bottom rule options: a \code{\link[=topictable_options_rule]{topictable_options_rule()}} object, a
-named list, a logical shorthand for \code{show}, or \code{NULL} for slot defaults
+named list, a logical shorthand for \code{show}, or \code{NA} for slot defaults
 (\code{show = TRUE}, other fields \code{NA}).}
 
 \item{.base}{Optional base \code{"topictable_options_frame"} object or named list.}

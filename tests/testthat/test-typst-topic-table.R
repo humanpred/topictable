@@ -1574,7 +1574,7 @@ test_that("the continuation mark is \"(continued)\" by default, another text, or
   for (blank in list("", " ", "  ", "\u00a0", "\u200b")) {
     expect_error(
       topic_table(d, topic_cols = "subject", topic_continued = blank),
-      "`topic_continued` must be NULL, NA, or a single non-blank string.",
+      "`topic_continued` must be NA or a single non-blank string.",
       fixed = TRUE,
       class = "topictable_error_topic_continued"
     )
@@ -1582,7 +1582,7 @@ test_that("the continuation mark is \"(continued)\" by default, another text, or
   for (bad in list(1, c("a", "b"), character(0), TRUE, c(NA, NA), list(NA))) {
     expect_error(
       topic_table(d, topic_cols = "subject", topic_continued = bad),
-      "`topic_continued` must be NULL, NA, or a single non-blank string.",
+      "`topic_continued` must be NA or a single non-blank string.",
       fixed = TRUE,
       class = "topictable_error_topic_continued"
     )
@@ -2037,7 +2037,7 @@ test_that("a text with nothing to show is blank, by one definition", {
   d_blank <- data.frame(Part = "S1", v = 1)
   expect_error(
     topic_table(d_blank, "Part", topic_continued = "\u00a0"),
-    "`topic_continued` must be NULL, NA, or a single non-blank string.",
+    "`topic_continued` must be NA or a single non-blank string.",
     fixed = TRUE,
     class = "topictable_error_topic_continued"
   )

@@ -36,45 +36,45 @@ Placed first so option names are matched exactly without partial matching.}
 minus sign in numeric columns (default: \code{TRUE}).}
 
 \item{rule}{Table-wide default rule styling (\code{show} disallowed): a
-\code{\link[=topictable_options_rule]{topictable_options_rule()}} object, a named list, or \code{NULL} for defaults
+\code{\link[=topictable_options_rule]{topictable_options_rule()}} object, a named list, or \code{NA} for defaults
 (\code{style = "solid"}, \code{width = NA}, \code{color = NA}).}
 
 \item{frame}{Top and bottom frame rules: a \code{\link[=topictable_options_frame]{topictable_options_frame()}}
-object, a named list, or \code{NULL} for defaults (\code{top$show = TRUE},
+object, a named list, or \code{NA} for defaults (\code{top$show = TRUE},
 \code{bottom$show = TRUE}).}
 
 \item{grid}{Cell grid stroke rules: a \code{\link[=topictable_options_rule]{topictable_options_rule()}} object, a
-named list, a logical shorthand for \code{show}, or \code{NULL} for defaults
+named list, a logical shorthand for \code{show}, or \code{NA} for defaults
 (\code{show = FALSE}).}
 
 \item{font}{Table-wide font options: a \code{\link[=topictable_options_font]{topictable_options_font()}} object, a
-named list, or \code{NULL} for defaults (all \code{NULL}, inherit from document).}
+named list, or \code{NA} for defaults (all \code{NA}, inherit from document).}
 
 \item{fill}{Table-wide background fill and row striping: a
 \code{\link[=topictable_options_fill]{topictable_options_fill()}} object, a named list, a color shorthand, or
-\code{NULL} for defaults (\code{color = NULL}, \code{stripe = NULL}). In a topic table,
+\code{NA} for defaults (\code{color = NA}, \code{stripe = NA}). In a topic table,
 \code{stripe} fills only data cells; spanning topic-column cells stay unfilled
 unless \code{topic_column_fill} is set.}
 
 \item{align}{Table-wide alignment (\code{horizontal} disallowed): a
-\code{\link[=topictable_options_align]{topictable_options_align()}} object, a named list, or \code{NULL} for defaults
+\code{\link[=topictable_options_align]{topictable_options_align()}} object, a named list, or \code{NA} for defaults
 (\code{numeric = "right"}, \code{other = "left"}, \code{vertical = NA}).}
 
 \item{inset}{Table-wide cell padding: a \code{\link[=topictable_options_inset]{topictable_options_inset()}} object,
-a named list, a length/vector shorthand, or \code{NULL} for defaults (all
+a named list, a length/vector shorthand, or \code{NA} for defaults (all
 \code{NA}).}
 
 \item{gutter}{Table-wide column and row gutter spacing: a
-\code{\link[=topictable_options_gutter]{topictable_options_gutter()}} object, a named list, or \code{NULL} for defaults
+\code{\link[=topictable_options_gutter]{topictable_options_gutter()}} object, a named list, or \code{NA} for defaults
 (\code{column = NA}, \code{row = NA}).}
 
 \item{header}{Column header and row-header column options: a
-\code{\link[=topictable_options_header]{topictable_options_header()}} object, a named list, or \code{NULL} for defaults
+\code{\link[=topictable_options_header]{topictable_options_header()}} object, a named list, or \code{NA} for defaults
 (\code{repeating = TRUE}, \code{font$bold = TRUE}, \code{rule$show = TRUE},
 \code{column$rule$show = TRUE}).}
 
 \item{topic}{Topic column, heading-line, rule, and group-keeping options: a
-\code{\link[=topictable_options_topic]{topictable_options_topic()}} object, a named list, or \code{NULL} for defaults
+\code{\link[=topictable_options_topic]{topictable_options_topic()}} object, a named list, or \code{NA} for defaults
 (\code{layout = "column"}, \code{labels = FALSE}, \code{label_sep = ": "},
 \code{continued = "(continued)"}, \code{missing_text = "(missing)"},
 \code{blank_text = "(blank)"}, \code{keep_groups = TRUE},
@@ -86,11 +86,11 @@ a named list, a length/vector shorthand, or \code{NULL} for defaults (all
 set, else \code{"0.5pt"}.}
 
 \item{page}{Page orientation wrapper options: a \code{\link[=topictable_options_page]{topictable_options_page()}}
-object, a named list, or \code{NULL} for defaults (\code{orientation = "auto"},
+object, a named list, or \code{NA} for defaults (\code{orientation = "auto"},
 \code{limit = NA}).}
 
 \item{figure}{Quarto figure rule options: a \code{\link[=topictable_options_figure]{topictable_options_figure()}}
-object, a named list, or \code{NULL} for defaults (\code{breakable = TRUE},
+object, a named list, or \code{NA} for defaults (\code{breakable = TRUE},
 \code{caption_sticky = TRUE}, \code{caption_position = "top"}).}
 
 \item{.base}{Optional base \code{"topictable_options"} object or named list whose
