@@ -1591,182 +1591,70 @@ resolve_typst_header_cols <- function(x, header_cols = NULL) {
   as.integer(header_cols)
 }
 
-# Resolve a single non-NA logical flag, returning `default` when `NULL`.
+# Match a validated `options$topic$layout` value against `topic_cols`,
+# checking names/length and outer-to-inner `"header"`-before-`"column"` order.
 #
-# @param value `NULL`, or a single `TRUE` or `FALSE`.
-# @param arg The argument name (used in the error message and error class).
-# @param default Logical value returned when `value` is `NULL`.
-# @returns `TRUE` or `FALSE`.
+# @param layout Character vector already validated by
+#   `.validate_topic_layout_option()`.
+# @param topic_cols The topic columns, outer to inner.
+# @returns A character vector of length `length(topic_cols)` with one value
+#   per topic column.
 # @keywords internal
-resolve_typst_flag <- function(value, arg, default = FALSE) {
-  if (is.null(value)) {
-    return(default)
-  }
-  if (!is.logical(value) || length(value) != 1 || is.na(value)) {
-    topictable_abort(sprintf("`%s` must be a single TRUE or FALSE.", arg), arg)
-  }
-  value
-}
-
-#' Resolve whether topic headers name their column
-#'
-#' @param topic_labels `NULL` (no), or the `topic_labels` argument: a single
-#'   `TRUE` or `FALSE`.
-#' @returns `TRUE` or `FALSE`.
-#' @keywords internal
-resolve_typst_topic_labels <- function(topic_labels = NULL) {
-  resolve_typst_flag(topic_labels, "topic_labels", default = FALSE)
-}
-
-#' Resolve whether horizontal rules separate topic groups
-#'
-#' @param topic_rules `NULL` (no), or the `topic_rules` argument: a single
-#'   `TRUE` or `FALSE`.
-#' @returns `TRUE` or `FALSE`.
-#' @keywords internal
-resolve_typst_topic_rules <- function(topic_rules = NULL) {
-  resolve_typst_flag(topic_rules, "topic_rules", default = FALSE)
-}
-
-# Resolve whether topic groups that fit on one page are kept together
-# (`breakable: false`). Internal flag defaulting to `TRUE` when `NULL`.
-#
-# @param topic_keep `NULL` (on, `TRUE`), or a single `TRUE` or `FALSE`.
-# @returns `TRUE` or `FALSE`.
-# @keywords internal
-resolve_typst_topic_keep <- function(topic_keep = NULL) {
-  resolve_typst_flag(topic_keep, "topic_keep", default = TRUE)
-}
-
-#' Resolve where a table shows each of its topic columns
-#'
-#' @param topic_layout `NULL` (every topic column a column), or the
-#'   `topic_layout` argument: `"column"` or `"header"`, either a single value
-#'   for all the topic columns or one value for each, named by topic column or
-#'   in their order; or `"auto"`, for all the topic columns. The `"header"`
-#'   columns must be the outermost ones; see [topic_table()].
-#' @param topic_cols The topic columns, outer to inner.
-#' @returns A character vector with one value for each topic column:
-#'   `"column"` and `"header"`, the `"header"` values first, or `"auto"` for
-#'   every one.
-#' @keywords internal
-resolve_typst_topic_layout <- function(topic_layout = NULL, topic_cols = character(0)) {
+.resolve_topic_layout_for_cols <- function(layout, topic_cols = character(0)) {
   n_topic <- length(topic_cols)
-  if (is.null(topic_layout)) {
-    return(rep("column", n_topic))
-  }
-  ok <- is.character(topic_layout) && length(topic_layout) > 0 && !anyNA(topic_layout) &&
-    all(topic_layout %in% c("column", "header", "auto"))
-  if (!ok) {
-    topictable_abort(
-      paste(
-        "`topic_layout` must be \"column\" or \"header\", once for all the topic columns or once for each,",
-        "or \"auto\"."
-      ),
-      "topic_layout"
-    )
-  }
-  layout_names <- names(topic_layout)
+  layout_names <- names(layout)
+  err_class <- c("topic_layout", "layout", "options")
   if (!is.null(layout_names)) {
-    if (any(is.na(layout_names) | !nzchar(layout_names))) {
-      topictable_abort("`topic_layout` must name every value or none of them.", "topic_layout")
-    }
-    dup <- unique(layout_names[duplicated(layout_names)])
-    if (length(dup) > 0) {
-      topictable_abort(
-        sprintf("`topic_layout` names column(s) more than once: %s", paste(sQuote(dup), collapse = ", ")),
-        "topic_layout"
-      )
-    }
     unknown <- setdiff(layout_names, topic_cols)
-    if (length(unknown) > 0) {
+    if (length(unknown) > 0L) {
       topictable_abort(
         sprintf(
           "`topic_layout` names column(s) that are not topic columns: %s",
           paste(sQuote(unknown), collapse = ", ")
         ),
-        "topic_layout"
+        err_class
       )
     }
     missing_cols <- setdiff(topic_cols, layout_names)
-    if (length(missing_cols) > 0) {
+    if (length(missing_cols) > 0L) {
       topictable_abort(
         sprintf(
           "`topic_layout` is missing an entry for topic column(s): %s",
           paste(sQuote(missing_cols), collapse = ", ")
         ),
-        "topic_layout"
+        err_class
       )
     }
-    topic_layout <- unname(topic_layout[topic_cols])
-  } else if (length(topic_layout) == 1) {
-    topic_layout <- rep(topic_layout, n_topic)
-  } else if (length(topic_layout) != n_topic) {
+    layout <- unname(layout[topic_cols])
+  } else if (length(layout) == 1L) {
+    layout <- rep(layout, n_topic)
+  } else if (length(layout) != n_topic) {
     topictable_abort(
       sprintf(
         "`topic_layout` must be a single value, or one value for each of the %d topic column(s), named or in their order.",
         n_topic
       ),
-      "topic_layout"
+      err_class
     )
   }
-  # "auto" is one answer for the whole table: which topic columns are in
-  # the heading line is found where the table is written.
-  if (any(topic_layout == "auto")) {
-    if (!all(topic_layout == "auto")) {
+  if (n_topic > 1L && !all(layout == "auto")) {
+    in_line <- layout == "header"
+    misplaced <- which(in_line[-1L] & !in_line[-n_topic]) + 1L
+    if (length(misplaced) > 0L) {
       topictable_abort(
-        paste(
-          "`topic_layout` has \"auto\" for some topic columns and \"column\" or \"header\" for others:",
-          "\"auto\" is for all the topic columns of a table. Give it alone."
+        sprintf(
+          paste(
+            "`topic_layout` puts the topic column %s in the heading line and %s, which is outside it, in a",
+            "column: only the outermost topic columns can be in the heading line (\"header\" values first, then",
+            "\"column\")."
+          ),
+          sQuote(topic_cols[[misplaced[[1L]]]]), sQuote(topic_cols[[misplaced[[1L]] - 1L]])
         ),
-        "topic_layout"
+        err_class
       )
     }
-    return(topic_layout)
   }
-  in_line <- topic_layout == "header"
-  # A topic column in the heading line under one that is a column.
-  misplaced <- which(in_line[-1] & !in_line[-n_topic]) + 1L
-  if (length(misplaced) > 0) {
-    topictable_abort(
-      sprintf(
-        paste(
-          "`topic_layout` puts the topic column %s in the heading line and %s, which is outside it, in a",
-          "column: only the outermost topic columns can be in the heading line (\"header\" values first, then",
-          "\"column\")."
-        ),
-        sQuote(topic_cols[[misplaced[[1]]]]), sQuote(topic_cols[[misplaced[[1]] - 1L]])
-      ),
-      "topic_layout"
-    )
-  }
-  topic_layout
-}
-
-#' Resolve the mark that follows a topic value repeated on a later page
-#'
-#' @param topic_continued `NULL` (the default mark, `"(continued)"`), `NA`
-#'   for no mark, or a single string with visible text. Empty or blank
-#'   strings are refused.
-#' @returns The mark, escaped for Typst, or `""` for none.
-#' @keywords internal
-resolve_typst_topic_continued <- function(topic_continued = NULL) {
-  if (is.null(topic_continued)) {
-    return("(continued)")
-  }
-  if (is.atomic(topic_continued) && length(topic_continued) == 1 && is.na(topic_continued)) {
-    return("")
-  }
-  if (!is.character(topic_continued) || length(topic_continued) != 1) {
-    topictable_abort("`topic_continued` must be NULL, NA, or a single string.", "topic_continued")
-  }
-  if (.is_blank_string(topic_continued)) {
-    topictable_abort(
-      "`topic_continued` must have visible text; use NA for no mark or NULL for the default.",
-      "topic_continued"
-    )
-  }
-  typst_escape(.trim_blank(topic_continued))
+  layout
 }
 
 #' Resolve the caption that names a table in its compile errors
@@ -1807,7 +1695,8 @@ resolve_typst_caption <- function(caption = NULL) {
 #' rules frame the data. Without `topic_cols`, this is an ordinary
 #' repeating-header table.
 #'
-#' With `topic_rules = TRUE`, a horizontal rule (`table.hline()`) is also
+#' With `topic_rule = TRUE` (the `topic$rule$show` option), a horizontal
+#' rule (`table.hline()`) is also
 #' drawn above every row after the first that starts a group of a topic
 #' column, from that topic column to the table's right edge (and across the
 #' full width, above the heading line, when the group starts in a topic
@@ -1876,9 +1765,9 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   tall that it leaves no room for a row under it on a page runs off the
 #'   page.
 #'
-#' The continuation mark is "(continued)" (when `topic_continued` is `NULL`,
-#' the default). `topic_continued` gives another, as a single string with
-#' visible text, or `NA` for no mark: a repeated value is then the value
+#' The continuation mark (`topic$continued`, flattened as `topic_continued`)
+#' is `"(continued)"` by default. Supply another single string with visible
+#' text, or `NA` / `NULL` for no mark: a repeated value is then the value
 #' alone. Empty or blank strings are refused. The mark costs a table nothing:
 #' with the mark every row is as tall, and every page holds the same rows, as
 #' without it, and no table
@@ -1930,7 +1819,7 @@ resolve_typst_caption <- function(caption = NULL) {
 #'
 #' The three forms this gives:
 #'
-#' * every topic column a column: `"column"`, or `NULL`;
+#' * every topic column a column: `"column"` (the default);
 #' * every topic column in the heading line: `"header"`. The table then
 #'   needs at least one column that is not a topic column;
 #' * the outermost topic columns in the heading line and the others as
@@ -2030,35 +1919,21 @@ resolve_typst_caption <- function(caption = NULL) {
 #' stays a hyphen-minus. A numeric topic column is a numeric column, and
 #' its values have the minus sign in their column and in the heading line.
 #'
-#' @param x A data.frame.
+#' @param x A `data.frame` (including tibbles and `grouped_df` objects), or an
+#'   existing `"topic_table"` object whose arguments and options are to be
+#'   overridden.
 #' @param topic_cols Character vector of column names (outer to inner) whose
 #'   values group the rows and repeat on each page, or `character(0)` (the
-#'   default) for an ordinary table. Rows belonging to each topic group
-#'   (every combination of the first `k` topic columns, outer to inner) must
-#'   be contiguous; groups may appear in any order.
+#'   default for `data.frame`) for an ordinary table. For a `grouped_df`,
+#'   `NULL` (the default) uses the grouping variables from `attr(x, "groups")`,
+#'   and an explicit `topic_cols` overrides them. Rows belonging to each topic
+#'   group (every combination of the first `k` topic columns, outer to inner)
+#'   must be contiguous; groups may appear in any order.
 #' @param caption The table's caption (a single string with visible text),
 #'   or `NULL` or `NA` for no caption. Empty or blank strings are refused.
 #'   It is not written with the table (Quarto's crossref wrapper has it); it
 #'   names the table in the compile errors that refuse it and in its
 #'   `<topictable-topic-form>` metadata.
-#' @param topic_labels `NULL` or `FALSE` (the default), or `TRUE` for the
-#'   heading line to show each topic value as `"<column name>: <value>"`
-#'   instead of the value alone, so the line says what it is
-#'   (`"Part: A, Subject: S001"` rather than `"A, S001"`). A topic column
-#'   shown as a column is named in the column header and does not read it.
-#' @param topic_layout `NULL` (every topic column a column), `"column"` or
-#'   `"header"`, either a single value for all the topic columns or one
-#'   value for each (named by topic column or in their order, with
-#'   `"header"` values first), or `"auto"` for all the topic columns.
-#' @param topic_continued `NULL` (the default mark, `"(continued)"`), `NA`
-#'   for no mark, or a single string with visible text for another
-#'   continuation mark. Empty or blank strings are refused.
-#' @param topic_rules `NULL` or `FALSE` (the default) for no rules between
-#'   topic groups, or `TRUE` to draw a horizontal rule (`table.hline()`)
-#'   above each row after the first that starts a group of a topic column.
-#'   When the changing topic column is in the heading line, the rule spans
-#'   the full width above the heading line; when it is shown as a column,
-#'   the rule starts at that column and runs to the table's right edge.
 #' @param align `NULL` (numeric data columns right-aligned, everything else
 #'   left), or a character vector of `"left"`, `"right"`, or `"center"` for
 #'   the data columns (the columns not in `topic_cols`), either named by
@@ -2077,8 +1952,24 @@ resolve_typst_caption <- function(caption = NULL) {
 #' @param raw_cols Character vector of data column names whose cells are
 #'   already Typst markup (for example `"$r^2$"`); they are written as
 #'   given, not escaped, so the caller escapes any literal text in them.
-#' @returns An object of class `"topic_table"`: a list holding `x` and its
-#'   resolved settings.
+#' @param options `NULL` (use the session default from
+#'   `getOption("topictable.options")`, or package defaults; for an existing
+#'   `"topic_table"`, keep its stored options), a [topictable_options()]
+#'   object (replaces the session/stored options verbatim), or a plain named
+#'   list (deep-merged onto the session/stored options). Presentation options
+#'   such as `topic$layout`, `topic$labels`, `topic$continued`,
+#'   `topic$rule$show`, and `topic$keep_groups` live here and can also be
+#'   passed in flattened form via `...`.
+#' @param ... For `topic_table.data.frame()` and `topic_table.topic_table()`,
+#'   flattened option overrides routed like [topictable_options()] (for
+#'   example `topic_layout = "header"`, `topic_labels = TRUE`,
+#'   `topic_continued = NA`, `topic_rule = TRUE`, `topic_keep_groups = FALSE`),
+#'   taking precedence over `options`. For `topic_table.grouped_df()`,
+#'   additional arguments passed to `topic_table.data.frame()`. Unused by
+#'   `topic_table.default()`.
+#' @returns An object of class `"topic_table"`: a list holding `x`, its
+#'   resolved settings, and its frozen `"topictable_options"` object
+#'   (`options`).
 #' @examples
 #' d <- data.frame(
 #'   Subject = c("S01", "S01", "S02"),
@@ -2088,11 +1979,16 @@ resolve_typst_caption <- function(caption = NULL) {
 #' tbl <- topic_table(d, topic_cols = "Subject")
 #' head(format(tbl))
 #' @export
-topic_table <- function(x, topic_cols = character(0), caption = NULL,
-                        topic_labels = NULL, topic_layout = NULL,
-                        topic_continued = NULL, topic_rules = NULL,
-                        align = NULL, widths = NULL, header_cols = NULL,
-                        raw_cols = character(0)) {
+topic_table <- function(x, ...) {
+  UseMethod("topic_table")
+}
+
+#' @rdname topic_table
+#' @export
+topic_table.data.frame <- function(x, topic_cols = character(0), caption = NULL,
+                                   align = NULL, widths = NULL,
+                                   header_cols = NULL, raw_cols = character(0),
+                                   options = NULL, ...) {
   if (!is.data.frame(x)) {
     topictable_abort("`x` must be a data.frame.", "data_frame")
   }
@@ -2114,18 +2010,16 @@ topic_table <- function(x, topic_cols = character(0), caption = NULL,
   if (!is.character(raw_cols) || anyNA(raw_cols)) {
     topictable_abort("`raw_cols` must be a character vector without missing values.", "raw_cols")
   }
-  topic_labels <- resolve_typst_topic_labels(topic_labels)
-  topic_layout <- resolve_typst_topic_layout(topic_layout, topic_cols)
-  topic_continued <- resolve_typst_topic_continued(topic_continued)
-  topic_rules <- resolve_typst_topic_rules(topic_rules)
+  opts <- .resolve_call_options(options, list(...))
+  topic_layout <- .resolve_topic_layout_for_cols(opts$topic$layout, topic_cols)
   n_topic <- length(topic_cols)
   form <- sum(topic_layout == "header")
   data_cols <- setdiff(names(x), topic_cols)
   n_data <- length(data_cols)
-  if (form > 0 && n_topic - form + n_data == 0) {
+  if (form > 0L && n_topic - form + n_data == 0L) {
     topictable_abort(
       "`topic_layout = \"header\"` needs at least one column that is not a topic column.",
-      "topic_layout"
+      c("topic_layout", "layout", "options")
     )
   }
   bad_raw <- setdiff(raw_cols, data_cols)
@@ -2135,6 +2029,9 @@ topic_table <- function(x, topic_cols = character(0), caption = NULL,
       "raw_cols"
     )
   }
+  align_arg <- align
+  widths_arg <- widths
+  header_cols_arg <- header_cols
   align <- resolve_typst_align(x[data_cols], align)
   if (!is.null(widths)) {
     resolve_typst_widths(x[data_cols], widths)
@@ -2146,18 +2043,86 @@ topic_table <- function(x, topic_cols = character(0), caption = NULL,
       x = x,
       topic_cols = topic_cols,
       caption = caption,
-      topic_labels = topic_labels,
-      topic_layout = topic_layout,
-      topic_continued = topic_continued,
-      topic_rules = topic_rules,
-      topic_keep = TRUE,
       align = align,
       widths = widths,
       header_cols = header_cols,
-      raw_cols = unique(raw_cols)
+      raw_cols = unique(raw_cols),
+      options = opts
+    ),
+    input = list(
+      align = align_arg,
+      widths = widths_arg,
+      header_cols = header_cols_arg
     ),
     class = "topic_table"
   )
+}
+
+#' @rdname topic_table
+#' @export
+topic_table.grouped_df <- function(x, topic_cols = NULL, ...) {
+  if (is.null(topic_cols)) {
+    groups <- attr(x, "groups")
+    topic_cols <- if (is.data.frame(groups)) {
+      setdiff(names(groups), ".rows")
+    } else {
+      character(0)
+    }
+  }
+  class(x) <- setdiff(class(x), "grouped_df")
+  attr(x, "groups") <- NULL
+  topic_table.data.frame(x, topic_cols = topic_cols, ...)
+}
+
+#' @rdname topic_table
+#' @export
+topic_table.topic_table <- function(x, topic_cols = NULL, caption = NULL,
+                                    align = NULL, widths = NULL,
+                                    header_cols = NULL, raw_cols = NULL,
+                                    options = NULL, ...) {
+  input <- attr(x, "input")
+  if (missing(topic_cols)) {
+    topic_cols <- x$topic_cols
+  }
+  if (missing(caption)) {
+    caption <- x$caption
+  }
+  if (missing(align)) {
+    align <- if (is.list(input)) input$align else x$align
+  }
+  if (missing(widths)) {
+    widths <- if (is.list(input)) input$widths else x$widths
+  }
+  if (missing(header_cols)) {
+    header_cols <- if (is.list(input)) {
+      input$header_cols
+    } else if (identical(x$header_cols, 0L)) {
+      NULL
+    } else {
+      x$header_cols
+    }
+  }
+  if (missing(raw_cols)) {
+    raw_cols <- x$raw_cols
+  }
+  base_opts <- as_topictable_options(options, .base = x$options)
+  topic_table.data.frame(
+    x$x,
+    topic_cols = topic_cols,
+    caption = caption,
+    align = align,
+    widths = widths,
+    header_cols = header_cols,
+    raw_cols = raw_cols,
+    options = base_opts,
+    ...
+  )
+}
+
+#' @rdname topic_table
+#' @export
+topic_table.default <- function(x, ...) {
+  topictable_abort("`x` must be a data.frame.", "data_frame")
 }
 
 #' Format, print, and knit a `topic_table`
@@ -2227,11 +2192,12 @@ knit_print.topic_table <- function(x, ...) {
   topic_cols <- tt$topic_cols
   caption <- tt$caption
   raw_cols <- tt$raw_cols
-  topic_labels <- tt$topic_labels
-  topic_layout <- tt$topic_layout
-  topic_continued <- tt$topic_continued
-  topic_rules <- tt$topic_rules
-  topic_keep <- resolve_typst_topic_keep(tt$topic_keep)
+  opts <- tt$options
+  topic_labels <- opts$topic$labels
+  topic_layout <- .resolve_topic_layout_for_cols(opts$topic$layout, topic_cols)
+  topic_continued <- if (is.null(opts$topic$continued)) "" else typst_escape(opts$topic$continued)
+  topic_rules <- isTRUE(opts$topic$rule$show)
+  topic_keep <- opts$topic$keep_groups
   align <- tt$align
   widths <- tt$widths
   header_cols <- tt$header_cols
@@ -2403,52 +2369,74 @@ knit_print.topic_table <- function(x, ...) {
 #' Typst show-set rules for Quarto table figures
 #'
 #' Returns the Typst rules for the figures Quarto writes a table in
-#' (`kind: "quarto-float-tbl"`, caption at the top):
+#' (`kind: "quarto-float-tbl"`), configured by `figure$breakable`,
+#' `figure$caption_sticky`, and `figure$caption_position`:
 #'
-#' * `breakable`: allows a long table to break across pages (Typst's `figure`
-#'   is non-breakable by default, verified against Typst 0.14.2 -- without
-#'   this, a table taller than one page overlaps itself rather than
-#'   continuing onto the next page).
-#' * `caption_sticky`: keeps the caption on the page of the table's first
-#'   rows rather than leaving it alone at the foot of a page. Both are
-#'   show-set rules, so they can be written before every table without
-#'   exceeding Typst's maximum show rule depth.
+#' * `breakable`: controls whether a long table may break across pages
+#'   (`figure$breakable`, default `TRUE`; Typst's `figure` is non-breakable by
+#'   default, verified against Typst 0.14.2 -- without `breakable: true`, a
+#'   table taller than one page overlaps itself rather than continuing onto
+#'   the next page).
+#' * `caption_sticky`: controls whether the caption at
+#'   `figure$caption_position` (default `"top"`) stays on the page of the
+#'   table's first rows (`figure$caption_sticky`, default `TRUE`) rather than
+#'   being left alone at the foot of a page. Both are show-set rules, so they
+#'   can be written before every table without exceeding Typst's maximum show
+#'   rule depth.
 #'
 #' Emit these rules in their own top-level `{=typst}` block *before* a
 #' Quarto `::: {#tbl-<label>}` div, not inside it: a `#show` rule placed
 #' inside the div ends up nested inside Quarto's `#figure(...)` call, too
 #' late to affect that figure itself.
 #'
+#' @param options `NULL` (use the session default from
+#'   `getOption("topictable.options")`, or package defaults), a
+#'   [topictable_options()] object, or a plain named list of options.
+#' @param ... Flattened option overrides routed like [topictable_options()]
+#'   (for example `figure_breakable = FALSE`, `figure_caption_sticky = FALSE`,
+#'   `figure_caption_position = "bottom"`), taking precedence over `options`.
 #' @returns A named character vector of two Typst source lines, named
 #'   `breakable` and `caption_sticky`.
 #' @examples
 #' typst_figure_rules()
+#' typst_figure_rules(figure_caption_position = "bottom")
 #' @export
-typst_figure_rules <- function() {
-  .typst_figure_rules()
+typst_figure_rules <- function(options = NULL, ...) {
+  .typst_figure_rules(options = options, ...)
 }
 
 # The Typst rules for the figures Quarto writes a table in
-# (`kind: "quarto-float-tbl"`, caption at the top):
+# (`kind: "quarto-float-tbl"`):
 #
-# * A long table must be allowed to break across pages: Typst's `figure` is
+# * `breakable`: `figure$breakable` (default `TRUE`). Typst's `figure` is
 #   non-breakable by default (verified against Typst 0.14.2 -- without this,
 #   a table taller than one page overlaps itself rather than continuing onto
 #   the next page).
-# * The caption stays on the page of the table's first rows: a caption is
-#   laid out as a block, and a sticky block is moved to the next page with
-#   what follows it rather than left alone at the foot of a page. Both are
-#   show-set rules, so they can be written before every table: a show rule
-#   with a function, repeated, nests, and some 40 tables exceed Typst's
-#   maximum show rule depth.
+# * `caption_sticky`: `figure$caption_sticky` (default `TRUE`) on captions at
+#   `figure$caption_position` (default `"top"`). A caption is laid out as a
+#   block, and a sticky block is moved to the next page with what follows it
+#   rather than left alone at the foot of a page. Both are show-set rules, so
+#   they can be written before every table: a show rule with a function,
+#   repeated, nests, and some 40 tables exceed Typst's maximum show rule
+#   depth.
 #
+# @param options `NULL`, a `"topictable_options"` object, or a plain named
+#   list.
+# @param ... Flattened option overrides applied on top of `options`.
 # @returns A character vector of Typst source lines, named `breakable` and
 #   `caption_sticky`.
 # @keywords internal
-.typst_figure_rules <- function() {
+.typst_figure_rules <- function(options = NULL, ...) {
+  opts <- .resolve_call_options(options, list(...))
+  breakable <- if (opts$figure$breakable) "true" else "false"
+  sticky <- if (opts$figure$caption_sticky) "true" else "false"
+  pos <- opts$figure$caption_position
   c(
-    breakable = "#show figure.where(kind: \"quarto-float-tbl\"): set block(breakable: true)",
-    caption_sticky = "#show figure.caption.where(kind: \"quarto-float-tbl\", position: top): set block(sticky: true)"
+    breakable = sprintf("#show figure.where(kind: \"quarto-float-tbl\"): set block(breakable: %s)", breakable),
+    caption_sticky = sprintf(
+      "#show figure.caption.where(kind: \"quarto-float-tbl\", position: %s): set block(sticky: %s)",
+      pos, sticky
+    )
   )
 }
 
@@ -2457,7 +2445,7 @@ typst_figure_rules <- function() {
 # it: a `#show` rule placed inside the div ends up nested inside Quarto's own
 # `#figure(...)` call for that div (its content becomes the figure's body
 # argument), too late to affect that figure itself.
-emit_typst_figure_rules <- function() {
-  cat("```{=typst}\n", paste(unname(.typst_figure_rules()), collapse = "\n"), "\n```\n\n", sep = "")
+emit_typst_figure_rules <- function(options = NULL, ...) {
+  cat("```{=typst}\n", paste(unname(.typst_figure_rules(options = options, ...)), collapse = "\n"), "\n```\n\n", sep = "")
   invisible(NULL)
 }

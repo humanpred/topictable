@@ -399,7 +399,7 @@ test_that("topic tables in a page wrapper are each on the page decided, with the
       "  topic_table(data.frame(Arm = rep(c('A', 'B'), each = 3), id = sprintf('n%02d', 1:6)), topic_cols = 'Arm', caption = 'A narrow table')",
       ")",
       "emit_wrapped <- function(tables, labels, captions, suffixes) {",
-      "  cat('```{=typst}\\n', paste(topic_table_page_open(tables, labels = paste0('tbl-', labels), page = 'auto'), collapse = '\\n'), '\\n```\\n\\n', sep = '')",
+      "  cat('```{=typst}\\n', paste(topic_table_page_open(tables, labels = paste0('tbl-', labels), page_orientation = 'auto'), collapse = '\\n'), '\\n```\\n\\n', sep = '')",
       "  for (i in seq_along(tables)) {",
       "    cat('```{=typst}\\n', paste(unname(typst_figure_rules()), collapse = '\\n'), '\\n```\\n\\n', sep = '')",
       "    cat('::: {#tbl-', labels[[i]], '}\\n\\n```{=typst}\\n', topic_table_page_slot(i), '\\n```\\n\\n', captions[[i]], '\\n\\n:::\\n', suffixes[[i]], sep = '')",

@@ -274,6 +274,22 @@ as.list.topictable_options_group <- function(x, ...) {
   )
 }
 
+# Resolve `options` against the session default and apply flattened `...`
+# option overrides on top (outermost wins).
+#
+# @param options `NULL`, a `"topictable_options"` object, or a plain named list.
+# @param dots Named list of flattened option overrides from `...`.
+# @returns A validated `"topictable_options"` object.
+# @keywords internal
+.resolve_call_options <- function(options = NULL, dots = list()) {
+  base <- .resolve_table_options(options)
+  if (length(dots) == 0L) {
+    return(base)
+  }
+  .validate_option_names(dots)
+  .resolve_group_top("root", explicit = dots, base = base)
+}
+
 # ==============================================================================
 # Shared dispatcher and recursive group resolver
 # ==============================================================================

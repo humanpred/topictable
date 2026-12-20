@@ -1664,7 +1664,7 @@ test_that("topic_rules compiles and places horizontal rules at each topic group 
   )
   pages_col <- compile_typst_table(
     d, c("part", "subject"),
-    page = seven_row_page, topic_layout = "column", topic_rules = TRUE
+    page = seven_row_page, topic_layout = "column", topic_rule = TRUE
   )
   expect_identical(
     sum(expect_topic_lines(pages_col, d, c("part", "subject"), continued = "(continued)")),
@@ -1674,7 +1674,7 @@ test_that("topic_rules compiles and places horizontal rules at each topic group 
 
   pages_mix <- compile_typst_table(
     d, c("part", "subject"),
-    page = seven_row_page, topic_layout = c("header", "column"), topic_rules = TRUE
+    page = seven_row_page, topic_layout = c("header", "column"), topic_rule = TRUE
   )
   expect_identical(
     sum(expect_topic_lines(pages_mix, d, c("part", "subject"), continued = "(continued)", heading = 1L)),
@@ -1684,7 +1684,7 @@ test_that("topic_rules compiles and places horizontal rules at each topic group 
 
   pages_auto <- compile_typst_table(
     d, c("part", "subject"),
-    page = seven_row_page, topic_layout = "auto", topic_rules = TRUE
+    page = seven_row_page, topic_layout = "auto", topic_rule = TRUE
   )
   expect_identical(
     sum(expect_topic_lines(pages_auto, d, c("part", "subject"), continued = "(continued)")),
@@ -1705,7 +1705,7 @@ test_that("topic_rules compiles and places horizontal rules at each topic group 
     doc <- c(
       "#set page(width: 14cm, height: 8cm, margin: 0.8cm)",
       "#set text(size: 9pt)",
-      typst_table_source(d, c("part", "subject"), topic_layout = cs$layout, topic_rules = cs$rules),
+      typst_table_source(d, c("part", "subject"), topic_layout = cs$layout, topic_rule = cs$rules),
       "#pagebreak()",
       "#{",
       sprintf(
@@ -1769,8 +1769,8 @@ test_that("topic_rules draws a rule where each group ends, from the column of th
   # 200pt and the subject's column starts at 87pt; rows 3, 6 and 8 end
   # groups, at y = 87pt, 135pt and 166pt.
   page <- c("#set page(width: 14cm, height: 8cm, margin: 0.8cm)", "#set text(size: 9pt)", "#set table(stroke: none)")
-  without <- c(page, typst_table_source(d, c("part", "subject"), topic_layout = "column", topic_rules = FALSE))
-  with <- c(page, typst_table_source(d, c("part", "subject"), topic_layout = "column", topic_rules = TRUE))
+  without <- c(page, typst_table_source(d, c("part", "subject"), topic_layout = "column", topic_rule = FALSE))
+  with <- c(page, typst_table_source(d, c("part", "subject"), topic_layout = "column", topic_rule = TRUE))
   expect_identical(drawn_rules(without), data.frame(y = c(39L, 198L), x0 = 23L, x1 = 200L))
   # A subject's group ends under the subject's column only; the part's group
   # ends across the whole table.
@@ -1886,8 +1886,7 @@ test_that("an inner group that fits on a page is never split, and turning off to
   pages <- compile_typst_table(d, "Subject", page = seven_row_page)
   expect_identical(expect_topic_lines(pages, d, "Subject", continued = "(continued)"), c(5L, 4L, 5L))
   expect_false("(continued)" %in% word_places(pages)$text)
-  tt_off <- topic_table(d, "Subject")
-  tt_off$topic_keep <- FALSE
+  tt_off <- topic_table(d, "Subject", topic_keep_groups = FALSE)
   pages_off <- compile_typst_table(tt_off, page = seven_row_page)
   expect_identical(expect_topic_lines(pages_off, d, "Subject", continued = "(continued)"), c(7L, 7L))
   expect_identical(first_row_line(pages_off[[2]]), c("S02", "(continued)", "t3", "r008"))

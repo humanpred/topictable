@@ -158,43 +158,6 @@
   )
 }
 
-#' Resolve how a page wrapper chooses its page orientation
-#'
-#' @param page `NULL` (`"none"`), or `"none"`, `"auto"`, `"portrait"` or
-#'   `"landscape"`. See [topic_table_page_open()].
-#' @returns A single string.
-#' @keywords internal
-resolve_typst_page <- function(page = NULL) {
-  if (is.null(page)) {
-    return("none")
-  }
-  choices <- c("none", "auto", "portrait", "landscape")
-  if (!is.character(page) || length(page) != 1 || is.na(page) || !(page %in% choices)) {
-    topictable_abort(
-      "`page` must be one of \"none\", \"auto\", \"portrait\" or \"landscape\".",
-      "page"
-    )
-  }
-  page
-}
-
-#' Resolve the wrap limit of a page wrapper
-#'
-#' @param limit `NULL` (the default: the ratio of the heights of the text
-#'   area of the page as it is and of the page flipped), or a single
-#'   positive, finite number. See [topic_table_page_open()].
-#' @returns The limit as Typst source: `auto`, or the number.
-#' @keywords internal
-resolve_typst_page_limit <- function(limit = NULL) {
-  if (is.null(limit)) {
-    return("auto")
-  }
-  if (!is.numeric(limit) || length(limit) != 1 || is.na(limit) || !is.finite(limit) || limit <= 0) {
-    topictable_abort("`limit` must be a single positive, finite number.", "page_limit")
-  }
-  .format_number(limit)
-}
-
 #' Wrap a sequence of topic tables in a Typst page-orientation decision
 #'
 #' Emits the Typst source that opens (`topic_table_page_open()`), marks the
@@ -269,7 +232,8 @@ resolve_typst_page_limit <- function(limit = NULL) {
 #' `"portrait"` or `"landscape"` there: such a page is never turned, the
 #' tables take the first form that fits on it, and the record says `"auto"`.
 #'
-#' `limit` is the wrap limit of step 1. Its default (`NULL`) is the ratio of
+#' `page$limit` (flattened as `page_limit`) is the wrap limit of step 1. Its
+#' default (`NULL` or `NA`) is the ratio of
 #' the heights of the text on the home page and on the flipped page (about
 #' 1.4 on US letter with margins of an inch: (11 - 2) / (8.5 - 2)), so that
 #' by default a table stays on the home page unless the flipped page would
@@ -323,11 +287,15 @@ resolve_typst_page_limit <- function(limit = NULL) {
 #'   whose elements are non-empty strings, `NA`, or `NULL`. `NA` (in a vector
 #'   or as a list element) means no label; empty or blank strings are
 #'   refused.
-#' @param page How the wrapper chooses page orientation: `"auto"` (the
-#'   default), `"portrait"`, or `"landscape"`.
-#' @param limit The wrap limit of `"auto"`: a single positive, finite
-#'   number, or `NULL` (the default) for the ratio of the heights of the
-#'   text on the home page and on the flipped page.
+#' @param options `NULL` (use the session default from
+#'   `getOption("topictable.options")`, or package defaults), a
+#'   [topictable_options()] object, or a plain named list of options. Page
+#'   wrapper settings live in `page$orientation` (`"auto"`, `"portrait"`, or
+#'   `"landscape"`; default `"auto"`) and `page$limit` (`NULL` / `NA` for the
+#'   automatic height ratio, or a single positive finite number).
+#' @param ... Flattened option overrides routed like [topictable_options()]
+#'   (for example `page_orientation = "landscape"`, `page_limit = 1.25`),
+#'   taking precedence over `options`.
 #' @param index A single positive whole number (1-indexed) identifying the
 #'   table slot in the wrapper.
 #' @returns
@@ -344,7 +312,7 @@ resolve_typst_page_limit <- function(limit = NULL) {
 #' topic_table_page_slot(1)
 #' topic_table_page_close()
 #' @export
-topic_table_page_open <- function(tables, labels = NULL, page = "auto", limit = NULL) {
+topic_table_page_open <- function(tables, labels = NULL, options = NULL, ...) {
   if (!is.list(tables) || is.data.frame(tables) || length(tables) == 0) {
     topictable_abort("`tables` must be a non-empty list of `topic_table` objects.", "tables")
   }
@@ -352,11 +320,9 @@ topic_table_page_open <- function(tables, labels = NULL, page = "auto", limit = 
     topictable_abort("Every element of `tables` must be a `topic_table` object.", "tables")
   }
   labels <- validate_page_labels(labels, length(tables))
-  page <- resolve_typst_page(page)
-  if (identical(page, "none")) {
-    topictable_abort("`page` must be one of \"auto\", \"portrait\" or \"landscape\".", "page")
-  }
-  limit <- resolve_typst_page_limit(limit)
+  opts <- .resolve_call_options(options, list(...))
+  page <- opts$page$orientation
+  limit <- if (is.null(opts$page$limit)) "auto" else .format_number(opts$page$limit)
   parts <- lapply(tables, .typst_table_parts)
   .typst_page_open(parts, labels, page, limit)
 }

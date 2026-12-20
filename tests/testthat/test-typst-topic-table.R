@@ -478,10 +478,10 @@ test_that("the builder emits horizontal rules between topic groups only when top
   )
   default_out <- typst_block_lines(topic_table(d, topic_cols = c("part", "subject")))
   expect_identical(
-    typst_block_lines(topic_table(d, topic_cols = c("part", "subject"), topic_rules = FALSE)),
+    typst_block_lines(topic_table(d, topic_cols = c("part", "subject"), topic_rule = FALSE)),
     default_out
   )
-  rules_parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = c("part", "subject"), topic_rules = TRUE)))
+  rules_parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = c("part", "subject"), topic_rule = TRUE)))
   default_parts <- typst_parts(default_out)
   expect_identical(rules_parts$defs, default_parts$defs)
   expect_identical(rules_parts$data, default_parts$data)
@@ -490,9 +490,9 @@ test_that("the builder emits horizontal rules between topic groups only when top
     rules_parts$builder,
     .typst_topic_builder(2L, "(auto,) * 1", "right", 0L, "[*value*]", topic_rules = TRUE)
   )
-  # Without topic columns, topic_rules = TRUE leaves the plain table unchanged.
+  # Without topic columns, topic_rule = TRUE leaves the plain table unchanged.
   expect_identical(
-    typst_block_lines(topic_table(d, topic_rules = TRUE)),
+    typst_block_lines(topic_table(d, topic_rule = TRUE)),
     typst_block_lines(topic_table(d))
   )
 })
@@ -936,10 +936,9 @@ test_that("topic_table asks for room for the marks only where every column's wid
       c(.typst_topic_shared_defs("(continued)", "subject"), .typst_topic_column_defs("([S1], [S2],)", "()"), .typst_topic_width_defs())
     )
   }
-  # With topic_keep = FALSE, the keep-together plan is omitted while width
+  # With topic_keep_groups = FALSE, the keep-together plan is omitted while width
   # defs and the narrow-column check remain for column-level topic columns.
-  tt_no_keep <- topic_table(d, topic_cols = "subject", widths = c("1fr", "auto"))
-  tt_no_keep$topic_keep <- FALSE
+  tt_no_keep <- topic_table(d, topic_cols = "subject", widths = c("1fr", "auto"), topic_keep_groups = FALSE)
   parts_no_keep <- typst_parts(typst_block_lines(tt_no_keep))
   expect_identical(
     parts_no_keep$call,
@@ -1373,26 +1372,29 @@ test_that("the call of an \"auto\" table finds its form first, and then tells, m
 
 test_that("\"auto\" is a layout for all the topic columns of a table", {
   topics <- c("Part", "Treatment", "Subject")
-  expect_identical(resolve_typst_topic_layout("auto", topics), c("auto", "auto", "auto"))
-  expect_identical(resolve_typst_topic_layout("auto", "Subject"), "auto")
+  expect_identical(.resolve_topic_layout_for_cols("auto", topics), c("auto", "auto", "auto"))
+  expect_identical(.resolve_topic_layout_for_cols("auto", "Subject"), "auto")
   # Said for each of them, it is the same.
-  expect_identical(resolve_typst_topic_layout(c("auto", "auto", "auto"), topics), c("auto", "auto", "auto"))
+  expect_identical(.resolve_topic_layout_for_cols(c("auto", "auto", "auto"), topics), c("auto", "auto", "auto"))
   expect_identical(
-    resolve_typst_topic_layout(c(Subject = "auto", Part = "auto", Treatment = "auto"), topics),
+    .resolve_topic_layout_for_cols(c(Subject = "auto", Part = "auto", Treatment = "auto"), topics),
     c("auto", "auto", "auto")
   )
   # With another layout for some of the topic columns it is refused.
+  d3 <- data.frame(Part = "A", Treatment = "T1", Subject = "S1", value = 1)
   for (mixed in list(c("auto", "column", "column"), c("header", "auto", "auto"), c(Part = "header", Treatment = "column", Subject = "auto"))) {
     expect_error(
-      resolve_typst_topic_layout(mixed, topics),
-      regexp = "has \"auto\" for some topic columns and \"column\" or \"header\" for others: \"auto\" is for all the topic columns",
+      topic_table(d3, topic_cols = topics, topic_layout = mixed),
+      "`topic_layout` cannot mix \"auto\" with \"column\" or \"header\".",
+      fixed = TRUE,
       class = "topictable_error_topic_layout"
     )
   }
   d <- data.frame(Part = "A", Subject = "S1", value = 1)
   expect_error(
     topic_table(d, topic_cols = c("Part", "Subject"), topic_layout = c("auto", "header")),
-    regexp = "Give it alone",
+    "`topic_layout` cannot mix \"auto\" with \"column\" or \"header\".",
+    fixed = TRUE,
     class = "topictable_error_topic_layout"
   )
 })
@@ -1544,101 +1546,96 @@ test_that("a caption with a newline and backticks cannot close the Typst fence",
 })
 
 test_that("the continuation mark is \"(continued)\" by default, another text, or none", {
-  expect_identical(resolve_typst_topic_continued(NULL), "(continued)")
-  expect_identical(resolve_typst_topic_continued("(cont.)"), "(cont.)")
-  for (none in list(NA, NA_character_, NA_real_, NA_integer_)) {
-    expect_identical(resolve_typst_topic_continued(none), "")
+  d <- data.frame(subject = c("S1", "S1"), value = 1:2)
+  expect_identical(topic_table(d, "subject")$options$topic$continued, "(continued)")
+  expect_identical(format(topic_table(d, "subject"))[[1L]], "#let topictable-topic-continued = [ (continued)]")
+  expect_identical(topic_table(d, "subject", topic_continued = "(cont.)")$options$topic$continued, "(cont.)")
+  expect_identical(format(topic_table(d, "subject", topic_continued = "(cont.)"))[[1L]], "#let topictable-topic-continued = [ (cont.)]")
+  for (none in list(NULL, NA, NA_character_, NA_real_, NA_integer_)) {
+    tbl <- topic_table(d, "subject", topic_continued = none)
+    expect_null(tbl$options$topic$continued)
+    expect_identical(format(tbl)[[1L]], "#let topictable-topic-continued = []")
   }
   # The mark follows a value after one space: spaces around it are dropped.
-  expect_identical(resolve_typst_topic_continued("  more "), "more")
-  # The mark is text, escaped like a cell.
-  expect_identical(resolve_typst_topic_continued("*cont_d*"), "\\*cont\\_d\\*")
+  expect_identical(topic_table(d, "subject", topic_continued = "  more ")$options$topic$continued, "more")
+  expect_identical(format(topic_table(d, "subject", topic_continued = "  more "))[[1L]], "#let topictable-topic-continued = [ more]")
+  # The mark is text, escaped like a cell when emitted.
+  expect_identical(format(topic_table(d, "subject", topic_continued = "*cont_d*"))[[1L]], "#let topictable-topic-continued = [ \\*cont\\_d\\*]")
   for (blank in list("", " ", "  ", "\u00a0", "\u200b")) {
     expect_error(
-      resolve_typst_topic_continued(blank),
-      "`topic_continued` must have visible text; use NA for no mark or NULL for the default.",
+      topic_table(d, topic_cols = "subject", topic_continued = blank),
+      "`topic_continued` must be NULL, NA, or a single non-blank string.",
       fixed = TRUE,
       class = "topictable_error_topic_continued"
     )
   }
   for (bad in list(1, c("a", "b"), character(0), TRUE, c(NA, NA), list(NA))) {
     expect_error(
-      resolve_typst_topic_continued(bad),
-      "`topic_continued` must be NULL, NA, or a single string.",
+      topic_table(d, topic_cols = "subject", topic_continued = bad),
+      "`topic_continued` must be NULL, NA, or a single non-blank string.",
       fixed = TRUE,
       class = "topictable_error_topic_continued"
     )
   }
-  d <- data.frame(subject = c("S1", "S1"), value = 1:2)
-  expect_error(
-    topic_table(d, topic_cols = "subject", topic_continued = ""),
-    "`topic_continued` must have visible text; use NA for no mark or NULL for the default.",
-    fixed = TRUE,
-    class = "topictable_error_topic_continued"
-  )
 })
 
-test_that("resolve_typst_topic_layout gives each topic column \"column\" (the default) or \"header\"", {
+test_that(".resolve_topic_layout_for_cols gives each topic column \"column\" or \"header\"", {
   topics <- c("Part", "Treatment", "Subject")
-  expect_identical(resolve_typst_topic_layout(NULL, topics), c("column", "column", "column"))
   # One value is for every topic column.
-  expect_identical(resolve_typst_topic_layout("column", topics), c("column", "column", "column"))
-  expect_identical(resolve_typst_topic_layout("header", topics), c("header", "header", "header"))
+  expect_identical(.resolve_topic_layout_for_cols("column", topics), c("column", "column", "column"))
+  expect_identical(.resolve_topic_layout_for_cols("header", topics), c("header", "header", "header"))
   # One value for each, in the topic columns' order or named by them.
-  expect_identical(resolve_typst_topic_layout(c("header", "column", "column"), topics), c("header", "column", "column"))
+  expect_identical(.resolve_topic_layout_for_cols(c("header", "column", "column"), topics), c("header", "column", "column"))
   expect_identical(
-    resolve_typst_topic_layout(c(Subject = "column", Part = "header", Treatment = "header"), topics),
+    .resolve_topic_layout_for_cols(c(Subject = "column", Part = "header", Treatment = "header"), topics),
     c("header", "header", "column")
   )
-  expect_identical(resolve_typst_topic_layout(c(Subject = "header"), "Subject"), "header")
+  expect_identical(.resolve_topic_layout_for_cols(c(Subject = "header"), "Subject"), "header")
   # A table without topic columns has none to place.
-  expect_identical(resolve_typst_topic_layout(NULL), character(0))
-  expect_identical(resolve_typst_topic_layout("header"), character(0))
+  expect_identical(.resolve_topic_layout_for_cols("column"), character(0))
+  expect_identical(.resolve_topic_layout_for_cols("header"), character(0))
 })
 
-test_that("resolve_typst_topic_layout refuses values that are not a layout, or not one for each topic column", {
+test_that("topic_layout validation refuses values that are not a layout, or not one for each topic column", {
   topics <- c("Part", "Subject")
   d <- data.frame(Part = "A", Subject = "S1", value = 1)
-  for (bad in list("row", 1, NA_character_, c("column", NA), character(0), TRUE, c("header", "row"))) {
-    expect_error(
-      resolve_typst_topic_layout(bad, topics),
-      regexp = "`topic_layout` must be \"column\" or \"header\", once for all the topic columns or once for each, or \"auto\".",
-      fixed = TRUE,
-      class = "topictable_error_topic_layout"
-    )
+  for (bad in list("row", 1, NA_character_, c("column", NA), character(0), TRUE, c("header", "row"), NULL)) {
     expect_error(
       topic_table(d, topic_cols = topics, topic_layout = bad),
-      regexp = "`topic_layout` must be \"column\" or \"header\"",
+      "`topic_layout` must be \"column\", \"header\", or \"auto\" (a single value or one per topic column).",
+      fixed = TRUE,
       class = "topictable_error_topic_layout"
     )
   }
   expect_error(
-    resolve_typst_topic_layout(c("header", "column", "column"), topics),
+    topic_table(d, topic_cols = topics, topic_layout = c("header", "column", "column")),
     regexp = "must be a single value, or one value for each of the 2 topic column\\(s\\), named or in their order",
     class = "topictable_error_topic_layout"
   )
   expect_error(
-    resolve_typst_topic_layout(c("header", "column"), character(0)),
+    topic_table(d, topic_cols = character(0), topic_layout = c("header", "column")),
     regexp = "one value for each of the 0 topic column\\(s\\)",
     class = "topictable_error_topic_layout"
   )
   expect_error(
-    resolve_typst_topic_layout(c(Part = "header", "column"), topics),
-    regexp = "`topic_layout` must name every value or none of them",
+    topic_table(d, topic_cols = topics, topic_layout = c(Part = "header", "column")),
+    "`topic_layout` must name every element or none of them.",
+    fixed = TRUE,
     class = "topictable_error_topic_layout"
   )
   expect_error(
-    resolve_typst_topic_layout(c(Part = "header", Part = "column"), topics),
-    regexp = "`topic_layout` names column\\(s\\) more than once: 'Part'",
+    topic_table(d, topic_cols = topics, topic_layout = c(Part = "header", Part = "column")),
+    "`topic_layout` names column(s) more than once: \"Part\".",
+    fixed = TRUE,
     class = "topictable_error_topic_layout"
   )
   expect_error(
-    resolve_typst_topic_layout(c(Part = "header", value = "column"), topics),
+    topic_table(d, topic_cols = topics, topic_layout = c(Part = "header", value = "column")),
     regexp = "`topic_layout` names column\\(s\\) that are not topic columns: 'value'",
     class = "topictable_error_topic_layout"
   )
   expect_error(
-    resolve_typst_topic_layout(c(Part = "header"), topics),
+    topic_table(d, topic_cols = topics, topic_layout = c(Part = "header")),
     regexp = "`topic_layout` is missing an entry for topic column\\(s\\): 'Subject'",
     class = "topictable_error_topic_layout"
   )
@@ -1646,23 +1643,23 @@ test_that("resolve_typst_topic_layout refuses values that are not a layout, or n
 
 test_that("only the outermost topic columns can be in the heading line", {
   topics <- c("Part", "Treatment", "Subject")
+  d3 <- data.frame(Part = "A", Treatment = "T1", Subject = "S1", value = 1)
   expect_error(
-    resolve_typst_topic_layout(c("column", "header", "column"), topics),
-    regexp = paste0(
-      "`topic_layout` puts the topic column 'Treatment' in the heading line and 'Part', which is ",
-      "outside it, in a column: only the outermost topic columns can be in the heading line"
-    ),
+    topic_table(d3, topic_cols = topics, topic_layout = c("column", "header", "column")),
+    "`topic_layout` must place all \"header\" values before \"column\" values.",
+    fixed = TRUE,
     class = "topictable_error_topic_layout"
   )
   expect_error(
-    resolve_typst_topic_layout(c(Subject = "header", Part = "header", Treatment = "column"), topics),
+    topic_table(d3, topic_cols = topics, topic_layout = c(Subject = "header", Part = "header", Treatment = "column")),
     regexp = "puts the topic column 'Subject' in the heading line and 'Treatment', which is outside it, in a column",
     class = "topictable_error_topic_layout"
   )
   d <- data.frame(Part = "A", Subject = "S1", value = 1)
   expect_error(
     topic_table(d, topic_cols = c("Part", "Subject"), topic_layout = c("column", "header")),
-    regexp = "\\(\"header\" values first, then \"column\"\\)",
+    "`topic_layout` must place all \"header\" values before \"column\" values.",
+    fixed = TRUE,
     class = "topictable_error_topic_layout"
   )
 })
@@ -1964,44 +1961,42 @@ test_that("topic_table refuses a topic_labels that is not a single TRUE or FALSE
   )
 })
 
-test_that("resolve_typst_topic_rules resolves NULL/TRUE/FALSE and refuses anything else", {
-  expect_identical(resolve_typst_topic_rules(NULL), FALSE)
-  expect_identical(resolve_typst_topic_rules(TRUE), TRUE)
-  expect_identical(resolve_typst_topic_rules(FALSE), FALSE)
+test_that("topic_rule and topic_rule_show resolve defaults and refuse non-boolean values", {
   d <- data.frame(subject = "S1", value = 1)
-  for (bad in list(NA, "yes", c(TRUE, TRUE), 1, logical(0))) {
+  expect_identical(topic_table(d, topic_cols = "subject")$options$topic$rule$show, FALSE)
+  expect_identical(topic_table(d, topic_cols = "subject", topic_rule = TRUE)$options$topic$rule$show, TRUE)
+  expect_identical(topic_table(d, topic_cols = "subject", topic_rule = FALSE)$options$topic$rule$show, FALSE)
+  for (bad in list("yes", c(TRUE, TRUE), 1, logical(0))) {
     expect_error(
-      resolve_typst_topic_rules(bad),
-      "`topic_rules` must be a single TRUE or FALSE.",
-      fixed = TRUE,
-      class = "topictable_error_topic_rules"
+      topic_table(d, topic_cols = "subject", topic_rule = bad),
+      class = "topictable_error_topic_rule"
     )
     expect_error(
-      topic_table(d, topic_cols = "subject", topic_rules = bad),
-      "`topic_rules` must be a single TRUE or FALSE.",
-      fixed = TRUE,
-      class = "topictable_error_topic_rules"
+      topic_table(d, topic_cols = "subject", topic_rule_show = bad),
+      class = "topictable_error_topic_rule_show"
     )
   }
+  expect_error(
+    topic_table(d, topic_cols = "subject", topic_rules = TRUE),
+    class = "topictable_error_options"
+  )
 })
 
-test_that("resolve_typst_topic_keep defaults to TRUE and refuses non-boolean values", {
-  expect_identical(resolve_typst_topic_keep(NULL), TRUE)
-  expect_identical(resolve_typst_topic_keep(TRUE), TRUE)
-  expect_identical(resolve_typst_topic_keep(FALSE), FALSE)
-  for (bad in list(NA, "yes", c(TRUE, TRUE), 1, logical(0))) {
-    expect_error(
-      resolve_typst_topic_keep(bad),
-      "`topic_keep` must be a single TRUE or FALSE.",
-      fixed = TRUE,
-      class = "topictable_error_topic_keep"
-    )
-  }
+test_that("topic_keep_groups defaults to TRUE and refuses non-boolean values", {
   d <- data.frame(subject = c("S1", "S1", "S2"), value = 1:3)
   tt <- topic_table(d, topic_cols = "subject")
-  expect_identical(tt$topic_keep, TRUE)
-  tt$topic_keep <- FALSE
-  parts <- typst_parts(typst_block_lines(tt))
+  expect_identical(tt$options$topic$keep_groups, TRUE)
+  for (bad in list(NULL, NA, "yes", c(TRUE, TRUE), 1, logical(0))) {
+    expect_error(
+      topic_table(d, topic_cols = "subject", topic_keep_groups = bad),
+      "`topic_keep_groups` must be a single TRUE or FALSE.",
+      fixed = TRUE,
+      class = "topictable_error_topic_keep_groups"
+    )
+  }
+  tt_off <- topic_table(d, topic_cols = "subject", topic_keep_groups = FALSE)
+  expect_identical(tt_off$options$topic$keep_groups, FALSE)
+  parts <- typst_parts(typst_block_lines(tt_off))
   expect_identical(
     parts$call,
     c(.typst_topic_narrow_defs(), .typst_topic_call(0L, 1L, marked_lines = FALSE, asks = TRUE, rows = 3L, asked = "column", topic_keep = FALSE))
@@ -2028,15 +2023,16 @@ test_that("a text with nothing to show is blank, by one definition", {
   # The heading line, the mark and the caption all ask it: a no-break space
   # alone is a blank value and is refused as a mark or a caption.
   expect_identical(.typst_topic_pieces("Part", c("\u00a0", "S1"), labels = FALSE), c("(blank)", "S1"))
+  d_blank <- data.frame(Part = "S1", v = 1)
   expect_error(
-    resolve_typst_topic_continued("\u00a0"),
-    "`topic_continued` must have visible text; use NA for no mark or NULL for the default.",
+    topic_table(d_blank, "Part", topic_continued = "\u00a0"),
+    "`topic_continued` must be NULL, NA, or a single non-blank string.",
     fixed = TRUE,
     class = "topictable_error_topic_continued"
   )
-  expect_identical(resolve_typst_topic_continued(" more "), "more")
+  expect_identical(topic_table(d_blank, "Part", topic_continued = "\u00a0more\u00a0")$options$topic$continued, "more")
   expect_error(
-    resolve_typst_caption(" "),
+    resolve_typst_caption("\u00a0"),
     "`caption` must have visible text; use NULL or NA for no caption.",
     fixed = TRUE,
     class = "topictable_error_caption"
