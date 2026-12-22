@@ -56,21 +56,23 @@ knit_print(x, ...)
 ``` r
 tbl <- topic_table(data.frame(x = 1:2, y = c("a", "b")))
 format(tbl)
-#> [1] "#table("                                                    
-#> [2] "  columns: 2,"                                              
-#> [3] "  align: (right, left,),"                                   
-#> [4] "  table.header(repeat: true, [*x*], [*y*], table.hline(),),"
-#> [5] "  [1], [a],"                                                
-#> [6] "  [2], [b],"                                                
-#> [7] "  table.hline(),"                                           
-#> [8] ")"                                                          
+#> [1] "#table("                                                                   
+#> [2] "  columns: 2,"                                                             
+#> [3] "  align: (right, left,),"                                                  
+#> [4] "  stroke: none,"                                                           
+#> [5] "  table.header(repeat: true, table.hline(), [*x*], [*y*], table.hline(),),"
+#> [6] "  [1], [a],"                                                               
+#> [7] "  [2], [b],"                                                               
+#> [8] "  table.hline(),"                                                          
+#> [9] ")"                                                                         
 as.character(tbl)
-#> [1] "#table(\n  columns: 2,\n  align: (right, left,),\n  table.header(repeat: true, [*x*], [*y*], table.hline(),),\n  [1], [a],\n  [2], [b],\n  table.hline(),\n)"
+#> [1] "#table(\n  columns: 2,\n  align: (right, left,),\n  stroke: none,\n  table.header(repeat: true, table.hline(), [*x*], [*y*], table.hline(),),\n  [1], [a],\n  [2], [b],\n  table.hline(),\n)"
 print(tbl)
 #> #table(
 #>   columns: 2,
 #>   align: (right, left,),
-#>   table.header(repeat: true, [*x*], [*y*], table.hline(),),
+#>   stroke: none,
+#>   table.header(repeat: true, table.hline(), [*x*], [*y*], table.hline(),),
 #>   [1], [a],
 #>   [2], [b],
 #>   table.hline(),

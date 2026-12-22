@@ -22,6 +22,7 @@ single Typst source string (as.character()), print the Typst source
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/index.html">Articles</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -89,21 +90,23 @@ fenced <code>{=typst}</code> raw block.</p></li>
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">tbl</span> <span class="op">&lt;-</span> <span class="fu"><a href="topic_table.html">topic_table</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">2</span>, y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"a"</span>, <span class="st">"b"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/format.html" class="external-link">format</a></span><span class="op">(</span><span class="va">tbl</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "#table("                                                    </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [2] "  columns: 2,"                                              </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [3] "  align: (right, left,),"                                   </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [4] "  table.header(repeat: true, [*x*], [*y*], table.hline(),),"</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [5] "  [1], [a],"                                                </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [6] "  [2], [b],"                                                </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [7] "  table.hline(),"                                           </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [8] ")"                                                          </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "#table("                                                                   </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [2] "  columns: 2,"                                                             </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [3] "  align: (right, left,),"                                                  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [4] "  stroke: none,"                                                           </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [5] "  table.header(repeat: true, table.hline(), [*x*], [*y*], table.hline(),),"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [6] "  [1], [a],"                                                               </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [7] "  [2], [b],"                                                               </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [8] "  table.hline(),"                                                          </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [9] ")"                                                                         </span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">tbl</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "#table(\n  columns: 2,\n  align: (right, left,),\n  table.header(repeat: true, [*x*], [*y*], table.hline(),),\n  [1], [a],\n  [2], [b],\n  table.hline(),\n)"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "#table(\n  columns: 2,\n  align: (right, left,),\n  stroke: none,\n  table.header(repeat: true, table.hline(), [*x*], [*y*], table.hline(),),\n  [1], [a],\n  [2], [b],\n  table.hline(),\n)"</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">tbl</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> #table(</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   columns: 2,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   align: (right, left,),</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   table.header(repeat: true, [*x*], [*y*], table.hline(),),</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   stroke: none,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   table.header(repeat: true, table.hline(), [*x*], [*y*], table.hline(),),</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   [1], [a],</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   [2], [b],</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   table.hline(),</span>

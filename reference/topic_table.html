@@ -30,6 +30,7 @@ repeating-header table."></head><body>
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/index.html">Articles</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -60,19 +61,39 @@ repeating-header table.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">topic_table</span><span class="op">(</span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">topic_table</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'data.frame'</span></span>
+<span><span class="fu">topic_table</span><span class="op">(</span></span>
 <span>  <span class="va">x</span>,</span>
 <span>  topic_cols <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span>,</span>
 <span>  caption <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  topic_labels <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  topic_layout <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  topic_continued <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  topic_rules <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  align <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  widths <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  header_cols <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  raw_cols <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span>  raw_cols <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span>,</span>
+<span>  options <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'grouped_df'</span></span>
+<span><span class="fu">topic_table</span><span class="op">(</span><span class="va">x</span>, topic_cols <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'topic_table'</span></span>
+<span><span class="fu">topic_table</span><span class="op">(</span></span>
+<span>  <span class="va">x</span>,</span>
+<span>  topic_cols <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  caption <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  align <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  widths <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  header_cols <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  raw_cols <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  options <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Default S3 method</span></span>
+<span><span class="fu">topic_table</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -80,15 +101,29 @@ repeating-header table.</p>
 
 
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>A data.frame.</p></dd>
+<dd><p>A <code>data.frame</code> (including tibbles and <code>grouped_df</code> objects), or an
+existing <code>"topic_table"</code> object whose arguments and options are to be
+overridden.</p></dd>
+
+
+<dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
+<dd><p>For <code>topic_table.data.frame()</code> and <code>topic_table.topic_table()</code>,
+flattened option overrides routed like <code><a href="topictable_options.html">topictable_options()</a></code> (for
+example <code>topic_layout = "header"</code>, <code>topic_labels = TRUE</code>,
+<code>topic_continued = NA</code>, <code>topic_rule = TRUE</code>, <code>topic_keep_groups = FALSE</code>),
+taking precedence over <code>options</code>. For <code>topic_table.grouped_df()</code>,
+additional arguments passed to <code>topic_table.data.frame()</code>. Unused by
+<code>topic_table.default()</code>.</p></dd>
 
 
 <dt id="arg-topic-cols">topic_cols<a class="anchor" aria-label="anchor" href="#arg-topic-cols"></a></dt>
 <dd><p>Character vector of column names (outer to inner) whose
 values group the rows and repeat on each page, or <code>character(0)</code> (the
-default) for an ordinary table. Rows belonging to each topic group
-(every combination of the first <code>k</code> topic columns, outer to inner) must
-be contiguous; groups may appear in any order.</p></dd>
+default for <code>data.frame</code>) for an ordinary table. For a <code>grouped_df</code>,
+<code>NULL</code> (the default) uses the grouping variables from <code>attr(x, "groups")</code>,
+and an explicit <code>topic_cols</code> overrides them. Rows belonging to each topic
+group (every combination of the first <code>k</code> topic columns, outer to inner)
+must be contiguous; groups may appear in any order.</p></dd>
 
 
 <dt id="arg-caption">caption<a class="anchor" aria-label="anchor" href="#arg-caption"></a></dt>
@@ -97,36 +132,6 @@ or <code>NULL</code> or <code>NA</code> for no caption. Empty or blank strings a
 It is not written with the table (Quarto's crossref wrapper has it); it
 names the table in the compile errors that refuse it and in its
 <code>&lt;topictable-topic-form&gt;</code> metadata.</p></dd>
-
-
-<dt id="arg-topic-labels">topic_labels<a class="anchor" aria-label="anchor" href="#arg-topic-labels"></a></dt>
-<dd><p><code>NULL</code> or <code>FALSE</code> (the default), or <code>TRUE</code> for the
-heading line to show each topic value as <code>"&lt;column name&gt;: &lt;value&gt;"</code>
-instead of the value alone, so the line says what it is
-(<code>"Part: A, Subject: S001"</code> rather than <code>"A, S001"</code>). A topic column
-shown as a column is named in the column header and does not read it.</p></dd>
-
-
-<dt id="arg-topic-layout">topic_layout<a class="anchor" aria-label="anchor" href="#arg-topic-layout"></a></dt>
-<dd><p><code>NULL</code> (every topic column a column), <code>"column"</code> or
-<code>"header"</code>, either a single value for all the topic columns or one
-value for each (named by topic column or in their order, with
-<code>"header"</code> values first), or <code>"auto"</code> for all the topic columns.</p></dd>
-
-
-<dt id="arg-topic-continued">topic_continued<a class="anchor" aria-label="anchor" href="#arg-topic-continued"></a></dt>
-<dd><p><code>NULL</code> (the default mark, <code>"(continued)"</code>), <code>NA</code>
-for no mark, or a single string with visible text for another
-continuation mark. Empty or blank strings are refused.</p></dd>
-
-
-<dt id="arg-topic-rules">topic_rules<a class="anchor" aria-label="anchor" href="#arg-topic-rules"></a></dt>
-<dd><p><code>NULL</code> or <code>FALSE</code> (the default) for no rules between
-topic groups, or <code>TRUE</code> to draw a horizontal rule (<code>table.hline()</code>)
-above each row after the first that starts a group of a topic column.
-When the changing topic column is in the heading line, the rule spans
-the full width above the heading line; when it is shown as a column,
-the rule starts at that column and runs to the table's right edge.</p></dd>
 
 
 <dt id="arg-align">align<a class="anchor" aria-label="anchor" href="#arg-align"></a></dt>
@@ -158,15 +163,35 @@ separates them from the other columns.</p></dd>
 already Typst markup (for example <code>"$r^2$"</code>); they are written as
 given, not escaped, so the caller escapes any literal text in them.</p></dd>
 
+
+<dt id="arg-options">options<a class="anchor" aria-label="anchor" href="#arg-options"></a></dt>
+<dd><p><code>NULL</code> (use the session default from
+<code>getOption("topictable.options")</code>, or package defaults; for an existing
+<code>"topic_table"</code>, keep its stored options), a <code><a href="topictable_options.html">topictable_options()</a></code>
+object (replaces the session/stored options verbatim), or a plain named
+list (deep-merged onto the session/stored options). Presentation options
+such as <code>topic$layout</code>, <code>topic$labels</code>, <code>topic$continued</code>,
+<code>topic$rule$show</code>, and <code>topic$keep_groups</code> live here and can also be
+passed in flattened form via <code>...</code>. The page and figure options are not
+kept with a table: <code><a href="topic_table_page_open.html">topic_table_page_open()</a></code> and <code><a href="typst_figure_rules.html">typst_figure_rules()</a></code>
+take them; given in <code>...</code> here they are an error.</p>
+<p>For an existing <code>"topic_table"</code>, the table is made again from its data
+and the <code>align</code>, <code>widths</code> and <code>header_cols</code> it was first given (not
+fields of the object edited since), with the arguments and options of
+this call in their place. A per-column <code>topic$layout</code> must match the
+new <code>topic_cols</code>: give <code>topic_layout</code> with a changed <code>topic_cols</code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>An object of class <code>"topic_table"</code>: a list holding <code>x</code> and its
-resolved settings.</p>
+    <p>An object of class <code>"topic_table"</code>: a list holding <code>x</code>, its
+resolved settings, and its frozen <code>"topictable_options"</code> object
+(<code>options</code>).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>With <code>topic_rules = TRUE</code>, a horizontal rule (<code>table.hline()</code>) is also
+    <p>With <code>topic_rule = TRUE</code> (the <code>topic$rule$show</code> option), a horizontal
+rule (<code>table.hline()</code>) is also
 drawn above every row after the first that starts a group of a topic
 column, from that topic column to the table's right edge (and across the
 full width, above the heading line, when the group starts in a topic
@@ -231,9 +256,9 @@ and that is its limit: Typst lays it out like any header row, so a word
 in it wider than the table runs over the table's edge, and a line so
 tall that it leaves no room for a row under it on a page runs off the
 page.</p></li>
-</ul><p>The continuation mark is "(continued)" (when <code>topic_continued</code> is <code>NULL</code>,
-the default). <code>topic_continued</code> gives another, as a single string with
-visible text, or <code>NA</code> for no mark: a repeated value is then the value
+</ul><p>The continuation mark (<code>topic$continued</code>, flattened as <code>topic_continued</code>)
+is <code>"(continued)"</code> by default. Supply another single string with visible
+text, or <code>NA</code> for no mark: a repeated value is then the value
 alone. Empty or blank strings are refused. The mark costs a table nothing:
 with the mark every row is as tall, and every page holds the same rows, as
 without it, and no table
@@ -278,7 +303,7 @@ out. With every topic column in the heading line the table takes about
 as long as a plain table, and with the mark one and a half to two times
 as long, under either version. A short table differs less.
 <code>topic_continued = NA</code> avoids the mark's part.</p>
-<p>The three forms this gives:</p><ul><li><p>every topic column a column: <code>"column"</code>, or <code>NULL</code>;</p></li>
+<p>The three forms this gives:</p><ul><li><p>every topic column a column: <code>"column"</code> (the default);</p></li>
 <li><p>every topic column in the heading line: <code>"header"</code>. The table then
 needs at least one column that is not a topic column;</p></li>
 <li><p>the outermost topic columns in the heading line and the others as

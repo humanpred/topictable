@@ -16,6 +16,7 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/index.html">Articles</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -39,7 +40,14 @@
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">resolve_typst_align</span><span class="op">(</span><span class="va">x</span>, align <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">resolve_typst_align</span><span class="op">(</span></span>
+<span>  <span class="va">x</span>,</span>
+<span>  align <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  numeric <span class="op">=</span> <span class="st">"right"</span>,</span>
+<span>  other <span class="op">=</span> <span class="st">"left"</span>,</span>
+<span>  header_cols <span class="op">=</span> <span class="fl">0L</span>,</span>
+<span>  header_col_align <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -52,12 +60,32 @@ already removed).</p></dd>
 
 
 <dt id="arg-align">align<a class="anchor" aria-label="anchor" href="#arg-align"></a></dt>
-<dd><p><code>NULL</code> to use the default (numeric columns right-aligned,
-everything else left), or the <code>align</code> argument: a character vector of
-<code>"left"</code>/<code>"right"</code>/<code>"center"</code>, either named by column or unnamed in
-column order. Unlike <code>widths</code>, a named <code>align</code> may omit data columns
-(omitted columns take the default), while unknown, duplicate, blank, or
-<code>NA</code> names are refused.</p></dd>
+<dd><p><code>NULL</code> to use the defaults (<code>numeric</code> for numeric columns,
+<code>other</code> for non-numeric columns, and <code>header_col_align</code> for leading
+<code>header_cols</code> columns when set), or the <code>align</code> argument: a character
+vector of <code>"left"</code>/<code>"right"</code>/<code>"center"</code>, either named by column or
+unnamed in column order. Unlike <code>widths</code>, a named <code>align</code> may omit data
+columns (omitted columns take the default), while unknown, duplicate,
+blank, or <code>NA</code> names are refused.</p></dd>
+
+
+<dt id="arg-numeric">numeric<a class="anchor" aria-label="anchor" href="#arg-numeric"></a></dt>
+<dd><p>Default horizontal alignment for numeric columns (<code>NULL</code> maps
+to <code>"auto"</code>).</p></dd>
+
+
+<dt id="arg-other">other<a class="anchor" aria-label="anchor" href="#arg-other"></a></dt>
+<dd><p>Default horizontal alignment for non-numeric columns (<code>NULL</code>
+maps to <code>"auto"</code>).</p></dd>
+
+
+<dt id="arg-header-cols">header_cols<a class="anchor" aria-label="anchor" href="#arg-header-cols"></a></dt>
+<dd><p>Integer count of leading row-header data columns.</p></dd>
+
+
+<dt id="arg-header-col-align">header_col_align<a class="anchor" aria-label="anchor" href="#arg-header-col-align"></a></dt>
+<dd><p>Optional default horizontal alignment for leading
+<code>header_cols</code> columns (<code>NULL</code> keeps <code>numeric</code>/<code>other</code>).</p></dd>
 
 </dl></div>
     <div class="section level2">

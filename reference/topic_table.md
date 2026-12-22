@@ -12,34 +12,69 @@ repeating-header table.
 ## Usage
 
 ``` r
+topic_table(x, ...)
+
+# S3 method for class 'data.frame'
 topic_table(
   x,
   topic_cols = character(0),
   caption = NULL,
-  topic_labels = NULL,
-  topic_layout = NULL,
-  topic_continued = NULL,
-  topic_rules = NULL,
   align = NULL,
   widths = NULL,
   header_cols = NULL,
-  raw_cols = character(0)
+  raw_cols = character(0),
+  options = NULL,
+  ...
 )
+
+# S3 method for class 'grouped_df'
+topic_table(x, topic_cols = NULL, ...)
+
+# S3 method for class 'topic_table'
+topic_table(
+  x,
+  topic_cols = NULL,
+  caption = NULL,
+  align = NULL,
+  widths = NULL,
+  header_cols = NULL,
+  raw_cols = NULL,
+  options = NULL,
+  ...
+)
+
+# Default S3 method
+topic_table(x, ...)
 ```
 
 ## Arguments
 
 - x:
 
-  A data.frame.
+  A `data.frame` (including tibbles and `grouped_df` objects), or an
+  existing `"topic_table"` object whose arguments and options are to be
+  overridden.
+
+- ...:
+
+  For `topic_table.data.frame()` and `topic_table.topic_table()`,
+  flattened option overrides routed like
+  [`topictable_options()`](https://humanpred.github.io/topictable/reference/topictable_options.md)
+  (for example `topic_layout = "header"`, `topic_labels = TRUE`,
+  `topic_continued = NA`, `topic_rule = TRUE`,
+  `topic_keep_groups = FALSE`), taking precedence over `options`. For
+  `topic_table.grouped_df()`, additional arguments passed to
+  `topic_table.data.frame()`. Unused by `topic_table.default()`.
 
 - topic_cols:
 
   Character vector of column names (outer to inner) whose values group
-  the rows and repeat on each page, or `character(0)` (the default) for
-  an ordinary table. Rows belonging to each topic group (every
-  combination of the first `k` topic columns, outer to inner) must be
-  contiguous; groups may appear in any order.
+  the rows and repeat on each page, or `character(0)` (the default for
+  `data.frame`) for an ordinary table. For a `grouped_df`, `NULL` (the
+  default) uses the grouping variables from `attr(x, "groups")`, and an
+  explicit `topic_cols` overrides them. Rows belonging to each topic
+  group (every combination of the first `k` topic columns, outer to
+  inner) must be contiguous; groups may appear in any order.
 
 - caption:
 
@@ -48,36 +83,6 @@ topic_table(
   written with the table (Quarto's crossref wrapper has it); it names
   the table in the compile errors that refuse it and in its
   `<topictable-topic-form>` metadata.
-
-- topic_labels:
-
-  `NULL` or `FALSE` (the default), or `TRUE` for the heading line to
-  show each topic value as `"<column name>: <value>"` instead of the
-  value alone, so the line says what it is (`"Part: A, Subject: S001"`
-  rather than `"A, S001"`). A topic column shown as a column is named in
-  the column header and does not read it.
-
-- topic_layout:
-
-  `NULL` (every topic column a column), `"column"` or `"header"`, either
-  a single value for all the topic columns or one value for each (named
-  by topic column or in their order, with `"header"` values first), or
-  `"auto"` for all the topic columns.
-
-- topic_continued:
-
-  `NULL` (the default mark, `"(continued)"`), `NA` for no mark, or a
-  single string with visible text for another continuation mark. Empty
-  or blank strings are refused.
-
-- topic_rules:
-
-  `NULL` or `FALSE` (the default) for no rules between topic groups, or
-  `TRUE` to draw a horizontal rule (`table.hline()`) above each row
-  after the first that starts a group of a topic column. When the
-  changing topic column is in the heading line, the rule spans the full
-  width above the heading line; when it is shown as a column, the rule
-  starts at that column and runs to the table's right edge.
 
 - align:
 
@@ -109,22 +114,45 @@ topic_table(
   markup (for example `"$r^2$"`); they are written as given, not
   escaped, so the caller escapes any literal text in them.
 
+- options:
+
+  `NULL` (use the session default from
+  `getOption("topictable.options")`, or package defaults; for an
+  existing `"topic_table"`, keep its stored options), a
+  [`topictable_options()`](https://humanpred.github.io/topictable/reference/topictable_options.md)
+  object (replaces the session/stored options verbatim), or a plain
+  named list (deep-merged onto the session/stored options). Presentation
+  options such as `topic$layout`, `topic$labels`, `topic$continued`,
+  `topic$rule$show`, and `topic$keep_groups` live here and can also be
+  passed in flattened form via `...`. The page and figure options are
+  not kept with a table:
+  [`topic_table_page_open()`](https://humanpred.github.io/topictable/reference/topic_table_page_open.md)
+  and
+  [`typst_figure_rules()`](https://humanpred.github.io/topictable/reference/typst_figure_rules.md)
+  take them; given in `...` here they are an error.
+
+  For an existing `"topic_table"`, the table is made again from its data
+  and the `align`, `widths` and `header_cols` it was first given (not
+  fields of the object edited since), with the arguments and options of
+  this call in their place. A per-column `topic$layout` must match the
+  new `topic_cols`: give `topic_layout` with a changed `topic_cols`.
+
 ## Value
 
-An object of class `"topic_table"`: a list holding `x` and its resolved
-settings.
+An object of class `"topic_table"`: a list holding `x`, its resolved
+settings, and its frozen `"topictable_options"` object (`options`).
 
 ## Details
 
-With `topic_rules = TRUE`, a horizontal rule (`table.hline()`) is also
-drawn above every row after the first that starts a group of a topic
-column, from that topic column to the table's right edge (and across the
-full width, above the heading line, when the group starts in a topic
-column shown in the heading line). An outer topic change therefore draws
-a rule across all inner columns, while an inner topic change draws a
-shorter rule stopping at the edge of the continuing outer topic column.
-The first row has no extra rule because the rule under the column header
-is already above it.
+With `topic_rule = TRUE` (the `topic$rule$show` option), a horizontal
+rule (`table.hline()`) is also drawn above every row after the first
+that starts a group of a topic column, from that topic column to the
+table's right edge (and across the full width, above the heading line,
+when the group starts in a topic column shown in the heading line). An
+outer topic change therefore draws a rule across all inner columns,
+while an inner topic change draws a shorter rule stopping at the edge of
+the continuing outer topic column. The first row has no extra rule
+because the rule under the column header is already above it.
 
 When `topic_cols` is non-empty, the values of those columns are printed
 once for each group of rows that shares them, and again at the top of
@@ -186,8 +214,8 @@ topic columns at once or for each (or leaves it to the table, with
   table's edge, and a line so tall that it leaves no room for a row
   under it on a page runs off the page.
 
-The continuation mark is "(continued)" (when `topic_continued` is
-`NULL`, the default). `topic_continued` gives another, as a single
+The continuation mark (`topic$continued`, flattened as
+`topic_continued`) is `"(continued)"` by default. Supply another single
 string with visible text, or `NA` for no mark: a repeated value is then
 the value alone. Empty or blank strings are refused. The mark costs a
 table nothing: with the mark every row is as tall, and every page holds
@@ -243,7 +271,7 @@ as long, under either version. A short table differs less.
 
 The three forms this gives:
 
-- every topic column a column: `"column"`, or `NULL`;
+- every topic column a column: `"column"` (the default);
 
 - every topic column in the heading line: `"header"`. The table then
   needs at least one column that is not a topic column;

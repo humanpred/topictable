@@ -57,19 +57,18 @@
 - [`topic_table()`](https://humanpred.github.io/topictable/reference/topic_table.md)
   and
   [`topic_table_page_open()`](https://humanpred.github.io/topictable/reference/topic_table_page_open.md)
-  now treat only `NULL` and `NA` as “none” for `caption`, `labels`, and
-  `topic_continued` (`NA` for no mark, `NULL` for the default
-  `"(continued)"`): empty or blank strings are refused with
-  `topictable_error_caption`, `topictable_error_labels`, and
-  `topictable_error_topic_continued` errors instead of being treated as
-  missing, and `labels` vectors and lists accept any atomic `NA` for no
-  label.
-- [`topic_table()`](https://humanpred.github.io/topictable/reference/topic_table.md)
-  gains a `topic_rules` argument (`NULL` or `FALSE` by default): when
-  `TRUE`, a horizontal rule (`table.hline()`) is drawn above every row
-  after the first that starts a topic group, spanning the full width
-  above a heading line or running from the changing topic column to the
-  table’s right edge.
+  now treat only `NA` (and `NULL`, the default, for `caption` and
+  `labels`) as “none” for `caption`, `labels`, and `topic_continued`
+  (`NA` for no mark, `NULL` for the default `"(continued)"`): empty or
+  blank strings are refused with `topictable_error_caption`,
+  `topictable_error_labels`, and `topictable_error_topic_continued`
+  errors instead of being treated as missing, and `labels` vectors and
+  lists accept any atomic `NA` for no label.
+- The `topic_rule` option (`topic_rule = TRUE`, off by default) draws a
+  0.5pt horizontal rule (`table.hline()`) above every row after the
+  first that starts a topic group, spanning the full width above a
+  heading line or running from the changing topic column to the table’s
+  right edge.
 - [`topic_table()`](https://humanpred.github.io/topictable/reference/topic_table.md)
   now emits topic column values as spanning cells
   (`table.cell(rowspan: n, ...)`) across each group’s rows, keeping
@@ -87,3 +86,40 @@
   fits the width it is laid out in (`<= size.width`, with no slack), so
   a table in a captioned figure keeps its marks and a table that fills
   its place exactly now has marks.
+- Added the hierarchical options system
+  ([`topictable_options()`](https://humanpred.github.io/topictable/reference/topictable_options.md),
+  [`as_topictable_options()`](https://humanpred.github.io/topictable/reference/as_topictable_options.md),
+  [`topictable_color()`](https://humanpred.github.io/topictable/reference/topictable_color.md),
+  reusable leaf-group and section-group constructors,
+  [`update()`](https://rdrr.io/r/stats/update.html)/[`format()`](https://rdrr.io/r/base/format.html)/[`print()`](https://rdrr.io/r/base/print.html)/[`as.list()`](https://rdrr.io/r/base/list.html)
+  S3 methods, and session-default merging via
+  `options(topictable.options = ...)`). In every option, `NA` is the
+  only “none” (a leaf set to none, a subgroup reset to its defaults) and
+  `NULL` is an option not given, which keeps the `.base` or default
+  value; [`as.list()`](https://rdrr.io/r/base/list.html) writes `NA` for
+  an option set to none so the list rebuilds the same object.
+- [`topic_table()`](https://humanpred.github.io/topictable/reference/topic_table.md)
+  is an S3 generic with methods for a data frame (or tibble), a grouped
+  data frame (its grouping variables are the default `topic_cols`; dplyr
+  is not needed), and an existing `topic_table` (its stored arguments
+  and options overridden by those given).
+- [`topic_table()`](https://humanpred.github.io/topictable/reference/topic_table.md)
+  takes an `options` object and flattened options in `...`:
+  `topic_layout`, `topic_labels`, `topic_continued` and `topic_rule` are
+  options rather than arguments. `...` overrides `options`, which
+  overrides the session default (`options(topictable.options = )`); a
+  table keeps the options it was made with.
+  [`topic_table_page_open()`](https://humanpred.github.io/topictable/reference/topic_table_page_open.md)
+  takes `page_orientation` and `page_limit` in place of `page` and
+  `limit`, and
+  [`typst_figure_rules()`](https://humanpred.github.io/topictable/reference/typst_figure_rules.md)
+  its figure options, the same way;
+  [`topic_table()`](https://humanpred.github.io/topictable/reference/topic_table.md)
+  refuses page and figure options.
+- Every styling option reaches the Typst: rules, frame, grid, font, fill
+  and stripes, alignment, inset, gutters, the column header, topic
+  columns and heading lines. Font, inset and gutter options are set
+  around the table, so the measuring sees what is drawn.
+- By default a table now has a rule above its column header
+  (`frame_top`) and no grid (`grid_show = FALSE` writes `stroke: none`):
+  with the header rule and the closing rule, a three-rule table.
