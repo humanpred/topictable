@@ -45,9 +45,14 @@ jobs:
           r-version: ${{ matrix.config.r }}
           http-user-agent: ${{ matrix.config.http-user-agent }}
 
+      # local::. installs topictable itself. On Windows the R process that
+      # Quarto starts to build a vignette does not see the library where
+      # R CMD build installed the package, so library(topictable) fails
+      # (https://github.com/r-lib/rcmdcheck/issues/236); the installed copy,
+      # built from the same source, is what the vignettes load there.
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::rcmdcheck
+          extra-packages: any::rcmdcheck, local::.
           needs: check
 
       - uses: r-lib/actions/check-r-package@v2
