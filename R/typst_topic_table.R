@@ -1943,6 +1943,19 @@
   sprintf("(%s)", paste0("[", texts, "],", collapse = " "))
 }
 
+# The display text of each cell of a column, before any escaping.
+#
+# @param x A column.
+# @returns A character vector, one element per cell.
+# @keywords internal
+.column_display_text <- function(x) {
+  if (inherits(x, "POSIXt")) {
+    .format_typst_cell(x)
+  } else {
+    vapply(seq_along(x), function(i) .format_typst_cell(x[i]), character(1))
+  }
+}
+
 # A column's cells as Typst markup: each cell's display text, formatted on
 # its own (formatting the column as a whole would give numbers a common
 # number of decimals) and then escaped, whatever the column's type, so
@@ -1965,11 +1978,7 @@
 # @keywords internal
 .typst_column_text <- function(x, raw = FALSE, na_text = NULL, minus_sign = TRUE) {
   is_na <- is.na(x)
-  text <- if (inherits(x, "POSIXt")) {
-    .format_typst_cell(x)
-  } else {
-    vapply(seq_along(x), function(i) .format_typst_cell(x[i]), character(1))
-  }
+  text <- .column_display_text(x)
   if (raw) {
     if (!is.null(na_text) && any(is_na)) {
       text[is_na] <- typst_escape(na_text)
@@ -2828,28 +2837,62 @@ topic_table.default <- function(x, ...) {
 
 #' Format, print, and knit a `topic_table`
 #'
-#' Convert a [topic_table()] object to Typst source lines (`format()`), a
-#' single Typst source string (`as.character()`), print the Typst source
-#' (`print()`), or emit a fenced `{=typst}` raw block for Quarto/knitr
-#' (`knit_print()`).
+#' Convert a [topic_table()] object to Typst or LaTeX source lines
+#' (`format()`), a single source string (`as.character()`), print the source
+#' (`print()`), or emit a fenced raw block for Quarto/knitr (`knit_print()`).
+#'
+#' @section LaTeX output:
+#' As LaTeX, a table is a `longtable` whose topic values are merged, and
+#' repeated with the continuation mark at the top of each page, by the LaTeX
+#' package [topiclongtable](https://ctan.org/pkg/topiclongtable). topictable
+#' includes that package, and a document knitted to LaTeX or PDF gets it by
+#' itself; see [topic_table_latex_preamble()] for other documents. LaTeX has to
+#' run up to three times, which Quarto, R Markdown and `latexmk` do when they
+#' need to.
+#'
+#' The table differs from the one in Typst in these ways:
+#'
+#' * Topic columns are always columns. `topic_layout = "auto"` gives columns,
+#'   and `"header"` is an error.
+#' * A column without a value in `widths` is as wide as its longest cell, and
+#'   its text does not wrap. Topic columns are such columns. Set `widths` where
+#'   a table is wider than the page. A fraction such as `"2fr"` needs a table
+#'   in which every column has a width.
+#' * The continuation mark is always shown, and its width counts for the
+#'   column.
+#' * `raw_cols` are LaTeX source rather than Typst markup.
+#' * Dashed and dotted rules, font families, transparent colors, `gutter`,
+#'   `header$inset`, `header$align$vertical`, every `inset` but `x`, group rules
+#'   together with a grid, and a fill behind topic values that are not at the
+#'   top of their cell are an error of class `"topictable_error_latex"`.
+#' * The page wrapper ([topic_table_page_open()]) is for Typst only.
 #'
 #' @param x A `topic_table` object.
-#' @param ... Unused; present for S3 method compatibility.
+#' @param ... For `as.character()` and `print()`, passed to `format()`;
+#'   otherwise unused.
+#' @param output The language of the source: `"typst"` or `"latex"`.
+#'   `knit_print()` chooses it from the format of the document.
 #' @returns
-#' * `format()` returns a character vector of Typst source lines.
-#' * `as.character()` returns a single string of Typst source lines joined
-#'   with `"\n"`.
+#' * `format()` returns a character vector of source lines.
+#' * `as.character()` returns a single string of source lines joined with
+#'   `"\n"`.
 #' * `print()` writes the formatted lines with `cat()` and returns `x`
 #'   invisibly.
 #' * `knit_print()` returns a `knitr::asis_output()` object containing the
-#'   fenced `{=typst}` raw block.
+#'   fenced raw block: `{=latex}` where the document is knitted to LaTeX or
+#'   PDF, `{=typst}` otherwise.
 #' @examples
 #' tbl <- topic_table(data.frame(x = 1:2, y = c("a", "b")))
 #' format(tbl)
 #' as.character(tbl)
 #' print(tbl)
+#' print(tbl, output = "latex")
 #' @export
-format.topic_table <- function(x, ...) {
+format.topic_table <- function(x, ..., output = c("typst", "latex")) {
+  output <- .validate_output(output)
+  if (output == "latex") {
+    return(.latex_table(x))
+  }
   parts <- .typst_table_parts(x)
   c(parts$defs, parts$call)
 }
@@ -2870,7 +2913,21 @@ print.topic_table <- function(x, ...) {
 #' @rdname format.topic_table
 #' @exportS3Method knitr::knit_print
 knit_print.topic_table <- function(x, ...) {
-  knitr::asis_output(paste(c("```{=typst}", format(x), "```"), collapse = "\n"))
+  latex <- knitr::is_latex_output()
+  output <- if (latex) "latex" else "typst"
+  knitr::asis_output(
+    paste(c(sprintf("```{=%s}", output), format(x, output = output), "```"), collapse = "\n"),
+    meta = if (latex) .latex_dependencies()
+  )
+}
+
+# Validate the `output` argument; the vector of both choices is the default.
+.validate_output <- function(output) {
+  choices <- c("typst", "latex")
+  if (identical(output, choices)) {
+    return("typst")
+  }
+  .validate_choice(output, choices, "output", "output")
 }
 
 # The Typst source of a table, in two parts, and what a page wrapper needs to

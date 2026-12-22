@@ -7,7 +7,7 @@
 \alias{knit_print.topic_table}
 \title{Format, print, and knit a \code{topic_table}}
 \usage{
-\method{format}{topic_table}(x, ...)
+\method{format}{topic_table}(x, ..., output = c("typst", "latex"))
 
 \method{as.character}{topic_table}(x, ...)
 
@@ -18,28 +18,62 @@
 \arguments{
 \item{x}{A \code{topic_table} object.}
 
-\item{...}{Unused; present for S3 method compatibility.}
+\item{...}{For \code{as.character()} and \code{print()}, passed to \code{format()};
+otherwise unused.}
+
+\item{output}{The language of the source: \code{"typst"} or \code{"latex"}.
+\code{knit_print()} chooses it from the format of the document.}
 }
 \value{
 \itemize{
-\item \code{format()} returns a character vector of Typst source lines.
-\item \code{as.character()} returns a single string of Typst source lines joined
-with \code{"\\n"}.
+\item \code{format()} returns a character vector of source lines.
+\item \code{as.character()} returns a single string of source lines joined with
+\code{"\\n"}.
 \item \code{print()} writes the formatted lines with \code{cat()} and returns \code{x}
 invisibly.
 \item \code{knit_print()} returns a \code{knitr::asis_output()} object containing the
-fenced \verb{\{=typst\}} raw block.
+fenced raw block: \verb{\{=latex\}} where the document is knitted to LaTeX or
+PDF, \verb{\{=typst\}} otherwise.
 }
 }
 \description{
-Convert a \code{\link[=topic_table]{topic_table()}} object to Typst source lines (\code{format()}), a
-single Typst source string (\code{as.character()}), print the Typst source
-(\code{print()}), or emit a fenced \verb{\{=typst\}} raw block for Quarto/knitr
-(\code{knit_print()}).
+Convert a \code{\link[=topic_table]{topic_table()}} object to Typst or LaTeX source lines
+(\code{format()}), a single source string (\code{as.character()}), print the source
+(\code{print()}), or emit a fenced raw block for Quarto/knitr (\code{knit_print()}).
 }
+\section{LaTeX output}{
+
+As LaTeX, a table is a \code{longtable} whose topic values are merged, and
+repeated with the continuation mark at the top of each page, by the LaTeX
+package \href{https://ctan.org/pkg/topiclongtable}{topiclongtable}. topictable
+includes that package, and a document knitted to LaTeX or PDF gets it by
+itself; see \code{\link[=topic_table_latex_preamble]{topic_table_latex_preamble()}} for other documents. LaTeX has to
+run up to three times, which Quarto, R Markdown and \code{latexmk} do when they
+need to.
+
+The table differs from the one in Typst in these ways:
+\itemize{
+\item Topic columns are always columns. \code{topic_layout = "auto"} gives columns,
+and \code{"header"} is an error.
+\item A column without a value in \code{widths} is as wide as its longest cell, and
+its text does not wrap. Topic columns are such columns. Set \code{widths} where
+a table is wider than the page. A fraction such as \code{"2fr"} needs a table
+in which every column has a width.
+\item The continuation mark is always shown, and its width counts for the
+column.
+\item \code{raw_cols} are LaTeX source rather than Typst markup.
+\item Dashed and dotted rules, font families, transparent colors, \code{gutter},
+\code{header$inset}, \code{header$align$vertical}, every \code{inset} but \code{x}, group rules
+together with a grid, and a fill behind topic values that are not at the
+top of their cell are an error of class \code{"topictable_error_latex"}.
+\item The page wrapper (\code{\link[=topic_table_page_open]{topic_table_page_open()}}) is for Typst only.
+}
+}
+
 \examples{
 tbl <- topic_table(data.frame(x = 1:2, y = c("a", "b")))
 format(tbl)
 as.character(tbl)
 print(tbl)
+print(tbl, output = "latex")
 }

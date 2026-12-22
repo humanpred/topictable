@@ -4,9 +4,9 @@
 \name{topictable-package}
 \alias{topictable}
 \alias{topictable-package}
-\title{topictable: 'Typst' Tables with Repeating Topic Columns}
+\title{topictable: 'Typst' and 'LaTeX' Tables with Repeating Topic Columns}
 \description{
-Formats a data frame as raw 'Typst' (\url{https://typst.app/}) table source, for 'Quarto' or standalone 'Typst' documents, with repeating column headers and optional repeating topic columns whose group values reappear at the top of each page a group continues onto. Supports column, heading-line, mixed, and automatic topic layouts, continuation marks, 'Typst'-safe cell escaping, custom alignments and widths, reusable styling options, and a page wrapper that measures tables to choose portrait or landscape page orientation.
+Formats a data frame as raw 'Typst' (\url{https://typst.app/}) or 'LaTeX' table source, for 'Quarto', 'R Markdown' or standalone documents, with repeating column headers and optional repeating topic columns whose group values reappear at the top of each page a group continues onto. Supports column, heading-line, mixed, and automatic topic layouts, continuation marks, cell escaping, custom alignments and widths, reusable styling options, and a 'Typst' page wrapper that measures tables to choose portrait or landscape page orientation.
 }
 \seealso{
 Useful links:
@@ -28,6 +28,7 @@ Authors:
 Other contributors:
 \itemize{
   \item Human Predictions, LLC [copyright holder]
+  \item Paolo Brasolin (topiclongtable LaTeX package in inst/tex) [contributor, copyright holder]
 }
 
 }

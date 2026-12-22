@@ -1,0 +1,44 @@
+latex_listing <- expand.grid(Time = 1:9, Subject = sprintf("S%02d", 1:8), Site = c("North", "South"),
+  stringsAsFactors = FALSE)[3:1]
+latex_listing$Value <- seq_len(nrow(latex_listing)) - 5
+
+# The topic values printed on a page, in order.
+page_topics <- function(page, pattern) {
+  unlist(regmatches(page, gregexpr(pattern, page)))
+}
+
+test_that("groups stay whole, and continued topics are marked, on every page", {
+  skip_latex_tests()
+  out <- compile_latex(format(topic_table(latex_listing, topic_cols = c("Site", "Subject")), output = "latex"))
+  expect_identical(grep("^!", out$log, value = TRUE, useBytes = TRUE), character(0))
+  expect_identical(out$runs, 3L)
+  expect_identical(out$files, c("t.aux", "t.log", "t.pdf", "t.tex", "topiclongtable.sty"))
+  expect_identical(
+    lapply(out$pages, page_topics, "S0[1-8]"),
+    list(sprintf("S%02d", 1:4), sprintf("S%02d", 5:8), sprintf("S%02d", 1:4), sprintf("S%02d", 5:8))
+  )
+  expect_identical(
+    lapply(out$pages, page_topics, "(North|South)( [(]continued[)])?"),
+    list("North", "North (continued)", "South", "South (continued)")
+  )
+})
+
+test_that("styled, plain and empty tables compile, and text shows as it is", {
+  skip_latex_tests()
+  d <- data.frame(g = c("a_b", "a_b", "~^"), v = c("50% {of} #1 & $2", "[x] <y> |z|", "*p\\q*"), w = c(-1, NA, 3))
+  tables <- list(
+    topic_table(d, topic_cols = "g", grid = TRUE, fill = list(stripe = "#eeeeee"), widths = c("5cm", "20%")),
+    topic_table(
+      d, topic_cols = "g", topic_rule = list(show = TRUE, color = "#0055aa", width = 1), header_cols = 1,
+      header_fill = "#dddddd", header_align = "center", font = list(size = 9, italic = TRUE)
+    ),
+    topic_table(d, widths = c("1fr", "2fr", "1fr"), header_repeating = FALSE, frame = list(top = list(width = 2))),
+    topic_table(d[0L, ], topic_cols = "g")
+  )
+  out <- compile_latex(unlist(lapply(tables, format, output = "latex")))
+  expect_identical(grep("^!", out$log, value = TRUE, useBytes = TRUE), character(0))
+  text <- paste(out$pages, collapse = "\n")
+  for (value in c("50% {of} #1 & $2", "[x] <y> |z|", "\\q*")) {
+    expect_length(gregexpr(value, text, fixed = TRUE)[[1L]], 3L)
+  }
+})

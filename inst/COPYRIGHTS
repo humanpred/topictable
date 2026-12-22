@@ -1,0 +1,5 @@
+Files: inst/tex/topiclongtable.sty
+Copyright: 2017-2020 Paolo Brasolin
+License: MIT, see inst/tex/LICENSE
+Source: https://github.com/billdenney/topiclongtable (a fork of
+  https://github.com/paolobrasolin/topiclongtable)

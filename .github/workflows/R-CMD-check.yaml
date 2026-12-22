@@ -22,12 +22,14 @@ jobs:
           - {os: macos-latest,   r: 'release'}
           - {os: windows-latest, r: 'release'}
           - {os: ubuntu-latest,   r: 'devel', http-user-agent: 'release'}
-          - {os: ubuntu-latest,   r: 'release'}
+          - {os: ubuntu-latest,   r: 'release', latex: true}
           - {os: ubuntu-latest,   r: 'oldrel-1'}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      # Makes the LaTeX compile tests fail, not skip, where LaTeX is installed.
+      TOPICTABLE_LATEX: ${{ matrix.config.latex || false }}
 
     steps:
       - uses: actions/checkout@v6
@@ -44,6 +46,13 @@ jobs:
         with:
           r-version: ${{ matrix.config.r }}
           http-user-agent: ${{ matrix.config.http-user-agent }}
+
+      - uses: r-lib/actions/setup-tinytex@v2
+        if: matrix.config.latex
+
+      - name: Install LaTeX packages
+        if: matrix.config.latex
+        run: tlmgr install multirow zref colortbl xcolor tools
 
       # On Windows the R process that Quarto starts to build a vignette does
       # not see the library where R CMD build installed the package, so
