@@ -6,7 +6,7 @@
 
 `topictable` formats a data frame as raw Typst `#table(...)` source with repeating column headers and optional repeating topic columns whose group values reappear at the top of each page a group continues onto. It supports:
 
-- **Topic layouts**: keep topic columns at the left of the table (`"column"`, reproducing LaTeX's `TopicLongTable`), place them in a repeating heading line (`"header"`), mix outer heading lines with inner topic columns, or let Typst choose automatically (`"auto"`).
+- **Topic layouts**: keep topic columns at the left of the table (`"column"`, like the LaTeX package [topiclongtable](https://ctan.org/pkg/topiclongtable)), place them in a repeating heading line (`"header"`), mix outer heading lines with inner topic columns, or let Typst choose automatically (`"auto"`).
 - **Continuation marks**: mark repeated topic values (default `"(continued)"`) only where the mark fits without adding lines or changing row heights.
 - **Formatting and escaping**: Typst-safe escaping (`typst_escape()`, `typst_escape_df()`), minus signs (U+2212) in numeric columns, per-column alignment, track widths, leading row-header columns, and raw Typst markup columns.
 - **Page orientation wrapper**: measure one or more tables in Typst to choose portrait or landscape orientation and a shared topic layout across a family of tables (`topic_table_page_open()`, `topic_table_page_slot()`, `topic_table_page_close()`).

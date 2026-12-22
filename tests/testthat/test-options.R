@@ -1514,3 +1514,11 @@ test_that("every subgroup of every group resets with NA and is kept with NULL", 
     }
   }
 })
+
+test_that("a subgroup reset inside a pre-built group clears that subgroup of a base, and keeps its siblings", {
+  base <- topictable_options(header_font_bold = FALSE, header_font_size = 9, header_fill = "red")
+  out <- topictable_options(.base = base, header = topictable_options_header(font = NA))
+  expect_identical(out$header$font$bold, TRUE)
+  expect_null(out$header$font$size)
+  expect_identical(out$header$fill$color, base$header$fill$color)
+})

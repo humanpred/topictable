@@ -14,6 +14,15 @@ validate_topic_cols <- function(x, topic_cols) {
   if (is.null(topic_cols)) {
     return(character(0))
   }
+  if (is.list(topic_cols)) {
+    topictable_abort(
+      paste(
+        "`topic_cols` must be a character vector, not a list. R matches an argument named `topic` to `topic_cols`:",
+        "give topic options as `topic_layout = ` and so on, or in `options = topictable_options(topic = )`."
+      ),
+      "topic_cols"
+    )
+  }
   if (!is.character(topic_cols) || anyNA(topic_cols)) {
     topictable_abort("`topic_cols` must be a character vector without missing values (or NULL).", "topic_cols")
   }

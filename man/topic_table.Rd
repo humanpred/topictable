@@ -13,13 +13,13 @@ topic_table(x, ...)
 \method{topic_table}{data.frame}(
   x,
   topic_cols = character(0),
+  ...,
   caption = NULL,
   align = NULL,
   widths = NULL,
   header_cols = NULL,
   raw_cols = character(0),
-  options = NULL,
-  ...
+  options = NULL
 )
 
 \method{topic_table}{grouped_df}(x, topic_cols = NULL, ...)
@@ -27,19 +27,20 @@ topic_table(x, ...)
 \method{topic_table}{topic_table}(
   x,
   topic_cols = NULL,
+  ...,
   caption = NULL,
   align = NULL,
   widths = NULL,
   header_cols = NULL,
   raw_cols = NULL,
-  options = NULL,
-  ...
+  options = NULL
 )
 
 \method{topic_table}{default}(x, ...)
 }
 \arguments{
-\item{x}{A \code{data.frame} (including tibbles and \code{grouped_df} objects), or an
+\item{x}{A \code{data.frame} (including tibbles and \code{grouped_df} objects) with a
+distinct name for every column and no matrix or data frame columns, or an
 existing \code{"topic_table"} object whose arguments and options are to be
 overridden.}
 
@@ -47,7 +48,8 @@ overridden.}
 flattened option overrides routed like \code{\link[=topictable_options]{topictable_options()}} (for
 example \code{topic_layout = "header"}, \code{topic_labels = TRUE},
 \code{topic_continued = NA}, \code{topic_rule = TRUE}, \code{topic_keep_groups = FALSE}),
-taking precedence over \code{options}. For \code{topic_table.grouped_df()},
+taking precedence over \code{options}. Arguments after \code{...} must be given by
+their full names. For \code{topic_table.grouped_df()},
 additional arguments passed to \code{topic_table.data.frame()}. Unused by
 \code{topic_table.default()}.}
 
@@ -143,7 +145,8 @@ columns at once or for each (or leaves it to the table, with \code{"auto"};
 see below):
 \itemize{
 \item \code{"column"} (the default) keeps the topic column as a column, at the
-left of the table and left-aligned, as LaTeX's TopicLongTable does. A
+left of the table and left-aligned, as the LaTeX package
+\href{https://ctan.org/pkg/topiclongtable}{topiclongtable} does. A
 group's cell spans its rows (\code{table.cell(rowspan: n, ...)}) from the
 group's first row down to its last row, splitting at page (or page
 column) breaks so a new span starts at the top of each page the group
@@ -346,6 +349,13 @@ type, not by how a text reads: the \code{-} of a column of text, of a factor,
 of a date or a date-time, of a column name and of the continuation mark
 stays a hyphen-minus. A numeric topic column is a numeric column, and
 its values have the minus sign in their column and in the heading line.
+
+Each cell is written as \code{\link[=format]{format()}} shows its value alone, so numbers in a
+column can differ in their number of decimals and large or small ones can
+be in scientific notation. Give a column that is already text (from
+\code{\link[=formatC]{formatC()}}, for example) for control over this, with \code{align} to keep it
+right-aligned. Date-times are formatted as a column, so all of them show a
+time when any does.
 }
 \examples{
 d <- data.frame(

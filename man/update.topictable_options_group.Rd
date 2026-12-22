@@ -46,7 +46,8 @@ options by default (\code{all = FALSE}), or the full option tree (\code{all = TR
 \item \code{print()} writes \code{format(x, all = all)} with \code{cat()} and returns \code{x}
 invisibly.
 \item \code{as.list()} converts an option-group object recursively into a plain
-nested R list.
+nested R list. It also holds, always as \code{NULL}, the options its group does
+not allow (such as \code{header$fill$stripe}).
 }
 }
 \examples{

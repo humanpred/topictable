@@ -320,7 +320,8 @@
 #'   automatic height ratio, or a single positive finite number).
 #' @param ... Flattened option overrides routed like [topictable_options()]
 #'   (for example `page_orientation = "landscape"`, `page_limit = 1.25`),
-#'   taking precedence over `options`.
+#'   taking precedence over `options`. Only page options apply here; others
+#'   given in `...` are an error, and in `options` they are ignored.
 #' @param index A single positive whole number (1-indexed) identifying the
 #'   table slot in the wrapper.
 #' @returns
@@ -338,6 +339,9 @@
 #' topic_table_page_close()
 #' @export
 topic_table_page_open <- function(tables, labels = NULL, options = NULL, ...) {
+  if (inherits(tables, "topic_table")) {
+    topictable_abort("`tables` must be a list of `topic_table` objects; put a single table in `list()`.", "tables")
+  }
   if (!is.list(tables) || is.data.frame(tables) || length(tables) == 0) {
     topictable_abort("`tables` must be a non-empty list of `topic_table` objects.", "tables")
   }
@@ -345,7 +349,7 @@ topic_table_page_open <- function(tables, labels = NULL, options = NULL, ...) {
     topictable_abort("Every element of `tables` must be a `topic_table` object.", "tables")
   }
   labels <- validate_page_labels(labels, length(tables))
-  opts <- .resolve_call_options(options, list(...))
+  opts <- .resolve_call_options(options, list(...), disallowed = .options_except("page"))
   page <- opts$page$orientation
   limit <- if (is.null(opts$page$limit)) "auto" else .format_number(opts$page$limit)
   parts <- lapply(tables, .typst_table_parts)

@@ -1965,7 +1965,11 @@
 # @keywords internal
 .typst_column_text <- function(x, raw = FALSE, na_text = NULL, minus_sign = TRUE) {
   is_na <- is.na(x)
-  text <- vapply(seq_along(x), function(i) .format_typst_cell(x[i]), character(1))
+  text <- if (inherits(x, "POSIXt")) {
+    .format_typst_cell(x)
+  } else {
+    vapply(seq_along(x), function(i) .format_typst_cell(x[i]), character(1))
+  }
   if (raw) {
     if (!is.null(na_text) && any(is_na)) {
       text[is_na] <- typst_escape(na_text)
@@ -2137,9 +2141,17 @@ resolve_typst_align <- function(x, align = NULL, numeric = "right", other = "lef
   unname(align)
 }
 
-# One cell's display text: NA becomes empty (Typst renders an empty cell,
-# as `knitr::kable()` does for NA by default), everything else via
-# `format()` so numeric columns keep ordinary R formatting.
+# Whether a data frame's column holds several columns: a data frame, or a
+# matrix or array with other than one value per row.
+.is_multi_column <- function(x) {
+  is.data.frame(x) || (length(dim(x)) > 1L && prod(dim(x)[-1L]) != 1)
+}
+
+# Cells' display text: NA becomes empty (Typst renders an empty cell, as
+# `knitr::kable()` does for NA by default), everything else via `format()`.
+# Columns are formatted one cell at a time, so that numbers do not pad each
+# other with zeros, except date-times: `format()` drops the time of a value at
+# midnight unless it sees the column's other times.
 .format_typst_cell <- function(x) {
   out <- format(x, trim = TRUE, justify = "none")
   out[is.na(x)] <- ""
@@ -2319,13 +2331,11 @@ resolve_typst_caption <- function(caption = NULL) {
   if (is.null(caption)) {
     return(NULL)
   }
-  if (!is.atomic(caption)) {
+  if (!is.atomic(caption) || length(caption) != 1L ||
+    !(is.character(caption) || is.factor(caption) || is.na(caption))) {
     topictable_abort("`caption` must be a single string.", "caption")
   }
   caption <- as.character(caption)
-  if (length(caption) != 1) {
-    topictable_abort("`caption` must be a single string.", "caption")
-  }
   if (is.na(caption)) {
     return(NULL)
   }
@@ -2369,7 +2379,8 @@ resolve_typst_caption <- function(caption = NULL) {
 #' see below):
 #'
 #' * `"column"` (the default) keeps the topic column as a column, at the
-#'   left of the table and left-aligned, as LaTeX's TopicLongTable does. A
+#'   left of the table and left-aligned, as the LaTeX package
+#'   [topiclongtable](https://ctan.org/pkg/topiclongtable) does. A
 #'   group's cell spans its rows (`table.cell(rowspan: n, ...)`) from the
 #'   group's first row down to its last row, splitting at page (or page
 #'   column) breaks so a new span starts at the top of each page the group
@@ -2570,7 +2581,15 @@ resolve_typst_caption <- function(caption = NULL) {
 #' stays a hyphen-minus. A numeric topic column is a numeric column, and
 #' its values have the minus sign in their column and in the heading line.
 #'
-#' @param x A `data.frame` (including tibbles and `grouped_df` objects), or an
+#' Each cell is written as [format()] shows its value alone, so numbers in a
+#' column can differ in their number of decimals and large or small ones can
+#' be in scientific notation. Give a column that is already text (from
+#' [formatC()], for example) for control over this, with `align` to keep it
+#' right-aligned. Date-times are formatted as a column, so all of them show a
+#' time when any does.
+#'
+#' @param x A `data.frame` (including tibbles and `grouped_df` objects) with a
+#'   distinct name for every column and no matrix or data frame columns, or an
 #'   existing `"topic_table"` object whose arguments and options are to be
 #'   overridden.
 #' @param topic_cols Character vector of column names (outer to inner) whose
@@ -2623,7 +2642,8 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   flattened option overrides routed like [topictable_options()] (for
 #'   example `topic_layout = "header"`, `topic_labels = TRUE`,
 #'   `topic_continued = NA`, `topic_rule = TRUE`, `topic_keep_groups = FALSE`),
-#'   taking precedence over `options`. For `topic_table.grouped_df()`,
+#'   taking precedence over `options`. Arguments after `...` must be given by
+#'   their full names. For `topic_table.grouped_df()`,
 #'   additional arguments passed to `topic_table.data.frame()`. Unused by
 #'   `topic_table.default()`.
 #' @returns An object of class `"topic_table"`: a list holding `x`, its
@@ -2644,20 +2664,33 @@ topic_table <- function(x, ...) {
 
 #' @rdname topic_table
 #' @export
-topic_table.data.frame <- function(x, topic_cols = character(0), caption = NULL,
-                                   align = NULL, widths = NULL,
+topic_table.data.frame <- function(x, topic_cols = character(0), ...,
+                                   caption = NULL, align = NULL, widths = NULL,
                                    header_cols = NULL, raw_cols = character(0),
-                                   options = NULL, ...) {
+                                   options = NULL) {
   if (!is.data.frame(x)) {
     topictable_abort("`x` must be a data.frame.", "data_frame")
   }
   if (ncol(x) == 0) {
     topictable_abort("`x` must have at least one column.", "data_frame")
   }
+  if (anyNA(names(x)) || !all(nzchar(names(x)))) {
+    topictable_abort("`x` must have a name for every column.", "data_frame")
+  }
   if (anyDuplicated(names(x))) {
     dup <- unique(names(x)[duplicated(names(x))])
     topictable_abort(
       sprintf("`x` has duplicate column name(s): %s", paste(sQuote(dup), collapse = ", ")),
+      "data_frame"
+    )
+  }
+  nested <- names(x)[vapply(x, .is_multi_column, logical(1))]
+  if (length(nested) > 0L) {
+    topictable_abort(
+      sprintf(
+        "`x` has column(s) that hold several columns (a matrix or a data frame): %s; make each one a column of its own.",
+        paste(sQuote(nested), collapse = ", ")
+      ),
       "data_frame"
     )
   }
@@ -2744,10 +2777,10 @@ topic_table.grouped_df <- function(x, topic_cols = NULL, ...) {
 
 #' @rdname topic_table
 #' @export
-topic_table.topic_table <- function(x, topic_cols = NULL, caption = NULL,
-                                    align = NULL, widths = NULL,
+topic_table.topic_table <- function(x, topic_cols = NULL, ...,
+                                    caption = NULL, align = NULL, widths = NULL,
                                     header_cols = NULL, raw_cols = NULL,
-                                    options = NULL, ...) {
+                                    options = NULL) {
   input <- attr(x, "input")
   if (missing(topic_cols)) {
     topic_cols <- x$topic_cols
@@ -3151,6 +3184,8 @@ knit_print.topic_table <- function(x, ...) {
 #' @param ... Flattened option overrides routed like [topictable_options()]
 #'   (for example `figure_breakable = FALSE`, `figure_caption_sticky = FALSE`,
 #'   `figure_caption_position = "bottom"`), taking precedence over `options`.
+#'   Only figure options apply here; others given in `...` are an error, and
+#'   in `options` they are ignored.
 #' @returns A named character vector of two Typst source lines, named
 #'   `breakable` and `caption_sticky`.
 #' @examples
@@ -3183,7 +3218,7 @@ typst_figure_rules <- function(options = NULL, ...) {
 #   `caption_sticky`.
 # @keywords internal
 .typst_figure_rules <- function(options = NULL, ...) {
-  opts <- .resolve_call_options(options, list(...))
+  opts <- .resolve_call_options(options, list(...), disallowed = .options_except("figure"))
   breakable <- if (opts$figure$breakable) "true" else "false"
   sticky <- if (opts$figure$caption_sticky) "true" else "false"
   pos <- opts$figure$caption_position
@@ -3194,14 +3229,4 @@ typst_figure_rules <- function(options = NULL, ...) {
       pos, sticky
     )
   )
-}
-
-# The rules of `.typst_figure_rules()` must be emitted as their own top-level
-# `{=typst}` block *before* the table's `::: {#tbl-<label>}` div, not inside
-# it: a `#show` rule placed inside the div ends up nested inside Quarto's own
-# `#figure(...)` call for that div (its content becomes the figure's body
-# argument), too late to affect that figure itself.
-emit_typst_figure_rules <- function(options = NULL, ...) {
-  cat("```{=typst}\n", paste(unname(.typst_figure_rules(options = options, ...)), collapse = "\n"), "\n```\n\n", sep = "")
-  invisible(NULL)
 }

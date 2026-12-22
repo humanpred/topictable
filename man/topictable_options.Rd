@@ -116,11 +116,12 @@ named lists, as scalar shorthands (such as \code{topic_rule = TRUE} or
 When the same option is specified at multiple levels (for example inside a
 nested group object and again as a flattened argument in an outer call), the
 outermost call always wins. \code{NA} is the only "none": passing \code{NA} for a
-leaf sets it to none (unset / inherit, or no mark for \code{topic_continued}),
+leaf that can be unset sets it to none (unset / inherit, or no mark for \code{topic_continued}),
 and passing \code{NA} for a subgroup (such as \code{header_font = NA} or
 \code{header = NA}) resets that subgroup to its slot defaults (for example,
 \code{header_font = NA} restores \code{header$font$bold = TRUE} and clears the other
-header font fields). \code{NULL} is an option not given: it keeps the value from
+header font fields). A leaf that always has a value (a flag, a choice, or a
+text such as \code{topic_label_sep}) refuses \code{NA}. \code{NULL} is an option not given: it keeps the value from
 \code{.base} or the default, exactly as if the argument were left out. To
 restore a single leaf to its default without resetting sibling leaves in its
 group, pass its default value explicitly (for example

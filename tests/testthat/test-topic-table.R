@@ -655,3 +655,38 @@ test_that("restyling a table with NULL options keeps them, and NA clears them", 
   expect_null(cleared$options$topic$continued)
   expect_null(cleared$options$header$fill$color)
 })
+
+test_that("topic_table refuses columns that hold several columns", {
+  d <- data.frame(g = c("a", "b"))
+  d$m <- matrix(1:4, nrow = 2)
+  expect_error(topic_table(d), regexp = "column(s) that hold several columns", fixed = TRUE, class = "topictable_error_data_frame")
+  d$m <- data.frame(p = 1:2)
+  expect_error(topic_table(d), regexp = "column(s) that hold several columns", fixed = TRUE, class = "topictable_error_data_frame")
+  d$m <- matrix(1:2, nrow = 2)
+  e <- data.frame(g = c("a", "b"), m = 1:2)
+  expect_identical(format(topic_table(d)), format(topic_table(e)))
+})
+
+test_that("topic_table refuses missing and empty column names", {
+  for (bad in c(NA, "")) {
+    d <- stats::setNames(data.frame(1:2, 3:4), c("a", bad))
+    expect_error(topic_table(d), regexp = "must have a name for every column", class = "topictable_error_data_frame")
+  }
+})
+
+test_that("arguments after `...` are not matched by a part of their name", {
+  d <- data.frame(g = c("a", "b"), n = 1:2)
+  expect_identical(topic_table(d, "g", header = NA)$header_cols, 0L)
+  expect_identical(
+    topic_table(d, "g", header = list(fill = "red"))$options,
+    topic_table(d, "g", header_fill = "red")$options
+  )
+  expect_error(topic_table(d, "g", cap = "x"), class = "topictable_error_options")
+  expect_error(topic_table(topic_table(d, "g"), raw = "n"), class = "topictable_error_options")
+  expect_error(
+    topic_table(d, topic = list(layout = "header")),
+    regexp = "give topic options as `topic_layout = `",
+    fixed = TRUE,
+    class = "topictable_error_topic_cols"
+  )
+})

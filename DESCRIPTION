@@ -14,6 +14,8 @@ Description: Formats a data frame as raw 'Typst' (<https://typst.app/>) table
 License: GPL (>= 3)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
+Depends:
+    R (>= 3.6.0)
 Imports:
     grDevices,
     knitr,
@@ -26,6 +28,8 @@ Suggests:
     testthat (>= 3.0.0),
     tibble
 VignetteBuilder: quarto
+SystemRequirements: Quarto command line tool
+    (<https://github.com/quarto-dev/quarto-cli>) to build the vignettes
 Config/testthat/edition: 3
 URL: https://humanpred.github.io/topictable/,
     https://github.com/humanpred/topictable

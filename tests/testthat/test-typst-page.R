@@ -1343,3 +1343,14 @@ test_that("page and figure options keep the session value for NULL and clear or 
   expect_identical(unname(typst_figure_rules(figure_caption_position = NULL)[["caption_sticky"]]), sticky_bottom)
   expect_identical(unname(typst_figure_rules(figure = NA)[["caption_sticky"]]), sticky_top)
 })
+
+test_that("topic_table_page_open names the fix for a single table and refuses options that are not page options", {
+  tt <- topic_table(data.frame(n = 1:2))
+  expect_error(topic_table_page_open(tt), regexp = "put a single table in `list()`", fixed = TRUE, class = "topictable_error_tables")
+  expect_error(topic_table_page_open(list(tt), topic_layout = "auto"), class = "topictable_error_disallowed")
+  expect_error(topic_table_page_open(list(tt), figure_breakable = FALSE), class = "topictable_error_disallowed")
+  expect_identical(
+    topic_table_page_open(list(tt), options = topictable_options(topic_layout = "auto")),
+    topic_table_page_open(list(tt))
+  )
+})

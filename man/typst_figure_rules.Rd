@@ -13,7 +13,9 @@ typst_figure_rules(options = NULL, ...)
 
 \item{...}{Flattened option overrides routed like \code{\link[=topictable_options]{topictable_options()}}
 (for example \code{figure_breakable = FALSE}, \code{figure_caption_sticky = FALSE},
-\code{figure_caption_position = "bottom"}), taking precedence over \code{options}.}
+\code{figure_caption_position = "bottom"}), taking precedence over \code{options}.
+Only figure options apply here; others given in \code{...} are an error, and
+in \code{options} they are ignored.}
 }
 \value{
 A named character vector of two Typst source lines, named
