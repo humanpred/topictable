@@ -1,7 +1,9 @@
 #let topictable-page-side(margin, name, width, height) = {
   if type(margin) == dictionary {
+    let axis = if name in ("left", "right") { "x" } else { "y" }
     let other = if name == "left" { "inside" } else if name == "right" { "outside" } else { none }
-    margin = margin.at(name, default: if other == none { auto } else { margin.at(other, default: auto) })
+    let fallback = margin.at(axis, default: margin.at("rest", default: auto))
+    margin = margin.at(name, default: if other == none { fallback } else { margin.at(other, default: fallback) })
   }
   if margin == auto {
     let known = (width, height).filter(side => side != auto)
@@ -38,18 +40,27 @@
 // change its size (an inset, say) but that stays in one column and one row
 // is read as its body, which is no wider than the cell can be with its own
 // inset of zero: the table is then not `exact`, and what is worked out from
-// it is a lower bound of its widths. A cell that spans columns (other than
-// a heading line) or rows leaves the columns of the others unknown: `none`.
-#let topictable-page-cells(whole) = {
+// it is a lower bound of its widths. Package-generated `rowspan` cells in
+// topic columns (`column < topics`) are tracked across rows; any other cell
+// that spans columns (other than a heading line) or rows leaves the columns
+// of the others unknown: `none`.
+#let topictable-page-cells(whole, topics: 0) = {
   let count = if type(whole.columns) == int { whole.columns } else { whole.columns.len() }
   let head = ()
   let heads = range(count).map(column => ())
   let columns = range(count).map(column => ())
+  let filled = range(count).map(column => ())
+  let spanned = (false,) * count
+  let body-cells = ()
   let lines = ()
+  let busy = (0,) * count
   let column = 0
   let exact = true
   let plain(cell) = cell.func() != table.cell or cell.fields().keys().all(field => field in topictable-page-styling)
   let single(cell) = cell.at("colspan", default: 1) == 1 and cell.at("rowspan", default: 1) == 1
+  let topic-span(cell, col) = (
+    col < topics and cell.func() == table.cell and cell.fields().keys().all(field => field in ("body", "rowspan", "breakable"))
+  )
   let body(cell) = if cell.func() == table.cell { cell.body } else { cell }
   for child in whole.children {
     let header = child.func() == table.header
@@ -67,20 +78,57 @@
     }
     for cell in if header { child.children } else { (child,) } {
       if cell.func() in (table.hline, table.vline) { continue }
-      if plain(cell) or (single(cell) and not header) {
-        if not plain(cell) { exact = false }
-        columns.at(column).push(body(cell))
-        column = calc.rem(column + 1, count)
-      } else if (cell.at("colspan", default: 1) == count and cell.fields().keys().all(field => field in ("body", "colspan", "align"))) {
+      if header and cell.at("colspan", default: 1) == count and cell.fields().keys().all(field => field in ("body", "colspan", "align")) {
         lines.push(cell.body)
+      } else if not header {
+        while busy.at(column) > 0 {
+          busy.at(column) -= 1
+          filled.at(column).push(false)
+          column = calc.rem(column + 1, count)
+        }
+        if plain(cell) or single(cell) or topic-span(cell, column) {
+          let span = cell.at("rowspan", default: 1)
+          if not plain(cell) and not topic-span(cell, column) { exact = false }
+          let b = body(cell)
+          columns.at(column).push(b)
+          filled.at(column).push(b != [])
+          if span > 1 {
+            spanned.at(column) = true
+            body-cells.push(table.cell(rowspan: span, b))
+          } else {
+            body-cells.push(b)
+          }
+          busy.at(column) = span - 1
+          column = calc.rem(column + 1, count)
+        } else {
+          return none
+        }
       } else {
         return none
       }
     }
   }
-  (head: head, heads: heads, columns: columns, lines: lines, count: count, exact: exact)
+  while busy.any(b => b > 0) or column != 0 {
+    if busy.at(column) > 0 {
+      busy.at(column) -= 1
+      filled.at(column).push(false)
+    }
+    column = calc.rem(column + 1, count)
+  }
+  (
+    head: head, heads: heads, columns: columns, filled: filled, spanned: spanned, body: body-cells,
+    lines: lines, count: count, exact: exact,
+  )
 }
 #let topictable-page-tallest(width, bodies) = calc.max(0pt, ..bodies.map(body => measure(width: width, body).height))
+// Refuse a topic table nested inside a cell of another topic table when
+// measuring a topic member; a plain table (topics == 0) may hold one.
+#let topictable-page-guard(topics, body) = if topics > 0 {
+  show <topictable-topic-nested>: it => panic("topictable: a topic table cannot be placed inside a cell of another topic table")
+  body
+} else {
+  body
+}
 #let topictable-page-unhyphenated(values) = values.map(value => {
   set text(hyphenate: false)
   value
@@ -159,8 +207,8 @@
       if size.width > area.width + 0.01pt { block(height: 1000000000pt) }
     })),
   )).height > 100000000pt { return false }
-  let cells = topictable-page-cells(whole)
   let topics = m.topics - form
+  let cells = topictable-page-cells(whole, topics: topics)
   if cells == none { return topics == 0 }
   let insets = topictable-page-insets()
   let head-words = range(count).map(column => {
@@ -169,7 +217,7 @@
   })
   let word-widths = range(count).map(column => (m.word-width)(topictable-page-words(m, form, column)))
   let line-words = topictable-page-line-words(m, form)
-  let probe = table(
+  let probe = topictable-page-guard(m.topics, table(
     columns: whole.columns,
     ..cells.head,
     ..if cells.lines.len() > 0 {
@@ -193,7 +241,7 @@
         }
       }),
     )),
-  )
+  ))
   let tall = if area.width == none { measure(probe).height } else { measure(width: area.width, probe).height }
   if area.height == none { tall < 100000000pt } else { tall <= area.height + 0.01pt }
 }
@@ -231,7 +279,7 @@
 // the whole table.
 #let topictable-page-prep(m, form) = {
   let whole = (m.whole)(form)
-  let cells = topictable-page-cells(whole)
+  let cells = topictable-page-cells(whole, topics: m.topics - form)
   let insets = topictable-page-insets()
   let readable = (
     cells != none and cells.exact and insets != none
@@ -241,7 +289,7 @@
   )
   if not readable { return (whole: whole, readable: false, staged: false) }
   let count = cells.count
-  let body = range(count).map(j => topictable-page-in-body(count, j, stack(..cells.columns.at(j))))
+  let body = range(count).map(j => topictable-page-in-body(count, j, topictable-page-guard(m.topics, stack(..cells.columns.at(j)))))
   let natural = range(count).map(j => {
     calc.max(body.at(j).width, topictable-page-in-header(count, j, stack(..cells.heads.at(j)), insets)) + insets.x
   })
@@ -252,29 +300,40 @@
   // A column whose every filled cell is one line: its stack is as tall as
   // its filled cells' lines (a filled cell is at least one line tall).
   let line = topictable-page-in-body(1, 0, [x]).height
-  let filled = cells.columns.map(column => column.map(cell => cell != []))
-  let single = range(count).map(j => body.at(j).height <= filled.at(j).filter(f => f).len() * line + 0.01pt)
+  let filled = cells.filled
+  let single = range(count).map(j => body.at(j).height <= cells.columns.at(j).filter(cell => cell != []).len() * line + 0.01pt)
   (
     whole: whole, readable: true, staged: cells.lines.len() == 0, cells: cells, count: count, insets: insets,
     natural: natural, words: words, line: line, filled: filled, single: single,
-    rows: cells.columns.at(0).len(),
+    rows: filled.at(0).len(),
   )
 }
 #let topictable-page-fixed(p, widths) = table(
   columns: widths,
   ..p.cells.head,
-  ..range(p.rows).map(i => range(p.count).map(j => p.cells.columns.at(j).at(i))).flatten(),
+  ..p.cells.body,
 )
 #let topictable-page-measure(width, body) = if width == none { measure(body) } else { measure(width: width, body) }
-// The table's height at resolved widths. Where one column wraps and every
-// other column's cells are one line, a row is as tall as its wrapping cell,
-// or one line where that cell is empty and the row has another, plus the
+// The table's height at resolved widths. Where one unspanned column wraps
+// and every other column's cells are one line (with at least one filled
+// non-spanned cell on any row where the wrapping cell is empty, when
+// another column has rowspans), a row is as tall as its wrapping cell, or
+// one line where that cell is empty and the row has another, plus the
 // cells' insets: so only that column is laid out, as a stack. Otherwise the
 // table, with its widths fixed.
 #let topictable-page-height(p, widths, width) = {
   let wrapping = range(p.count).filter(j => widths.at(j) < p.natural.at(j) - 0.01pt)
   let rest = range(p.count).filter(j => j not in wrapping)
-  if wrapping.len() != 1 or not rest.all(j => p.single.at(j)) {
+  let has-span = p.cells.spanned.any(s => s)
+  if (
+    wrapping.len() != 1
+      or p.cells.spanned.at(wrapping.first())
+      or not rest.all(j => p.single.at(j))
+      or (
+        has-span
+          and range(p.rows).any(i => not p.filled.at(wrapping.first()).at(i) and not rest.any(k => not p.cells.spanned.at(k) and p.filled.at(k).at(i)))
+      )
+  ) {
     return topictable-page-measure(width, topictable-page-fixed(p, widths)).height
   }
   let header = topictable-page-measure(width, table(columns: widths, ..p.cells.head)).height
@@ -291,7 +350,7 @@
     let fits = topictable-page-probe-fits(m, form, area)
     return (
       fits: fits, wraps: true, widths: none,
-      height: if fits or height { topictable-page-measure(area.width, p.whole).height },
+      height: if fits or height { topictable-page-measure(area.width, topictable-page-guard(m.topics, p.whole)).height },
     )
   }
   let widths = topictable-page-resolve(p.natural, area.width)
@@ -438,7 +497,7 @@
     one-page: decision.one-page,
     orientation: if area.width == none or area.height == none { "auto" } else if area.landscape { "landscape" } else { "portrait" },
     tables: members.zip(decision.forms).map(((m, form)) => {
-      let cells = topictable-page-cells((m.whole)(form))
+      let cells = topictable-page-cells((m.whole)(form), topics: m.topics - form)
       (
         caption: m.caption,
         form: form,

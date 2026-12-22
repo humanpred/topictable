@@ -115,13 +115,17 @@ see below):
 \itemize{
 \item \code{"column"} (the default) keeps the topic column as a column, at the
 left of the table and left-aligned, as LaTeX's TopicLongTable does. A
-value is printed in the first row of its group, and in the first row of
-each page (or page column) the group continues onto, and nowhere else.
-The repeated value is followed by the continuation mark ("S001
-(continued)") where the mark has room; see below. Where Typst has to
-narrow a topic column, its values wrap, between words (a topic value
-is not hyphenated), and each row of a group is as tall as the group's
-wrapped value. A topic value is kept in one piece on one page. The
+group's cell spans its rows (\code{table.cell(rowspan: n, ...)}) from the
+group's first row down to its last row, splitting at page (or page
+column) breaks so a new span starts at the top of each page the group
+continues onto, showing the value followed by the continuation mark
+("S001 (continued)") where the mark has room; see below. An outer
+topic's cell spans its inner groups. Where Typst has to narrow a topic
+column, its values wrap, between words (a topic value is not
+hyphenated), over the height of the group's spanning rows rather than
+stretching a single row (when every column is a topic column, the
+innermost topic column keeps one cell per row so every row has a
+marker). A topic value is kept in one piece on one page. The
 table is refused, with a Typst compile error that names the table (by
 its caption) and the column, when a topic value is taller than a page
 has room for, or when a topic column is narrower than the longest word
@@ -233,9 +237,9 @@ metadata for each of its rows, which shows nothing: it has the label
 is of (the location the table is written at) and the number of its
 \code{row}. So a document's own \code{query(metadata)} finds one such element for
 each row of each of these tables among its own metadata. A table reads
-only the elements of its own rows: a table in a page header, a table in
-a cell of another, the same table printed twice, and other metadata with
-that label do not change what it repeats.
+only the elements of its own rows: a table in a page header, the same
+table printed twice, and other metadata with that label do not change
+what it repeats.
 
 A heading line repeated at the top of a page finds out that it is a
 repeat from a Typst state (\code{"topictable-topic-line-shown"}), which holds
@@ -245,12 +249,17 @@ after its last row. So the heading lines of another table laid out in
 between, such as a table with heading lines in the page header or
 footer, do not change which of a table's lines have the mark.
 
-Two places a table with topic columns can be written in have limits of
+Three places a table with topic columns can be written in have limits of
 their own:
 \itemize{
-\item In a cell of another table's column of automatic width, a table's
-repeats have no mark: the cell has no width of its own for the table to
-ask room for its marks in, so the table asks for none (see above).
+\item Inside a cell of another topic table, a topic table is not supported
+and stops Typst compilation with the error \code{"topictable: a topic table cannot be placed inside a cell of another topic table"}. A plain Typst
+table (without \code{topic_cols}) inside a topic table's cell, and a topic
+table inside a plain table's cell, are allowed.
+\item In a cell of a plain table's column of automatic width, a topic
+table's repeats have no mark: the cell has no width of its own for the
+table to ask room for its marks in, so the table asks for none (see
+above).
 \item In the page footer, a table with a topic column shown as a column is
 refused as having a value too tall for the page: the room for a value
 is measured from where its cell is down to the page's bottom margin,

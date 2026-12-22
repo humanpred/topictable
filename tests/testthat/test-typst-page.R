@@ -105,37 +105,46 @@ test_that("a member's call writes the decided form, and plain cells for a topic 
   expect_identical(
     .typst_page_member_call(m),
     c(
-      "layout(size => context {",
+      "topictable-topic-guard(layout(size => context {",
       "  let form = decision.form",
       "  let strict = not decision.at(\"lenient\", default: false)",
+      "  let id = here()",
+      "  let starts = topictable-topic-starts(id, 7)",
       "  let claim = topictable-topic-width(topictable-topic-table(",
       "    form,",
       "    topictable-topic-plain,",
       "    topictable-topic-plain,",
       "    topictable-topic-claim,",
       "    topictable-topic-line-claim,",
-      "  )) + 0.01pt <= size.width",
-      "  let id = here()",
-      "  let starts = topictable-topic-starts(id, 7)",
+      "  )) <= size.width",
+      "  let cols = if strict { topictable-topic-narrow(form, size.width, topictable-topic-head.with(claim: claim), if claim { topictable-topic-line-claim } else { topictable-topic-plain }) }",
+      "  let plan = if strict { topictable-topic-plan(form, size.width, cols, if claim { topictable-topic-line-claim } else { topictable-topic-plain }) }",
       "  [#metadata((caption: \"L\", asked: (\"auto\",), heading: topictable-topic-names.slice(0, form), columns: topictable-topic-names.slice(form)))<topictable-topic-form>]",
       "  topictable-topic-table(",
       "    form,",
-      "    if strict { topictable-topic-first.with(id, form + 1) } else { topictable-topic-plain },",
-      "    if strict { topictable-topic-more.with(id, starts, form + 1) } else { topictable-topic-plain },",
+      "    if strict { topictable-topic-first } else { topictable-topic-plain },",
+      "    if strict { topictable-topic-more } else { topictable-topic-plain },",
       "    if strict { topictable-topic-head.with(claim: claim) } else { topictable-topic-plain },",
       "    topictable-topic-line.with(id, claim: claim),",
+      "    starts: if strict { starts } else { () },",
+      "    mark: if strict { topictable-topic-mark.with(id) } else { topictable-topic-plain },",
+      "    plan: plan,",
       "  )",
       "  topictable-topic-line-shown.update(shown => shown.filter(entry => entry.first() != id))",
-      "})"
+      "}))"
     )
   )
+  # With topic_keep = FALSE, no plan is computed or passed.
+  m_no_keep <- utils::modifyList(m, list(topic_keep = FALSE))
+  expect_false(any(grepl("topictable-topic-plan", .typst_page_member_call(m_no_keep), fixed = TRUE)))
+  expect_false(any(grepl("plan:", .typst_page_member_call(m_no_keep), fixed = TRUE)))
   # Every topic column in the heading line, given, without asking for room.
   m2 <- utils::modifyList(m, list(first = 2L, last = 2L, auto = FALSE, asked = c("header", "header"), asks = FALSE))
   m2$caption <- NULL
   expect_identical(
     .typst_page_member_call(m2),
     c(
-      "layout(size => context {",
+      "topictable-topic-guard(layout(size => context {",
       "  let form = decision.form",
       "  let strict = not decision.at(\"lenient\", default: false)",
       "  let id = here()",
@@ -148,7 +157,7 @@ test_that("a member's call writes the decided form, and plain cells for a topic 
       "    topictable-topic-line.with(id),",
       "  )",
       "  topictable-topic-line-shown.update(shown => shown.filter(entry => entry.first() != id))",
-      "})"
+      "}))"
     )
   )
 })
@@ -170,14 +179,14 @@ test_that("a member written with a decision is the table in that form, and in th
     expect_identical(word_places(written(sprintf("(form: %d)", form))), word_places(alone$pages))
   }
   # The last resort writes the topic columns that are columns with plain
-  # cells: every row has its value, and nothing is checked.
+  # spanning cells: each group shows its value once, and nothing is checked.
   narrow <- data.frame(Subject = rep(c("Averyveryverylongsubjectname", "B"), each = 3), id = sprintf("r%d", 1:6))
   member <- .typst_page_member(.typst_table_parts(topic_table(narrow, "Subject", topic_layout = "auto")), "m")
   refused <- compile_typst(c("#set page(width: 3cm, height: 6cm, margin: 0.5cm)", member, "#(m.write)((form: 0))"))
   expect_true(refused$status != 0L)
   lenient <- compile_typst(c("#set page(width: 3cm, height: 6cm, margin: 0.5cm)", member, "#(m.write)((form: 0, lenient: true))"))
   expect_silent_typst_compile(lenient)
-  expect_identical(sum(unlist(lapply(lenient$pages, function(p) p$text)) == "B"), 3L)
+  expect_identical(sum(unlist(lapply(lenient$pages, function(p) p$text)) == "B"), 1L)
 })
 
 # Tables whose decisions on a US letter page with 1in margins (text 6.5in
@@ -930,8 +939,8 @@ test_that("wide listings of long words, each in its own wrapper, take every step
   skip_typst_compile_tests()
   # The step and the form of each shape, in the order of wide_listing_shapes.
   steps <- paste0(
-    "111111112111111122112122112232112232213233213233111122212222112232122232",
-    "212233213233223333223333212222222222223233223233223333223333323333323333",
+    "111111111111111122112122112232112232213233213233111122111122112232112232",
+    "212233213233223333223333212222212222223233223233223333223333323333323333",
     "224244224244424444424444424444424444444444444444444444444444444444444444",
     "444444444444444444444444555555555555555555555555555555555555555555555555"
   )
@@ -943,7 +952,7 @@ test_that("wide listings of long words, each in its own wrapper, take every step
   )
   step <- as.integer(strsplit(steps, "", fixed = TRUE)[[1]])
   form <- as.integer(strsplit(forms, "", fixed = TRUE)[[1]])
-  expect_identical(as.vector(table(step)), c(35L, 72L, 47L, 86L, 48L))
+  expect_identical(as.vector(table(step)), c(41L, 66L, 47L, 86L, 48L))
   orientation <- c("portrait", "landscape", "portrait", "landscape", "landscape")
   # Twelve wrappers to a document: one document of all 288 takes about 12 GB
   # to compile, twelve well under 1 GB.
@@ -1190,9 +1199,10 @@ test_that("a table longer than a page still breaks, its caption once on its firs
     plain <- compile_typst(captioned_document(case$x, case$topics, "Longcaption", 0, breakable_only))
     expect_identical(word_places(kept$pages), word_places(plain$pages), info = case$name)
   }
-  # The subject running onto the second and the third page is marked there.
+  # Each 10-row subject fits on a page, so three subjects stay whole on each
+  # of the three pages with no splits and no continuation marks.
   marks <- compile_typst(captioned_document(listing, "Subject", "Longcaption", 0))
-  expect_identical(vapply(marks$pages, count_word, integer(1), word = "(continued)"), c(0L, 1L, 1L))
+  expect_identical(vapply(marks$pages, count_word, integer(1), word = "(continued)"), c(0L, 0L, 0L))
 })
 
 test_that("resolve_typst_page_limit always uses a dot as the decimal separator regardless of OutDec", {
