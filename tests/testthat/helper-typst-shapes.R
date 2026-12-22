@@ -194,7 +194,11 @@ shape_case_wrapper <- function(case, layout, label) {
   tt_list <- lapply(seq_along(tables), function(k) {
     tbl <- tables[[k]]
     n_topics <- length(tbl$topics)
-    topic_layout <- if (n_topics) if (layout == "header") header_layout(n_topics) else layout
+    topic_layout <- if (n_topics) {
+      if (layout == "header") header_layout(n_topics) else layout
+    } else {
+      "column"
+    }
     topic_table(
       tbl$d,
       topic_cols = tbl$topics,

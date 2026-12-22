@@ -40,6 +40,23 @@
 # @keywords internal
 .typst_page_member <- function(parts, name, label = NULL) {
   m <- parts$member
+  has_scope <- length(m$scope_rules) > 0L
+  scope_def <- if (has_scope) {
+    c(
+      "  let scope(body) = {",
+      paste0("    ", m$scope_rules),
+      "    body",
+      "  }"
+    )
+  }
+  scope_fields <- if (has_scope) {
+    sprintf("    scope: scope, scoped-table: %s,", if (isTRUE(m$scoped_table)) "true" else "false")
+  }
+  scoped_word_width <- paste0(
+    "words => measure(scope(table(",
+    "columns: 1, inset: 0pt, table.header(table.cell(inset: 0pt)[]), table.cell(inset: 0pt, stack(..words)),",
+    "))).width"
+  )
   facts <- c(
     sprintf("    data-words: %s,", .typst_array(m$data_words)),
     sprintf("    head-words: %s,", .typst_array(m$head_words)),
@@ -48,17 +65,19 @@
     sprintf("    caption: %s, label: %s,", .typst_string_or_none(m$caption), .typst_string_or_none(label))
   )
   if (m$n_topic == 0) {
-    call <- parts$call
+    call <- if (!is.null(m$plain_call)) m$plain_call else parts$call
     call[[1]] <- sub("^#", "", call[[1]])
     return(c(
       sprintf("#let %s = {", name),
+      scope_def,
       paste0("  let whole = ", call[[1]]),
       paste0("  ", call[-1]),
       "  (",
       "    whole: form => whole, topics: 0, first: 0, last: 0, topic-words: (), topic-values: (),",
-      "    word-width: topictable-page-word-width,",
+      scope_fields,
+      sprintf("    word-width: %s,", if (has_scope) scoped_word_width else "topictable-page-word-width"),
       facts,
-      "    write: decision => whole,",
+      sprintf("    write: decision => %s,", if (has_scope) "scope(whole)" else "whole"),
       "  )",
       "}"
     ))
@@ -70,20 +89,26 @@
   columns <- m$first < m$n_topic
   c(
     sprintf("#let %s = {", name),
+    scope_def,
     paste0("  ", defs),
     "  (",
     "    whole: form => topictable-topic-table(",
     "      form, topictable-topic-plain, topictable-topic-plain, topictable-topic-plain, topictable-topic-plain,",
     "    ),",
-    sprintf("    topics: %d, first: %d, last: %d, word-width: topictable-topic-word-width,", m$n_topic, m$first, m$last),
+    sprintf(
+      "    topics: %d, first: %d, last: %d, word-width: %s,",
+      m$n_topic, m$first, m$last,
+      if (has_scope) scoped_word_width else "topictable-topic-word-width"
+    ),
+    scope_fields,
     sprintf(
       "    topic-words: %s, topic-values: topictable-topic-values,",
       if (columns) "topictable-topic-words" else "()"
     ),
     facts,
-    "    write: decision => {",
+    if (has_scope) "    write: decision => scope({" else "    write: decision => {",
     paste0("      ", .typst_page_member_call(m)),
-    "    },",
+    if (has_scope) "    })," else "    },",
     "  )",
     "}"
   )
@@ -156,43 +181,6 @@
     if (m$marked_lines) .typst_topic_line_done(),
     "}))"
   )
-}
-
-#' Resolve how a page wrapper chooses its page orientation
-#'
-#' @param page `NULL` (`"none"`), or `"none"`, `"auto"`, `"portrait"` or
-#'   `"landscape"`. See [topic_table_page_open()].
-#' @returns A single string.
-#' @keywords internal
-resolve_typst_page <- function(page = NULL) {
-  if (is.null(page)) {
-    return("none")
-  }
-  choices <- c("none", "auto", "portrait", "landscape")
-  if (!is.character(page) || length(page) != 1 || is.na(page) || !(page %in% choices)) {
-    topictable_abort(
-      "`page` must be one of \"none\", \"auto\", \"portrait\" or \"landscape\".",
-      "page"
-    )
-  }
-  page
-}
-
-#' Resolve the wrap limit of a page wrapper
-#'
-#' @param limit `NULL` (the default: the ratio of the heights of the text
-#'   area of the page as it is and of the page flipped), or a single
-#'   positive, finite number. See [topic_table_page_open()].
-#' @returns The limit as Typst source: `auto`, or the number.
-#' @keywords internal
-resolve_typst_page_limit <- function(limit = NULL) {
-  if (is.null(limit)) {
-    return("auto")
-  }
-  if (!is.numeric(limit) || length(limit) != 1 || is.na(limit) || !is.finite(limit) || limit <= 0) {
-    topictable_abort("`limit` must be a single positive, finite number.", "page_limit")
-  }
-  format(limit, digits = 15, decimal.mark = ".")
 }
 
 #' Wrap a sequence of topic tables in a Typst page-orientation decision
@@ -269,7 +257,8 @@ resolve_typst_page_limit <- function(limit = NULL) {
 #' `"portrait"` or `"landscape"` there: such a page is never turned, the
 #' tables take the first form that fits on it, and the record says `"auto"`.
 #'
-#' `limit` is the wrap limit of step 1. Its default (`NULL`) is the ratio of
+#' `page$limit` (flattened as `page_limit`) is the wrap limit of step 1. Its
+#' default (`NA`) is the ratio of
 #' the heights of the text on the home page and on the flipped page (about
 #' 1.4 on US letter with margins of an inch: (11 - 2) / (8.5 - 2)), so that
 #' by default a table stays on the home page unless the flipped page would
@@ -323,11 +312,15 @@ resolve_typst_page_limit <- function(limit = NULL) {
 #'   whose elements are non-empty strings, `NA`, or `NULL`. `NA` (in a vector
 #'   or as a list element) means no label; empty or blank strings are
 #'   refused.
-#' @param page How the wrapper chooses page orientation: `"auto"` (the
-#'   default), `"portrait"`, or `"landscape"`.
-#' @param limit The wrap limit of `"auto"`: a single positive, finite
-#'   number, or `NULL` (the default) for the ratio of the heights of the
-#'   text on the home page and on the flipped page.
+#' @param options `NULL` (use the session default from
+#'   `getOption("topictable.options")`, or package defaults), a
+#'   [topictable_options()] object, or a plain named list of options. Page
+#'   wrapper settings live in `page$orientation` (`"auto"`, `"portrait"`, or
+#'   `"landscape"`; default `"auto"`) and `page$limit` (`NA` for the
+#'   automatic height ratio, or a single positive finite number).
+#' @param ... Flattened option overrides routed like [topictable_options()]
+#'   (for example `page_orientation = "landscape"`, `page_limit = 1.25`),
+#'   taking precedence over `options`.
 #' @param index A single positive whole number (1-indexed) identifying the
 #'   table slot in the wrapper.
 #' @returns
@@ -344,7 +337,7 @@ resolve_typst_page_limit <- function(limit = NULL) {
 #' topic_table_page_slot(1)
 #' topic_table_page_close()
 #' @export
-topic_table_page_open <- function(tables, labels = NULL, page = "auto", limit = NULL) {
+topic_table_page_open <- function(tables, labels = NULL, options = NULL, ...) {
   if (!is.list(tables) || is.data.frame(tables) || length(tables) == 0) {
     topictable_abort("`tables` must be a non-empty list of `topic_table` objects.", "tables")
   }
@@ -352,11 +345,9 @@ topic_table_page_open <- function(tables, labels = NULL, page = "auto", limit = 
     topictable_abort("Every element of `tables` must be a `topic_table` object.", "tables")
   }
   labels <- validate_page_labels(labels, length(tables))
-  page <- resolve_typst_page(page)
-  if (identical(page, "none")) {
-    topictable_abort("`page` must be one of \"auto\", \"portrait\" or \"landscape\".", "page")
-  }
-  limit <- resolve_typst_page_limit(limit)
+  opts <- .resolve_call_options(options, list(...))
+  page <- opts$page$orientation
+  limit <- if (is.null(opts$page$limit)) "auto" else .format_number(opts$page$limit)
   parts <- lapply(tables, .typst_table_parts)
   .typst_page_open(parts, labels, page, limit)
 }
@@ -390,7 +381,7 @@ validate_page_labels <- function(labels, n) {
   labels <- lapply(labels, function(lbl) {
     if (is.null(lbl) || (is.atomic(lbl) && length(lbl) == 1 && is.na(lbl))) {
       NULL
-    } else if (is.character(lbl) && length(lbl) == 1 && !.typst_is_blank(lbl)) {
+    } else if (is.character(lbl) && length(lbl) == 1 && !.is_blank_string(lbl)) {
       lbl
     } else {
       topictable_abort("Each element of `labels` must be a non-empty string, NA, or NULL.", "labels")

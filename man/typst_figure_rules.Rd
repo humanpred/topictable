@@ -4,7 +4,16 @@
 \alias{typst_figure_rules}
 \title{Typst show-set rules for Quarto table figures}
 \usage{
-typst_figure_rules()
+typst_figure_rules(options = NULL, ...)
+}
+\arguments{
+\item{options}{\code{NULL} (use the session default from
+\code{getOption("topictable.options")}, or package defaults), a
+\code{\link[=topictable_options]{topictable_options()}} object, or a plain named list of options.}
+
+\item{...}{Flattened option overrides routed like \code{\link[=topictable_options]{topictable_options()}}
+(for example \code{figure_breakable = FALSE}, \code{figure_caption_sticky = FALSE},
+\code{figure_caption_position = "bottom"}), taking precedence over \code{options}.}
 }
 \value{
 A named character vector of two Typst source lines, named
@@ -12,18 +21,22 @@ A named character vector of two Typst source lines, named
 }
 \description{
 Returns the Typst rules for the figures Quarto writes a table in
-(\code{kind: "quarto-float-tbl"}, caption at the top):
+(\code{kind: "quarto-float-tbl"}), configured by \code{figure$breakable},
+\code{figure$caption_sticky}, and \code{figure$caption_position}:
 }
 \details{
 \itemize{
-\item \code{breakable}: allows a long table to break across pages (Typst's \code{figure}
-is non-breakable by default, verified against Typst 0.14.2 -- without
-this, a table taller than one page overlaps itself rather than
-continuing onto the next page).
-\item \code{caption_sticky}: keeps the caption on the page of the table's first
-rows rather than leaving it alone at the foot of a page. Both are
-show-set rules, so they can be written before every table without
-exceeding Typst's maximum show rule depth.
+\item \code{breakable}: controls whether a long table may break across pages
+(\code{figure$breakable}, default \code{TRUE}; Typst's \code{figure} is non-breakable by
+default, verified against Typst 0.14.2 -- without \code{breakable: true}, a
+table taller than one page overlaps itself rather than continuing onto
+the next page).
+\item \code{caption_sticky}: controls whether the caption at
+\code{figure$caption_position} (default \code{"top"}) stays on the page of the
+table's first rows (\code{figure$caption_sticky}, default \code{TRUE}) rather than
+being left alone at the foot of a page. Both are show-set rules, so they
+can be written before every table without exceeding Typst's maximum show
+rule depth.
 }
 
 Emit these rules in their own top-level \verb{\{=typst\}} block \emph{before} a
@@ -33,4 +46,5 @@ late to affect that figure itself.
 }
 \examples{
 typst_figure_rules()
+typst_figure_rules(figure_caption_position = "bottom")
 }

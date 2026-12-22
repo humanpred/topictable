@@ -46,8 +46,10 @@ typst_page_wrapper <- function(tables, topic_cols = NULL, asked = "auto", limit 
       .typst_table_parts(topic_table(tables[[i]], topic_cols[[i]], captions[[i]]))
     }
   })
+  opts <- topictable_options(page_orientation = asked, page_limit = limit)
+  limit_str <- if (is.null(opts$page$limit)) "auto" else .format_number(opts$page$limit)
   c(
-    .typst_page_open(parts, as.list(labels), resolve_typst_page(asked), resolve_typst_page_limit(limit)),
+    .typst_page_open(parts, as.list(labels), opts$page$orientation, limit_str),
     unlist(lapply(seq_along(tables), typst_page_slot_lines, captions = captions, between = between, captioned = captioned)),
     .typst_page_close()
   )

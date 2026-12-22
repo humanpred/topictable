@@ -1664,7 +1664,7 @@ test_that("topic_rules compiles and places horizontal rules at each topic group 
   )
   pages_col <- compile_typst_table(
     d, c("part", "subject"),
-    page = seven_row_page, topic_layout = "column", topic_rules = TRUE
+    page = seven_row_page, topic_layout = "column", topic_rule = TRUE
   )
   expect_identical(
     sum(expect_topic_lines(pages_col, d, c("part", "subject"), continued = "(continued)")),
@@ -1674,7 +1674,7 @@ test_that("topic_rules compiles and places horizontal rules at each topic group 
 
   pages_mix <- compile_typst_table(
     d, c("part", "subject"),
-    page = seven_row_page, topic_layout = c("header", "column"), topic_rules = TRUE
+    page = seven_row_page, topic_layout = c("header", "column"), topic_rule = TRUE
   )
   expect_identical(
     sum(expect_topic_lines(pages_mix, d, c("part", "subject"), continued = "(continued)", heading = 1L)),
@@ -1684,7 +1684,7 @@ test_that("topic_rules compiles and places horizontal rules at each topic group 
 
   pages_auto <- compile_typst_table(
     d, c("part", "subject"),
-    page = seven_row_page, topic_layout = "auto", topic_rules = TRUE
+    page = seven_row_page, topic_layout = "auto", topic_rule = TRUE
   )
   expect_identical(
     sum(expect_topic_lines(pages_auto, d, c("part", "subject"), continued = "(continued)")),
@@ -1705,7 +1705,7 @@ test_that("topic_rules compiles and places horizontal rules at each topic group 
     doc <- c(
       "#set page(width: 14cm, height: 8cm, margin: 0.8cm)",
       "#set text(size: 9pt)",
-      typst_table_source(d, c("part", "subject"), topic_layout = cs$layout, topic_rules = cs$rules),
+      typst_table_source(d, c("part", "subject"), topic_layout = cs$layout, topic_rule = cs$rules),
       "#pagebreak()",
       "#{",
       sprintf(
@@ -1746,14 +1746,27 @@ drawn_rules <- function(lines) {
   writeLines(enc2utf8(lines), typ, useBytes = TRUE)
   compiled <- run_typst_compile(typ, pdf)
   expect_identical(compiled$status, 0L)
-  # The bitmap is channel by x by y.
-  dark <- pdftools::pdf_render_page(pdf, dpi = 72)[1, , ] < 128
-  y <- which(colSums(dark) > 100)
-  data.frame(
-    y = y,
-    x0 = vapply(y, function(row) min(which(dark[, row])), integer(1)),
-    x1 = vapply(y, function(row) max(which(dark[, row])), integer(1))
-  )
+  # The bitmap is raw bytes, channel by x by y; its first channel as
+  # integers, x by y.
+  bitmap <- pdftools::pdf_render_page(pdf, dpi = 72)
+  img <- array(as.integer(bitmap[1, , ]), dim(bitmap)[2:3])
+  rows <- which(colSums(img < 220) > 100)
+  if (length(rows) == 0L) {
+    return(data.frame(y = integer(0), x0 = integer(0), x1 = integer(0)))
+  }
+  groups <- split(rows, cumsum(c(1L, diff(rows) > 1L)))
+  y <- vapply(groups, function(grp) {
+    if (length(grp) == 1L) grp else grp[[which.min(colMeans(img[, grp, drop = FALSE]))]]
+  }, integer(1), USE.NAMES = FALSE)
+  x0 <- vapply(y, function(row) {
+    thr <- if (min(img[, row]) < 64) 128 else 220
+    min(which(img[, row] < thr))
+  }, integer(1))
+  x1 <- vapply(y, function(row) {
+    thr <- if (min(img[, row]) < 64) 128 else 220
+    max(which(img[, row] < thr))
+  }, integer(1))
+  data.frame(y = y, x0 = x0, x1 = x1)
 }
 
 test_that("topic_rules draws a rule where each group ends, from the column of the topic that changes", {
@@ -1764,19 +1777,21 @@ test_that("topic_rules draws a rule where each group ends, from the column of th
     time = sprintf("t%d", sequence(c(3, 3, 2, 2))),
     id = sprintf("r%02d", 1:10)
   )
-  # Without the table's own strokes, a rule drawn is the header's, the
-  # table's closing one, or a topic rule. The table runs from x = 23pt to
+  # Without cell strokes, a rule drawn is the top frame rule, the header rule,
+  # the bottom frame rule, or a topic rule. The table runs from x = 23pt to
   # 200pt and the subject's column starts at 87pt; rows 3, 6 and 8 end
-  # groups, at y = 87pt, 135pt and 166pt.
+  # groups, at y = 87pt, 135pt and 166pt. A topic rule is 0.5pt, drawn
+  # across two pixel rows; the helper reports the darker, row 167 for the
+  # last one.
   page <- c("#set page(width: 14cm, height: 8cm, margin: 0.8cm)", "#set text(size: 9pt)", "#set table(stroke: none)")
-  without <- c(page, typst_table_source(d, c("part", "subject"), topic_layout = "column", topic_rules = FALSE))
-  with <- c(page, typst_table_source(d, c("part", "subject"), topic_layout = "column", topic_rules = TRUE))
-  expect_identical(drawn_rules(without), data.frame(y = c(39L, 198L), x0 = 23L, x1 = 200L))
+  without <- c(page, typst_table_source(d, c("part", "subject"), topic_layout = "column", topic_rule = FALSE))
+  with <- c(page, typst_table_source(d, c("part", "subject"), topic_layout = "column", topic_rule = TRUE))
+  expect_identical(drawn_rules(without), data.frame(y = c(23L, 39L, 198L), x0 = 23L, x1 = 200L))
   # A subject's group ends under the subject's column only; the part's group
   # ends across the whole table.
   expect_identical(
     drawn_rules(with),
-    data.frame(y = c(39L, 87L, 135L, 166L, 198L), x0 = c(23L, 87L, 23L, 87L, 23L), x1 = 200L)
+    data.frame(y = c(23L, 39L, 87L, 135L, 167L, 198L), x0 = c(23L, 23L, 87L, 23L, 87L, 23L), x1 = 200L)
   )
 })
 
@@ -1886,8 +1901,7 @@ test_that("an inner group that fits on a page is never split, and turning off to
   pages <- compile_typst_table(d, "Subject", page = seven_row_page)
   expect_identical(expect_topic_lines(pages, d, "Subject", continued = "(continued)"), c(5L, 4L, 5L))
   expect_false("(continued)" %in% word_places(pages)$text)
-  tt_off <- topic_table(d, "Subject")
-  tt_off$topic_keep <- FALSE
+  tt_off <- topic_table(d, "Subject", topic_keep_groups = FALSE)
   pages_off <- compile_typst_table(tt_off, page = seven_row_page)
   expect_identical(expect_topic_lines(pages_off, d, "Subject", continued = "(continued)"), c(7L, 7L))
   expect_identical(first_row_line(pages_off[[2]]), c("S02", "(continued)", "t3", "r008"))
@@ -2013,4 +2027,97 @@ test_that("a first group that fits a fresh page but not with a sticky caption ab
     c(6L, 4L)
   )
   expect_identical(first_row_line(compiled$pages[[2]]), c("S01", "(continued)", "t7", "r007"))
+})
+
+test_that("the default top rule is drawn above the column header and suppressed when frame_top is FALSE", {
+  skip_typst_compile_tests()
+  d <- data.frame(
+    part = rep(c("P1", "P2"), times = c(6, 4)),
+    subject = rep(c("S1", "S2", "S1", "S2"), times = c(3, 3, 2, 2)),
+    time = sprintf("t%d", sequence(c(3, 3, 2, 2))),
+    id = sprintf("r%02d", 1:10)
+  )
+  page <- c("#set page(width: 14cm, height: 8cm, margin: 0.8cm)", "#set text(size: 9pt)", "#set table(stroke: none)")
+
+  # Default emits the top frame rule, the header rule, and the bottom frame rule.
+  def_rules <- drawn_rules(c(page, typst_table_source(d, c("part", "subject"))))
+  expect_identical(def_rules, data.frame(y = c(23L, 39L, 198L), x0 = 23L, x1 = 200L))
+
+  # Plain tables emit the same three booktabs rules by default, and suppress
+  # the cell grid even without a document-level `#set table(stroke: none)`.
+  plain_page <- c("#set page(width: 14cm, height: 8cm, margin: 0.8cm)", "#set text(size: 9pt)")
+  expect_identical(
+    drawn_rules(c(plain_page, typst_table_source(d))),
+    drawn_rules(c(page, typst_table_source(d)))
+  )
+  expect_identical(nrow(drawn_rules(c(page, typst_table_source(d)))), 3L)
+
+  # Turning off frame_top removes only the rule above the column header.
+  no_top <- drawn_rules(c(page, typst_table_source(d, c("part", "subject"), frame_top = FALSE)))
+  expect_identical(no_top, data.frame(y = c(39L, 198L), x0 = 23L, x1 = 200L))
+
+  # Turning off all three rules draws none.
+  no_rules <- drawn_rules(c(
+    page,
+    typst_table_source(d, c("part", "subject"), frame_top = FALSE, header_rule = FALSE, frame_bottom = FALSE)
+  ))
+  expect_identical(nrow(no_rules), 0L)
+})
+
+test_that("a styled topic table with font, fill, stripe, inset, and gutter compiles without warnings and preserves group keeping and repeats", {
+  skip_typst_compile_tests()
+  d <- subject_groups(c(4, 4, 8))
+  styled <- topic_table(
+    d,
+    "Subject",
+    font_face = "Libertinus Serif",
+    font_size = 9,
+    font_color = "#1f2937",
+    fill_color = "white",
+    fill_stripe = "grey95",
+    inset = c(x = 6, y = 5),
+    gutter_column = 2,
+    gutter_row = 2,
+    header_fill = "grey90",
+    topic_column_fill = "grey97",
+    topic_rule = TRUE
+  )
+  # On seven_row_page, 2pt row-gutter reduces capacity from 7 to 6 body rows
+  # per page. Measuring sees the scoped inset and gutter: S02 (4 rows) moves
+  # whole to page 2 instead of splitting after 2 rows, while S03 (8 rows > 6)
+  # splits cleanly and repeats with its continuation mark on page 3.
+  pages <- compile_typst_table(styled, page = seven_row_page)
+  rows_per_page <- expect_topic_lines(pages, d, "Subject", continued = "(continued)")
+  expect_identical(rows_per_page, c(4L, 6L, 6L))
+  expect_identical(first_row_line(pages[[2]]), c("S02", "t1", "r005"))
+  expect_identical(first_row_line(pages[[3]]), c("S03", "(continued)", "t3", "r011"))
+
+  # The same styled table compiles silently inside a page wrapper too.
+  res <- compile_typst_pages(typst_page_document(list(styled), page = "#set page(paper: \"us-letter\", margin: 1in)"))
+  expect_identical(
+    res$decisions[c("step", "orientation", "form", "overruns")],
+    data.frame(step = 1L, orientation = "portrait", form = 0L, overruns = "false"),
+    ignore_attr = TRUE
+  )
+})
+
+test_that("keep_groups_min_fill decides whether an outer group moves whole to the next page or splits between its inner groups", {
+  skip_typst_compile_tests()
+  # Two parts of two subjects (2 and 3 rows) each; a page holds 7 rows. Part
+  # 1 fills page 1 to 5/7. Part 2 fits a page: it moves whole to page 2 when
+  # 5/7 is at least the fill asked for (0 and the default 0.5), and splits
+  # after its first subject when the fill asked for is more (0.9). A subject
+  # is never split.
+  d <- data.frame(
+    part = rep(c("P1", "P2"), each = 5),
+    subject = rep(c("S11", "S12", "S21", "S22"), times = c(2, 3, 2, 3)),
+    id = sprintf("r%02d", 1:10)
+  )
+  fills <- c(0, 0.5, 0.9)
+  rows <- list()
+  for (k in seq_along(fills)) {
+    pages <- compile_typst_table(d, c("part", "subject"), page = seven_row_page, topic_keep_groups_min_fill = fills[[k]])
+    rows[[k]] <- vapply(pages, function(page) sum(page$text %in% d$id), integer(1))
+  }
+  expect_identical(rows, list(c(5L, 5L), c(5L, 5L), c(7L, 3L)))
 })

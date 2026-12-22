@@ -6,7 +6,7 @@
 \alias{topic_table_page_close}
 \title{Wrap a sequence of topic tables in a Typst page-orientation decision}
 \usage{
-topic_table_page_open(tables, labels = NULL, page = "auto", limit = NULL)
+topic_table_page_open(tables, labels = NULL, options = NULL, ...)
 
 topic_table_page_slot(index)
 
@@ -21,12 +21,16 @@ whose elements are non-empty strings, \code{NA}, or \code{NULL}. \code{NA} (in a
 or as a list element) means no label; empty or blank strings are
 refused.}
 
-\item{page}{How the wrapper chooses page orientation: \code{"auto"} (the
-default), \code{"portrait"}, or \code{"landscape"}.}
+\item{options}{\code{NULL} (use the session default from
+\code{getOption("topictable.options")}, or package defaults), a
+\code{\link[=topictable_options]{topictable_options()}} object, or a plain named list of options. Page
+wrapper settings live in \code{page$orientation} (\code{"auto"}, \code{"portrait"}, or
+\code{"landscape"}; default \code{"auto"}) and \code{page$limit} (\code{NA} for the
+automatic height ratio, or a single positive finite number).}
 
-\item{limit}{The wrap limit of \code{"auto"}: a single positive, finite
-number, or \code{NULL} (the default) for the ratio of the heights of the
-text on the home page and on the flipped page.}
+\item{...}{Flattened option overrides routed like \code{\link[=topictable_options]{topictable_options()}}
+(for example \code{page_orientation = "landscape"}, \code{page_limit = 1.25}),
+taking precedence over \code{options}.}
 
 \item{index}{A single positive whole number (1-indexed) identifying the
 table slot in the wrapper.}
@@ -117,7 +121,8 @@ limit), and the record's orientation is \code{"auto"}. So is it with
 \code{"portrait"} or \code{"landscape"} there: such a page is never turned, the
 tables take the first form that fits on it, and the record says \code{"auto"}.
 
-\code{limit} is the wrap limit of step 1. Its default (\code{NULL}) is the ratio of
+\code{page$limit} (flattened as \code{page_limit}) is the wrap limit of step 1. Its
+default (\code{NA}) is the ratio of
 the heights of the text on the home page and on the flipped page (about
 1.4 on US letter with margins of an inch: (11 - 2) / (8.5 - 2)), so that
 by default a table stays on the home page unless the flipped page would

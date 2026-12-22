@@ -59,7 +59,7 @@
   let plain(cell) = cell.func() != table.cell or cell.fields().keys().all(field => field in topictable-page-styling)
   let single(cell) = cell.at("colspan", default: 1) == 1 and cell.at("rowspan", default: 1) == 1
   let topic-span(cell, col) = (
-    col < topics and cell.func() == table.cell and cell.fields().keys().all(field => field in ("body", "rowspan", "breakable"))
+    col < topics and cell.func() == table.cell and cell.fields().keys().all(field => field in ("body", "rowspan", "breakable", "fill"))
   )
   let body(cell) = if cell.func() == table.cell { cell.body } else { cell }
   for child in whole.children {
@@ -78,7 +78,7 @@
     }
     for cell in if header { child.children } else { (child,) } {
       if cell.func() in (table.hline, table.vline) { continue }
-      if header and cell.at("colspan", default: 1) == count and cell.fields().keys().all(field => field in ("body", "colspan", "align")) {
+      if header and cell.at("colspan", default: 1) == count and cell.fields().keys().all(field => field in ("body", "colspan", "align", "fill")) {
         lines.push(cell.body)
       } else if not header {
         while busy.at(column) > 0 {
@@ -137,9 +137,9 @@
 // them: the same definition as a table with topic columns has for its own
 // check (`topictable-topic-word-width`), which a member with topic columns
 // gives as its `word-width`; this one is a plain table's.
-#let topictable-page-word-width(words) = measure(table(
+#let topictable-page-word-width(words, scope: body => body) = measure(scope(table(
   columns: 1, inset: 0pt, table.header(table.cell(inset: 0pt)[]), table.cell(inset: 0pt, stack(..words)),
-)).width
+))).width
 // The words of a form's columns, as a column's cells have them (topic values
 // and data values), and the words of its column header.
 #let topictable-page-words(m, form, column) = {
@@ -164,24 +164,24 @@
 // The width of a content in the column header's row of a table of `count`
 // columns, in column `column`, without the cell's insets: measured there, so
 // that a rule of the document for that row (or column) applies to it.
-#let topictable-page-in-header(count, column, body, insets) = {
+#let topictable-page-in-header(count, column, body, insets, scope: body => body) = {
   let row = range(count).map(k => if k == column { body } else { [] })
-  measure(table(columns: count, column-gutter: 0pt, table.header(..row))).width - count * insets.x
+  measure(scope(table(columns: count, column-gutter: 0pt, table.header(..row)))).width - count * insets.x
 }
 // Measure `body` in the first body row of a table of `count` columns, in
 // column `column`, without cell insets (and at `width` when given), so that
 // rules of the document for tables and for body cells apply to it, while a
 // rule for the column header's row (`y: 0`) does not (Typst 0.15.1).
-#let topictable-page-in-body(count, column, body, width: none) = {
+#let topictable-page-in-body(count, column, body, width: none, scope: body => body) = {
   let head = range(count).map(k => table.cell(inset: 0pt)[])
   let row = range(count).map(k => table.cell(inset: 0pt, if k == column { body } else { [] }))
   let w = if width != none { calc.max(0pt, width) }
-  measure(table(
+  measure(scope(table(
     columns: if w == none { count } else { range(count).map(k => if k == column { w } else { 0pt }) },
     inset: 0pt, column-gutter: 0pt, row-gutter: 0pt,
     table.header(..head),
     ..row,
-  ))
+  )))
 }
 // A form fits an area when its resolved column tracks and column gutters do
 // not exceed the area's width, no column is narrower than the longest word of
@@ -195,29 +195,38 @@
 // as a column, as topictable's "auto" layout takes such a table; nothing else
 // of it can be checked.
 #let topictable-page-probe-fits(m, form, area) = {
+  let scope = m.at("scope", default: body => body)
+  let scoped-table = m.at("scoped-table", default: false)
   let whole = (m.whole)(form)
   let count = if type(whole.columns) == int { whole.columns } else { whole.columns.len() }
   // `measure(width: area.width, ...)` expands its outer frame to `area.width`
   // and does not report an over-wide table's width; a zero-inset cell spanning
   // every column sees the resolved sum of column tracks and column gutters
   // directly (Typst 0.15.1).
-  if area.width != none and count > 0 and measure(width: area.width, table(
+  if area.width != none and count > 0 and measure(width: area.width, scope(table(
     columns: whole.columns, rows: auto, row-gutter: 0pt,
     table.cell(colspan: count, inset: 0pt, layout(size => {
       if size.width > area.width + 0.01pt { block(height: 1000000000pt) }
     })),
-  )).height > 100000000pt { return false }
+  ))).height > 100000000pt { return false }
   let topics = m.topics - form
   let cells = topictable-page-cells(whole, topics: topics)
   if cells == none { return topics == 0 }
   let insets = topictable-page-insets()
   let head-words = range(count).map(column => {
     let words = topictable-page-head-words(m, form, column)
-    if insets == none { measure(stack(..words)).width } else { topictable-page-in-header(count, column, stack(..words), insets) }
+    if insets == none or scoped-table {
+      measure(scope(table(
+        columns: count, inset: 0pt, column-gutter: 0pt, row-gutter: 0pt,
+        table.header(..range(count).map(k => table.cell(inset: 0pt, if k == column { stack(..words) } else { [] }))),
+      ))).width
+    } else {
+      topictable-page-in-header(count, column, stack(..words), insets, scope: scope)
+    }
   })
   let word-widths = range(count).map(column => (m.word-width)(topictable-page-words(m, form, column)))
   let line-words = topictable-page-line-words(m, form)
-  let probe = topictable-page-guard(m.topics, table(
+  let probe = scope(topictable-page-guard(m.topics, table(
     columns: whole.columns,
     ..cells.head,
     ..if cells.lines.len() > 0 {
@@ -241,7 +250,7 @@
         }
       }),
     )),
-  ))
+  )))
   let tall = if area.width == none { measure(probe).height } else { measure(width: area.width, probe).height }
   if area.height == none { tall < 100000000pt } else { tall <= area.height + 0.01pt }
 }
@@ -278,34 +287,36 @@
 // Typst works them out, which the decision then uses instead of measuring
 // the whole table.
 #let topictable-page-prep(m, form) = {
+  let scope = m.at("scope", default: body => body)
+  let scoped-table = m.at("scoped-table", default: false)
   let whole = (m.whole)(form)
   let cells = topictable-page-cells(whole, topics: m.topics - form)
   let insets = topictable-page-insets()
   let readable = (
-    cells != none and cells.exact and insets != none
+    cells != none and cells.exact and insets != none and not scoped-table
       and (type(whole.columns) == int or whole.columns.all(column => column == auto))
       and table.column-gutter in (auto, 0pt, (), none)
       and table.row-gutter in (auto, 0pt, (), none)
   )
-  if not readable { return (whole: whole, readable: false, staged: false) }
+  if not readable { return (whole: whole, readable: false, staged: false, scope: scope) }
   let count = cells.count
-  let body = range(count).map(j => topictable-page-in-body(count, j, topictable-page-guard(m.topics, stack(..cells.columns.at(j)))))
+  let body = range(count).map(j => topictable-page-in-body(count, j, topictable-page-guard(m.topics, stack(..cells.columns.at(j))), scope: scope))
   let natural = range(count).map(j => {
-    calc.max(body.at(j).width, topictable-page-in-header(count, j, stack(..cells.heads.at(j)), insets)) + insets.x
+    calc.max(body.at(j).width, topictable-page-in-header(count, j, stack(..cells.heads.at(j)), insets, scope: scope)) + insets.x
   })
   let words = range(count).map(j => calc.max(
     (m.word-width)(topictable-page-words(m, form, j)),
-    topictable-page-in-header(count, j, stack(..topictable-page-head-words(m, form, j)), insets),
+    topictable-page-in-header(count, j, stack(..topictable-page-head-words(m, form, j)), insets, scope: scope),
   ) + insets.x)
   // A column whose every filled cell is one line: its stack is as tall as
   // its filled cells' lines (a filled cell is at least one line tall).
-  let line = topictable-page-in-body(1, 0, [x]).height
+  let line = topictable-page-in-body(1, 0, [x], scope: scope).height
   let filled = cells.filled
   let single = range(count).map(j => body.at(j).height <= cells.columns.at(j).filter(cell => cell != []).len() * line + 0.01pt)
   (
     whole: whole, readable: true, staged: cells.lines.len() == 0, cells: cells, count: count, insets: insets,
     natural: natural, words: words, line: line, filled: filled, single: single,
-    rows: filled.at(0).len(),
+    rows: filled.at(0).len(), scope: scope,
   )
 }
 #let topictable-page-fixed(p, widths) = table(
@@ -322,6 +333,7 @@
 // cells' insets: so only that column is laid out, as a stack. Otherwise the
 // table, with its widths fixed.
 #let topictable-page-height(p, widths, width) = {
+  let scope = p.at("scope", default: body => body)
   let wrapping = range(p.count).filter(j => widths.at(j) < p.natural.at(j) - 0.01pt)
   let rest = range(p.count).filter(j => j not in wrapping)
   let has-span = p.cells.spanned.any(s => s)
@@ -334,11 +346,11 @@
           and range(p.rows).any(i => not p.filled.at(wrapping.first()).at(i) and not rest.any(k => not p.cells.spanned.at(k) and p.filled.at(k).at(i)))
       )
   ) {
-    return topictable-page-measure(width, topictable-page-fixed(p, widths)).height
+    return topictable-page-measure(width, scope(topictable-page-fixed(p, widths))).height
   }
-  let header = topictable-page-measure(width, table(columns: widths, ..p.cells.head)).height
+  let header = topictable-page-measure(width, scope(table(columns: widths, ..p.cells.head))).height
   let j = wrapping.first()
-  let stacked = topictable-page-in-body(p.count, j, stack(..p.cells.columns.at(j)), width: widths.at(j) - p.insets.x).height
+  let stacked = topictable-page-in-body(p.count, j, stack(..p.cells.columns.at(j)), width: widths.at(j) - p.insets.x, scope: scope).height
   let lines = range(p.rows).filter(i => not p.filled.at(j).at(i) and rest.any(k => p.filled.at(k).at(i))).len()
   header + stacked + lines * p.line + p.rows * p.insets.y
 }
@@ -346,20 +358,21 @@
 // narrower than its widest cell (the table wraps), its column widths, and
 // its height when asked for (or when it fits and wraps).
 #let topictable-page-try(m, p, form, area, height: false) = {
+  let scope = m.at("scope", default: body => body)
   if not p.staged {
     let fits = topictable-page-probe-fits(m, form, area)
     return (
       fits: fits, wraps: true, widths: none,
-      height: if fits or height { topictable-page-measure(area.width, topictable-page-guard(m.topics, p.whole)).height },
+      height: if fits or height { topictable-page-measure(area.width, scope(topictable-page-guard(m.topics, p.whole))).height },
     )
   }
   let widths = topictable-page-resolve(p.natural, area.width)
   let fits = range(p.count).all(j => p.words.at(j) <= widths.at(j) + 0.01pt)
   if fits and m.topics - form > 0 and area.height != none {
-    let header = topictable-page-measure(area.width, table(columns: widths, ..p.cells.head)).height
+    let header = topictable-page-measure(area.width, scope(table(columns: widths, ..p.cells.head))).height
     fits = range(m.topics - form).all(j => {
       let tallest = calc.max(0pt, ..topictable-page-unhyphenated(m.topic-values.at(form + j)).map(v => {
-        topictable-page-in-body(p.count, j, v, width: widths.at(j) - p.insets.x).height
+        topictable-page-in-body(p.count, j, v, width: widths.at(j) - p.insets.x, scope: scope).height
       }))
       header + tallest + p.insets.y <= area.height + 0.01pt
     })
@@ -380,13 +393,14 @@
 #let topictable-page-overruns(m, form, area) = {
   let p = topictable-page-prep(m, form)
   if not p.readable { return none }
+  let scope = m.at("scope", default: body => body)
   let widths = topictable-page-resolve(p.natural, area.width)
   let line-words = topictable-page-line-words(m, form)
   (
     range(p.count).any(j => p.words.at(j) > widths.at(j) + 0.01pt)
       or (
         area.width != none and line-words.len() > 0
-          and topictable-page-in-body(1, 0, stack(..line-words)).width + p.insets.x > area.width + 0.01pt
+          and topictable-page-in-body(1, 0, stack(..line-words), scope: scope).width + p.insets.x > area.width + 0.01pt
       )
   )
 }

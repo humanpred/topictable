@@ -2,58 +2,68 @@
 % Please edit documentation in R/typst_topic_table.R
 \name{topic_table}
 \alias{topic_table}
+\alias{topic_table.data.frame}
+\alias{topic_table.grouped_df}
+\alias{topic_table.topic_table}
+\alias{topic_table.default}
 \title{Create a Typst table with optional repeating topic values}
 \usage{
-topic_table(
+topic_table(x, ...)
+
+\method{topic_table}{data.frame}(
   x,
   topic_cols = character(0),
   caption = NULL,
-  topic_labels = NULL,
-  topic_layout = NULL,
-  topic_continued = NULL,
-  topic_rules = NULL,
   align = NULL,
   widths = NULL,
   header_cols = NULL,
-  raw_cols = character(0)
+  raw_cols = character(0),
+  options = NULL,
+  ...
 )
+
+\method{topic_table}{grouped_df}(x, topic_cols = NULL, ...)
+
+\method{topic_table}{topic_table}(
+  x,
+  topic_cols = NULL,
+  caption = NULL,
+  align = NULL,
+  widths = NULL,
+  header_cols = NULL,
+  raw_cols = NULL,
+  options = NULL,
+  ...
+)
+
+\method{topic_table}{default}(x, ...)
 }
 \arguments{
-\item{x}{A data.frame.}
+\item{x}{A \code{data.frame} (including tibbles and \code{grouped_df} objects), or an
+existing \code{"topic_table"} object whose arguments and options are to be
+overridden.}
+
+\item{...}{For \code{topic_table.data.frame()} and \code{topic_table.topic_table()},
+flattened option overrides routed like \code{\link[=topictable_options]{topictable_options()}} (for
+example \code{topic_layout = "header"}, \code{topic_labels = TRUE},
+\code{topic_continued = NA}, \code{topic_rule = TRUE}, \code{topic_keep_groups = FALSE}),
+taking precedence over \code{options}. For \code{topic_table.grouped_df()},
+additional arguments passed to \code{topic_table.data.frame()}. Unused by
+\code{topic_table.default()}.}
 
 \item{topic_cols}{Character vector of column names (outer to inner) whose
 values group the rows and repeat on each page, or \code{character(0)} (the
-default) for an ordinary table. Rows belonging to each topic group
-(every combination of the first \code{k} topic columns, outer to inner) must
-be contiguous; groups may appear in any order.}
+default for \code{data.frame}) for an ordinary table. For a \code{grouped_df},
+\code{NULL} (the default) uses the grouping variables from \code{attr(x, "groups")},
+and an explicit \code{topic_cols} overrides them. Rows belonging to each topic
+group (every combination of the first \code{k} topic columns, outer to inner)
+must be contiguous; groups may appear in any order.}
 
 \item{caption}{The table's caption (a single string with visible text),
 or \code{NULL} or \code{NA} for no caption. Empty or blank strings are refused.
 It is not written with the table (Quarto's crossref wrapper has it); it
 names the table in the compile errors that refuse it and in its
 \verb{<topictable-topic-form>} metadata.}
-
-\item{topic_labels}{\code{NULL} or \code{FALSE} (the default), or \code{TRUE} for the
-heading line to show each topic value as \code{"<column name>: <value>"}
-instead of the value alone, so the line says what it is
-(\code{"Part: A, Subject: S001"} rather than \code{"A, S001"}). A topic column
-shown as a column is named in the column header and does not read it.}
-
-\item{topic_layout}{\code{NULL} (every topic column a column), \code{"column"} or
-\code{"header"}, either a single value for all the topic columns or one
-value for each (named by topic column or in their order, with
-\code{"header"} values first), or \code{"auto"} for all the topic columns.}
-
-\item{topic_continued}{\code{NULL} (the default mark, \code{"(continued)"}), \code{NA}
-for no mark, or a single string with visible text for another
-continuation mark. Empty or blank strings are refused.}
-
-\item{topic_rules}{\code{NULL} or \code{FALSE} (the default) for no rules between
-topic groups, or \code{TRUE} to draw a horizontal rule (\code{table.hline()})
-above each row after the first that starts a group of a topic column.
-When the changing topic column is in the heading line, the rule spans
-the full width above the heading line; when it is shown as a column,
-the rule starts at that column and runs to the table's right edge.}
 
 \item{align}{\code{NULL} (numeric data columns right-aligned, everything else
 left), or a character vector of \code{"left"}, \code{"right"}, or \code{"center"} for
@@ -76,10 +86,28 @@ separates them from the other columns.}
 \item{raw_cols}{Character vector of data column names whose cells are
 already Typst markup (for example \code{"$r^2$"}); they are written as
 given, not escaped, so the caller escapes any literal text in them.}
+
+\item{options}{\code{NULL} (use the session default from
+\code{getOption("topictable.options")}, or package defaults; for an existing
+\code{"topic_table"}, keep its stored options), a \code{\link[=topictable_options]{topictable_options()}}
+object (replaces the session/stored options verbatim), or a plain named
+list (deep-merged onto the session/stored options). Presentation options
+such as \code{topic$layout}, \code{topic$labels}, \code{topic$continued},
+\code{topic$rule$show}, and \code{topic$keep_groups} live here and can also be
+passed in flattened form via \code{...}. The page and figure options are not
+kept with a table: \code{\link[=topic_table_page_open]{topic_table_page_open()}} and \code{\link[=typst_figure_rules]{typst_figure_rules()}}
+take them; given in \code{...} here they are an error.
+
+For an existing \code{"topic_table"}, the table is made again from its data
+and the \code{align}, \code{widths} and \code{header_cols} it was first given (not
+fields of the object edited since), with the arguments and options of
+this call in their place. A per-column \code{topic$layout} must match the
+new \code{topic_cols}: give \code{topic_layout} with a changed \code{topic_cols}.}
 }
 \value{
-An object of class \code{"topic_table"}: a list holding \code{x} and its
-resolved settings.
+An object of class \code{"topic_table"}: a list holding \code{x}, its
+resolved settings, and its frozen \code{"topictable_options"} object
+(\code{options}).
 }
 \description{
 Validates a data frame and its Typst table settings and returns a
@@ -92,7 +120,8 @@ rules frame the data. Without \code{topic_cols}, this is an ordinary
 repeating-header table.
 }
 \details{
-With \code{topic_rules = TRUE}, a horizontal rule (\code{table.hline()}) is also
+With \code{topic_rule = TRUE} (the \code{topic$rule$show} option), a horizontal
+rule (\code{table.hline()}) is also
 drawn above every row after the first that starts a group of a topic
 column, from that topic column to the table's right edge (and across the
 full width, above the heading line, when the group starts in a topic
@@ -162,9 +191,9 @@ tall that it leaves no room for a row under it on a page runs off the
 page.
 }
 
-The continuation mark is "(continued)" (when \code{topic_continued} is \code{NULL},
-the default). \code{topic_continued} gives another, as a single string with
-visible text, or \code{NA} for no mark: a repeated value is then the value
+The continuation mark (\code{topic$continued}, flattened as \code{topic_continued})
+is \code{"(continued)"} by default. Supply another single string with visible
+text, or \code{NA} for no mark: a repeated value is then the value
 alone. Empty or blank strings are refused. The mark costs a table nothing:
 with the mark every row is as tall, and every page holds the same rows, as
 without it, and no table
@@ -216,7 +245,7 @@ as long, under either version. A short table differs less.
 
 The three forms this gives:
 \itemize{
-\item every topic column a column: \code{"column"}, or \code{NULL};
+\item every topic column a column: \code{"column"} (the default);
 \item every topic column in the heading line: \code{"header"}. The table then
 needs at least one column that is not a topic column;
 \item the outermost topic columns in the heading line and the others as

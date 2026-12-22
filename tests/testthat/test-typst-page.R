@@ -1,8 +1,8 @@
 test_that("a table's source is its definitions and its call, written as topic_table() writes it", {
   d <- data.frame(Part = rep(c("A", "B"), each = 3), Subject = sprintf("S%d", 1:6), x = 1:6)
-  for (layout in list(NULL, "header", "auto", c("header", "column"))) {
+  for (layout in list("column", "header", "auto", c("header", "column"))) {
     for (topics in list(character(0), c("Part", "Subject"))) {
-      topic_layout <- if (length(topics)) layout
+      topic_layout <- if (length(topics)) layout else "column"
       parts <- .typst_table_parts(topic_table(d, topics, caption = "Listing", topic_layout = topic_layout))
       expect_identical(
         typst_block_lines(topic_table(d, topics, caption = "Listing", topic_layout = topic_layout)),
@@ -47,7 +47,8 @@ test_that("a plain table's member binds the table and writes it as it is", {
       "  let whole = table(",
       "    columns: 2,",
       "    align: (left, right,),",
-      "    table.header(repeat: true, [*a*], [*n*], table.hline(),),",
+      "    stroke: none,",
+      "    table.header(repeat: true, table.hline(), [*a*], [*n*], table.hline(),),",
       "    [x y], [1.5],",
       "    [z], [\\u{2212}2],",
       "    table.hline(),",
@@ -212,7 +213,7 @@ page_fixture <- function(kind, n = 30) {
     wide = cbind(data.frame(Group = rep(c("A", "B"), each = n / 2)), numbers(16, 1e5), data.frame(id = id))
   )
   topics <- intersect(c("Subject", "Group"), names(d))
-  tt <- topic_table(d, topic_cols = topics, topic_layout = if (length(topics)) "auto")
+  tt <- topic_table(d, topic_cols = topics, topic_layout = if (length(topics)) "auto" else "column")
   list(d = d, topics = topics, tt = tt)
 }
 page_letter <- "#set page(paper: \"us-letter\", margin: 1in)"
@@ -243,7 +244,7 @@ test_that("a wrapper takes the first step its tables pass, in order", {
     expect_true(all(table_landscape(res, fx$d$id) == landscape))
     figure <- c(
       "#figure(kind: \"quarto-float-tbl\", supplement: \"Table\", caption: figure.caption(position: top, [Table 1]), [",
-      typst_table_source(fx$d, fx$topics, topic_layout = if (length(fx$topics)) form_layout(expected$form[[i]], 1L)),
+      typst_table_source(fx$d, fx$topics, topic_layout = if (length(fx$topics)) form_layout(expected$form[[i]], 1L) else "column"),
       "])"
     )
     alone <- compile_typst(c(
@@ -543,24 +544,42 @@ test_that("a wrapper inside a container is Typst's compile error when it flips t
 })
 
 test_that("the page settings of a page wrapper are checked, with errors that say what is allowed", {
-  expect_identical(resolve_typst_page(NULL), "none")
-  for (page in c("none", "auto", "portrait", "landscape")) expect_identical(resolve_typst_page(page), page)
-  for (bad in list("Auto", c("auto", "none"), NA_character_, 1, TRUE)) {
-    expect_error(
-      resolve_typst_page(bad),
-      "`page` must be one of \"none\", \"auto\", \"portrait\" or \"landscape\"",
-      fixed = TRUE,
-      class = "topictable_error_page"
+  t1 <- topic_table(data.frame(x = 1:2, y = c("a", "b")))
+  for (orientation in c("auto", "portrait", "landscape")) {
+    out <- topic_table_page_open(list(t1), page_orientation = orientation)
+    expect_identical(
+      out[startsWith(out, "#topictable-page(")],
+      sprintf("#topictable-page((topictable-page-member-1,), asked: \"%s\", limit: auto)[", orientation)
     )
   }
-  expect_identical(resolve_typst_page_limit(NULL), "auto")
-  expect_identical(resolve_typst_page_limit(1.5), "1.5")
-  expect_identical(resolve_typst_page_limit(2L), "2")
-  for (bad in list(0, -1, Inf, NA_real_, c(1, 2), "1.4")) {
+  expect_identical(topic_table_page_open(list(t1), page_orientation = NULL), topic_table_page_open(list(t1)))
+  for (bad in list("none", "Auto", c("auto", "portrait"), NA_character_, 1, TRUE)) {
     expect_error(
-      resolve_typst_page_limit(bad),
-      "`limit` must be a single positive, finite number",
-      fixed = TRUE,
+      topic_table_page_open(list(t1), page_orientation = bad),
+      class = "topictable_error_page_orientation"
+    )
+  }
+  expect_identical(
+    topic_table_page_open(list(t1), page_limit = NULL)[startsWith(topic_table_page_open(list(t1), page_limit = NULL), "#topictable-page(")],
+    "#topictable-page((topictable-page-member-1,), asked: \"auto\", limit: auto)["
+  )
+  expect_identical(
+    topic_table_page_open(list(t1), page_limit = NA)[startsWith(topic_table_page_open(list(t1), page_limit = NA), "#topictable-page(")],
+    "#topictable-page((topictable-page-member-1,), asked: \"auto\", limit: auto)["
+  )
+  out_15 <- topic_table_page_open(list(t1), page_limit = 1.5)
+  expect_identical(
+    out_15[startsWith(out_15, "#topictable-page(")],
+    "#topictable-page((topictable-page-member-1,), asked: \"auto\", limit: 1.5)["
+  )
+  out_2 <- topic_table_page_open(list(t1), page_limit = 2L)
+  expect_identical(
+    out_2[startsWith(out_2, "#topictable-page(")],
+    "#topictable-page((topictable-page-member-1,), asked: \"auto\", limit: 2)["
+  )
+  for (bad in list(0, -1, Inf, NaN, c(1, 2), "1.4")) {
+    expect_error(
+      topic_table_page_open(list(t1), page_limit = bad),
       class = "topictable_error_page_limit"
     )
   }
@@ -569,7 +588,7 @@ test_that("the page settings of a page wrapper are checked, with errors that say
 test_that("topic_table_page_open, slot, and close emit the page wrapper and validate their inputs", {
   t1 <- topic_table(data.frame(Arm = c("A", "A", "B"), v = 1:3), topic_cols = "Arm", caption = "First table")
   t2 <- topic_table(data.frame(Arm = c("C", "D"), v = 4:5), topic_cols = "Arm", caption = "Second table")
-  out <- topic_table_page_open(list(t1, t2), labels = c("tbl-first", "tbl-second"), page = "auto", limit = 1.25)
+  out <- topic_table_page_open(list(t1, t2), labels = c("tbl-first", "tbl-second"), page_orientation = "auto", page_limit = 1.25)
   open <- which(startsWith(out, "#topictable-page("))
   expect_identical(out[open], "#topictable-page((topictable-page-member-1, topictable-page-member-2,), asked: \"auto\", limit: 1.25)[")
   expect_true(all(c("#let topictable-page-member-1 = {", "#let topictable-page-member-2 = {") %in% out[seq_len(open)]))
@@ -648,10 +667,10 @@ test_that("topic_table_page_open, slot, and close emit the page wrapper and vali
     topic_table_page_open(list(t1, t2), labels = list("tbl-a", "tbl-a")),
     class = "topictable_error_labels"
   )
-  expect_error(topic_table_page_open(list(t1), page = "none"), class = "topictable_error_page")
-  expect_error(topic_table_page_open(list(t1), page = NULL), class = "topictable_error_page")
-  expect_error(topic_table_page_open(list(t1), page = "Landscape"), class = "topictable_error_page")
-  expect_error(topic_table_page_open(list(t1), limit = 0), class = "topictable_error_page_limit")
+  expect_error(topic_table_page_open(list(t1), page_orientation = "none"), class = "topictable_error_page_orientation")
+  expect_error(topic_table_page_open(list(t1), page_orientation = "Landscape"), class = "topictable_error_page_orientation")
+  expect_error(topic_table_page_open(list(t1), page_limit = 0), class = "topictable_error_page_limit")
+  expect_error(topic_table_page_open(list(t1), bogus = 1), class = "topictable_error_options")
   for (bad_idx in list(0, -1, 1.5, NA_real_, Inf, c(1, 2), "1")) {
     expect_error(topic_table_page_slot(bad_idx), class = "topictable_error_slot_index")
   }
@@ -1205,10 +1224,15 @@ test_that("a table longer than a page still breaks, its caption once on its firs
   expect_identical(vapply(marks$pages, count_word, integer(1), word = "(continued)"), c(0L, 0L, 0L))
 })
 
-test_that("resolve_typst_page_limit always uses a dot as the decimal separator regardless of OutDec", {
+test_that("topic_table_page_open always uses a dot as the decimal separator regardless of OutDec", {
   old <- options(OutDec = ",")
   on.exit(options(old), add = TRUE)
-  expect_identical(resolve_typst_page_limit(1.5), "1.5")
+  t1 <- topic_table(data.frame(x = 1:2, y = c("a", "b")))
+  out <- topic_table_page_open(list(t1), page_limit = 1.5)
+  expect_identical(
+    out[startsWith(out, "#topictable-page(")],
+    "#topictable-page((topictable-page-member-1,), asked: \"auto\", limit: 1.5)["
+  )
 })
 
 test_that("the page decision measures body cells inside a table and falls back to whole measurement under row-gutter", {
@@ -1298,4 +1322,24 @@ test_that("topictable-page-overruns compares a heading line against the area wid
   res <- compile_typst_pages(typst_page_document(list(tt, wide), page = page_letter))
   expect_identical(res$decisions$step, c(5L, 5L))
   expect_identical(res$decisions$overruns, c("false", "true"))
+})
+
+test_that("page and figure options keep the session value for NULL and clear or reset it for NA", {
+  old <- options(topictable.options = topictable_options(page_limit = 3, figure_caption_position = "bottom"))
+  on.exit(options(old), add = TRUE)
+  t1 <- topic_table(data.frame(x = 1:2, y = c("a", "b")))
+  kept <- topic_table_page_open(list(t1), page_limit = NULL)
+  cleared <- topic_table_page_open(list(t1), page_limit = NA)
+  expect_identical(
+    kept[startsWith(kept, "#topictable-page(")],
+    "#topictable-page((topictable-page-member-1,), asked: \"auto\", limit: 3)["
+  )
+  expect_identical(
+    cleared[startsWith(cleared, "#topictable-page(")],
+    "#topictable-page((topictable-page-member-1,), asked: \"auto\", limit: auto)["
+  )
+  sticky_bottom <- "#show figure.caption.where(kind: \"quarto-float-tbl\", position: bottom): set block(sticky: true)"
+  sticky_top <- "#show figure.caption.where(kind: \"quarto-float-tbl\", position: top): set block(sticky: true)"
+  expect_identical(unname(typst_figure_rules(figure_caption_position = NULL)[["caption_sticky"]]), sticky_bottom)
+  expect_identical(unname(typst_figure_rules(figure = NA)[["caption_sticky"]]), sticky_top)
 })
