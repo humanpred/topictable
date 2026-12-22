@@ -19,6 +19,7 @@ topic_table(
   topic_labels = NULL,
   topic_layout = NULL,
   topic_continued = NULL,
+  topic_rules = NULL,
   align = NULL,
   widths = NULL,
   header_cols = NULL,
@@ -69,6 +70,15 @@ topic_table(
   single string with visible text for another continuation mark. Empty
   or blank strings are refused.
 
+- topic_rules:
+
+  `NULL` or `FALSE` (the default) for no rules between topic groups, or
+  `TRUE` to draw a horizontal rule (`table.hline()`) above each row
+  after the first that starts a group of a topic column. When the
+  changing topic column is in the heading line, the rule spans the full
+  width above the heading line; when it is shown as a column, the rule
+  starts at that column and runs to the table's right edge.
+
 - align:
 
   `NULL` (numeric data columns right-aligned, everything else left), or
@@ -105,6 +115,16 @@ An object of class `"topic_table"`: a list holding `x` and its resolved
 settings.
 
 ## Details
+
+With `topic_rules = TRUE`, a horizontal rule (`table.hline()`) is also
+drawn above every row after the first that starts a group of a topic
+column, from that topic column to the table's right edge (and across the
+full width, above the heading line, when the group starts in a topic
+column shown in the heading line). An outer topic change therefore draws
+a rule across all inner columns, while an inner topic change draws a
+shorter rule stopping at the edge of the continuing outer topic column.
+The first row has no extra rule because the rule under the column header
+is already above it.
 
 When `topic_cols` is non-empty, the values of those columns are printed
 once for each group of rows that shares them, and again at the top of

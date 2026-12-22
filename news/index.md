@@ -64,3 +64,9 @@
   `topictable_error_topic_continued` errors instead of being treated as
   missing, and `labels` vectors and lists accept any atomic `NA` for no
   label.
+- [`topic_table()`](https://humanpred.github.io/topictable/reference/topic_table.md)
+  gains a `topic_rules` argument (`NULL` or `FALSE` by default): when
+  `TRUE`, a horizontal rule (`table.hline()`) is drawn above every row
+  after the first that starts a topic group, spanning the full width
+  above a heading line or running from the changing topic column to the
+  table’s right edge.

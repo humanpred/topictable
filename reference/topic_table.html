@@ -67,6 +67,7 @@ repeating-header table.</p>
 <span>  topic_labels <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  topic_layout <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  topic_continued <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  topic_rules <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  align <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  widths <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  header_cols <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -119,6 +120,15 @@ for no mark, or a single string with visible text for another
 continuation mark. Empty or blank strings are refused.</p></dd>
 
 
+<dt id="arg-topic-rules">topic_rules<a class="anchor" aria-label="anchor" href="#arg-topic-rules"></a></dt>
+<dd><p><code>NULL</code> or <code>FALSE</code> (the default) for no rules between
+topic groups, or <code>TRUE</code> to draw a horizontal rule (<code>table.hline()</code>)
+above each row after the first that starts a group of a topic column.
+When the changing topic column is in the heading line, the rule spans
+the full width above the heading line; when it is shown as a column,
+the rule starts at that column and runs to the table's right edge.</p></dd>
+
+
 <dt id="arg-align">align<a class="anchor" aria-label="anchor" href="#arg-align"></a></dt>
 <dd><p><code>NULL</code> (numeric data columns right-aligned, everything else
 left), or a character vector of <code>"left"</code>, <code>"right"</code>, or <code>"center"</code> for
@@ -156,7 +166,16 @@ resolved settings.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>When <code>topic_cols</code> is non-empty, the values of those columns are printed
+    <p>With <code>topic_rules = TRUE</code>, a horizontal rule (<code>table.hline()</code>) is also
+drawn above every row after the first that starts a group of a topic
+column, from that topic column to the table's right edge (and across the
+full width, above the heading line, when the group starts in a topic
+column shown in the heading line). An outer topic change therefore draws
+a rule across all inner columns, while an inner topic change draws a
+shorter rule stopping at the edge of the continuing outer topic column.
+The first row has no extra rule because the rule under the column header
+is already above it.</p>
+<p>When <code>topic_cols</code> is non-empty, the values of those columns are printed
 once for each group of rows that shares them, and again at the top of
 each page the group continues onto. The rows of each topic group must be
 contiguous (every distinct combination of the first <code>k</code> topic columns,
