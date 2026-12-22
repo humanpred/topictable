@@ -12,15 +12,23 @@ show_typst <- function(lines) {
   cat("\n```typst\n", paste(lines, collapse = "\n"), "\n```\n", sep = "")
 }
 
+must_grep <- function(pattern, lines) {
+  hits <- grep(pattern, lines, value = TRUE)
+  if (length(hits) == 0L) {
+    stop("no line of the Typst output matches ", pattern, call. = FALSE)
+  }
+  hits
+}
+
 typst_block <- function(lines, start_pattern, end_line) {
   start <- grep(start_pattern, lines)
   if (length(start) == 0L) {
-    return(character(0))
+    stop("no line of the Typst output matches ", start_pattern, call. = FALSE)
   }
   start <- start[[1L]]
   rel_end <- match(end_line, lines[seq.int(start, length(lines))])
   if (is.na(rel_end)) {
-    return(character(0))
+    stop("the block starting at ", start_pattern, " is not closed", call. = FALSE)
   }
   lines[seq.int(start, start + rel_end - 1L)]
 }
@@ -28,34 +36,24 @@ typst_block <- function(lines, start_pattern, end_line) {
 typst_call <- function(tt) {
   lines <- format(tt)
   start <- grep("^#topictable-topic-guard\\(", lines)
-  if (length(start) == 1L) lines[seq.int(start, length(lines))] else lines
+  if (length(start) != 1L) {
+    stop("expected one topic guard call, found ", length(start), call. = FALSE)
+  }
+  lines[seq.int(start, length(lines))]
 }
 
 typst_excerpt <- function(tt, patterns = character(0), include_table = TRUE) {
   lines <- format(tt)
   parts <- list()
   for (pat in patterns) {
-    hits <- trimws(grep(pat, lines, value = TRUE))
-    if (length(hits) > 0L) {
-      parts[[length(parts) + 1L]] <- hits
-    }
+    parts[[length(parts) + 1L]] <- trimws(must_grep(pat, lines))
   }
   if (include_table) {
-    tbl <- typst_block(lines, "^  table\\($", "  )")
-    if (length(tbl) > 0L) {
-      parts[[length(parts) + 1L]] <- sub("^  ", "", tbl)
-    } else {
-      parts[[length(parts) + 1L]] <- lines
-    }
-  }
-  if (length(parts) == 0L) {
-    return(character(0))
+    parts[[length(parts) + 1L]] <- sub("^  ", "", typst_block(lines, "^  table\\($", "  )"))
   }
   out <- parts[[1L]]
-  if (length(parts) > 1L) {
-    for (k in seq.int(2L, length(parts))) {
-      out <- c(out, "// ...", parts[[k]])
-    }
+  for (k in seq_along(parts)[-1L]) {
+    out <- c(out, "// ...", parts[[k]])
   }
   out
 }
@@ -84,7 +82,7 @@ tbl <- topic_table(d, topic_cols = "Subject")
 length(format(tbl))
 ```
 
-The full output of `format(tbl)` includes top-level Typst `#let` helper definitions followed by the table's row data, its `table(...)` builder, and the call that lays out the table. Here are the main parts once; later sections show only the lines that change:
+The full output of `format(tbl)` includes top-level Typst `#let` helper definitions followed by the table's row data, its `table(...)` builder, and the call that lays out the table. Here are the main parts once; later sections show only the lines that change. The `topictable-*` names in these excerpts are internal to the generated source and may change between versions; they are shown only so you can see what an argument or option does:
 
 ```{r}
 #| echo: false
@@ -92,9 +90,9 @@ The full output of `format(tbl)` includes top-level Typst `#let` helper definiti
 lines <- format(tbl)
 show_typst(c(
   "// Helper definitions (omitted) ...",
-  grep("^#let topictable-topic-continued", lines, value = TRUE),
+  must_grep("^#let topictable-topic-continued", lines),
   "// ...",
-  grep("^#let topictable-topic-heads", lines, value = TRUE),
+  must_grep("^#let topictable-topic-heads", lines),
   typst_block(lines, "^#let topictable-topic-rows = \\($", ")"),
   "// ...",
   sub("^  ", "", typst_block(lines, "^  table\\($", "  )")),
@@ -194,15 +192,15 @@ Each layout records which topic columns go in the heading line and which stay as
 form_pat <- "\\[#metadata\\(\\(caption:.*<topictable-topic-form>\\]"
 show_typst(c(
   "// column:",
-  trimws(grep(form_pat, format(tt_col), value = TRUE)),
+  trimws(must_grep(form_pat, format(tt_col))),
   "// header (with topic_labels = TRUE):",
   typst_block(format(tt_hdr), "^#let topictable-topic-pieces = \\($", ")"),
-  trimws(grep(form_pat, format(tt_hdr), value = TRUE)),
+  trimws(must_grep(form_pat, format(tt_hdr))),
   "// mixed:",
-  trimws(grep(form_pat, format(tt_mix), value = TRUE)),
+  trimws(must_grep(form_pat, format(tt_mix))),
   "// auto:",
-  trimws(grep("let form = topictable-topic-fitting", format(tt_auto), value = TRUE)),
-  trimws(grep(form_pat, format(tt_auto), value = TRUE))
+  trimws(must_grep("let form = topictable-topic-fitting", format(tt_auto))),
+  trimws(must_grep(form_pat, format(tt_auto)))
 ))
 ```
 
@@ -210,7 +208,7 @@ show_typst(c(
 
 Give `topic_cols` in outer-to-inner order (such as `c("Treatment", "Subject")`). In `"column"` layout, an outer topic cell spans all of its inner groups, and starting a new outer group always starts a new inner group as well. (If your data frame is already grouped with `dplyr::group_by()`, `topic_table()` takes `topic_cols` from the grouping variables when omitted.)
 
-By default, `topictable` keeps fitting topic groups together across page breaks (`topic_keep_groups = TRUE`), and waits until a page is at least half full before breaking early to keep an outer group whole (`topic_keep_groups_min_fill = 0.5`). Both are topic options (`keep_groups` and `keep_groups_min_fill` inside `topictable_options_topic()`); see [Options: styling topic tables](options.html) (`vignette("options", package = "topictable")`) for details. Adding `topic_rule = TRUE` draws horizontal divider rules between groups (across all inner columns on an outer change, and starting at the inner topic column on an inner change).
+By default, when topic columns are shown as columns, `topictable` keeps fitting topic groups together across page breaks (`topic_keep_groups = TRUE`). It moves a group to the next page only when the current page is already at least half full (`topic_keep_groups_min_fill = 0.5`); for groups further out the threshold rises (0.75 one level out, then 0.875, and so on), so inner groups are kept together more readily than outer ones. Keeping groups together has no effect on topic columns placed in the heading line. Both are topic options (`keep_groups` and `keep_groups_min_fill` inside `topictable_options_topic()`); see [Options: styling topic tables](options.html) (`vignette("options", package = "topictable")`) for details. Adding `topic_rule = TRUE` draws horizontal divider rules between groups (across all inner columns on an outer change, and starting at the inner topic column on an inner change).
 
 ```{r}
 tt_keep <- topic_table(
@@ -256,26 +254,26 @@ tt_cont_none <- topic_table(d, "Subject", topic_continued = NA)
 #| output: asis
 show_typst(c(
   "// default:",
-  grep("^#let topictable-topic-continued", format(tt_cont_default), value = TRUE),
+  must_grep("^#let topictable-topic-continued", format(tt_cont_default)),
   "// custom:",
-  grep("^#let topictable-topic-continued", format(tt_cont_custom), value = TRUE),
+  must_grep("^#let topictable-topic-continued", format(tt_cont_custom)),
   "// none (NA):",
-  grep("^#let topictable-topic-continued", format(tt_cont_none), value = TRUE)
+  must_grep("^#let topictable-topic-continued", format(tt_cont_none))
 ))
 ```
 
 ## Formatting cells
 
-`topic_table()` escapes all non-raw cell text and column names automatically so Typst markup characters (`*`, `_`, `#`, `$`, `//`, leading `-`, `...`, and `1.`) render literally. Do not pre-escape a data frame before passing it to `topic_table()`. Use `typst_escape()` directly when placing literal text into captions or raw markup cells, and `typst_escape_df()` when escaping character and factor columns for hand-built Typst outside `topic_table()`:
+`topic_table()` escapes all non-raw cell text and column names automatically so Typst markup characters (such as `*`, `_`, `#`, `$`, `@`, `<`, `>`, `[`, `]`, `/`, `=`, `-`, `+`, `~`, `'`, `"`, `^`, and `\`) render literally. Do not pre-escape a data frame before passing it to `topic_table()`. Use `typst_escape()` directly when placing literal text into captions or raw markup cells, and `typst_escape_df()` when escaping character and factor columns for hand-built Typst outside `topic_table()`:
 
 ```{r}
 typst_escape(c("a*b_c", "1. item", "http://example.com"))
 typst_escape_df(data.frame(Note = "a*b", Group = factor("g_1"), Value = -1.5))
 ```
 
-Several arguments on `topic_table()` control how data columns and metadata are formatted:
+The `minus_sign` option and several arguments of `topic_table()` control how data columns and metadata are formatted:
 
-- **Minus signs**: numeric columns (`is.numeric()`) use the Unicode minus sign (`\u{2212}`) for negative numbers and exponents by default (`minus_sign = TRUE`), while hyphens in text, factors, dates, and column names stay hyphen-minus (`\-`). Set `minus_sign = FALSE` to disable this.
+- **Minus signs**: numeric columns (`is.numeric()`) use the Unicode minus sign (`\u{2212}`) for negative numbers and exponents by default (`minus_sign = TRUE`), while hyphens in text, factors, dates, and column names stay hyphen-minus (`\-`). Set `minus_sign = FALSE` (in `...` or in `topictable_options()`) to disable this.
 - **`align`**: `"left"`, `"right"`, or `"center"` for the data columns (default: numeric columns right, others left). A named vector may omit columns (omitted columns keep their defaults); an unnamed vector must match the number of data columns.
 - **`widths`**: Typst track sizes (`"auto"`, lengths such as `"3cm"` or `"40%"`, or fractions such as `"2fr"`) for the data columns. Unlike `align`, a named `widths` vector must name every data column once.
 - **`header_cols`**: number of leading data columns that act as row headers, separated from the remaining columns by a vertical rule (`table.vline()`).
@@ -310,7 +308,7 @@ show_typst(c(
   "// ...",
   sub("^  ", "", typst_block(lines_fmt, "^  table\\($", "  )")),
   "// ...",
-  trimws(grep("\\[#metadata\\(\\(caption:.*<topictable-topic-form>\\]", lines_fmt, value = TRUE))
+  trimws(must_grep("\\[#metadata\\(\\(caption:.*<topictable-topic-form>\\]", lines_fmt))
 ))
 ```
 
@@ -345,7 +343,7 @@ show_typst(c(
 ))
 ```
 
-You can also force an orientation or tune the wrapping threshold with `page_orientation` and `page_limit` in `topic_table_page_open()`; see [Options: styling topic tables](options.html) for details.
+You can also force an orientation or tune the wrapping threshold with the `page_orientation` and `page_limit` options, passed to `topic_table_page_open()` in `...` or `options`; see [Options: styling topic tables](options.html) for details.
 
 ## Styling
 
