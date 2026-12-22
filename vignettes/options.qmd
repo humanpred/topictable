@@ -8,41 +8,7 @@ vignette: >
 
 ```{r}
 #| include: false
-show_typst <- function(lines) {
-  cat("\n```typst\n", paste(lines, collapse = "\n"), "\n```\n", sep = "")
-}
-
-typst_excerpt <- function(tt, patterns = character(0), include_table = TRUE) {
-  lines <- format(tt)
-  parts <- list()
-  for (pat in patterns) {
-    hits <- trimws(grep(pat, lines, value = TRUE))
-    if (length(hits) > 0L) {
-      parts[[length(parts) + 1L]] <- hits
-    }
-  }
-  if (include_table) {
-    start <- match("  table(", lines)
-    if (!is.na(start)) {
-      rel_end <- match("  )", lines[seq.int(start, length(lines))])
-      if (!is.na(rel_end)) {
-        parts[[length(parts) + 1L]] <- sub("^  ", "", lines[seq.int(start, start + rel_end - 1L)])
-      }
-    } else {
-      parts[[length(parts) + 1L]] <- lines
-    }
-  }
-  if (length(parts) == 0L) {
-    return(character(0))
-  }
-  out <- parts[[1L]]
-  if (length(parts) > 1L) {
-    for (k in seq.int(2L, length(parts))) {
-      out <- c(out, "// ...", parts[[k]])
-    }
-  }
-  out
-}
+source("typst-excerpts.R")
 ```
 
 ## The default
@@ -218,7 +184,7 @@ tt_sess$options$font$size
 
 ## Topic presentation options
 
-The `topic` group controls where topic columns appear (`topic_layout`: `"column"`, `"header"`, a mixed vector with `"header"` before `"column"`, or `"auto"`), whether heading lines include column names (`topic_labels`, `topic_label_sep`), and how missing or empty topic values display in heading lines (`topic_missing_text`, `topic_blank_text`). Set `topic_continued = NA` to omit the continuation mark (`NULL`, like any option not given, keeps the default `"(continued)"`); `topic_keep_groups = TRUE` keeps fitting groups together across page breaks, with `topic_keep_groups_min_fill` (in `[0, 1]`, default `0.5`) setting the minimum page fill before an outer group breaks early.
+The `topic` group controls where topic columns appear (`topic_layout`: `"column"`, `"header"`, a mixed vector with `"header"` before `"column"`, or `"auto"`), whether heading lines include column names (`topic_labels`, `topic_label_sep`), and how missing or empty topic values display in heading lines (`topic_missing_text`, `topic_blank_text`). Set `topic_continued = NA` to omit the continuation mark (`NULL`, like any option not given, keeps the default `"(continued)"`); `topic_keep_groups = TRUE` keeps fitting groups together across page breaks, with `topic_keep_groups_min_fill` (in `[0, 1]`, default `0.5`) setting how full a page must be before a group moves whole to the next page; the threshold rises for groups further out (0.75 one level out, then 0.875). Keeping groups together applies only to topic columns shown as columns.
 
 ```{r}
 d2 <- data.frame(
@@ -255,7 +221,7 @@ show_typst(c(
     include_table = FALSE
   ),
   "// ... auto layout and group-keeping:",
-  trimws(grep("let form = topictable-topic-fitting|let min-fill =", format(tt_auto), value = TRUE))
+  trimws(must_grep("let form = topictable-topic-fitting|let min-fill =", format(tt_auto)))
 ))
 ```
 
