@@ -1,8 +1,8 @@
 # Compile LaTeX lines with pdflatex as often as the log asks for a rerun, at
 # most `max_runs` times.
 #
-# @returns A list of `pages` (the text of each page), `runs`, `log` and `files`
-#   (the names of the files LaTeX left).
+# @returns A list of `pages` (the text of each page), `runs`, `log`, `aux` and
+#   `files` (the names of the files LaTeX left).
 compile_latex <- function(lines, max_runs = 5L) {
   dir <- tempfile("latex")
   dir.create(dir)
@@ -19,7 +19,7 @@ compile_latex <- function(lines, max_runs = 5L) {
       break
     }
   }
-  list(pages = pdftools::pdf_text("t.pdf"), runs = run, log = log, files = list.files())
+  list(pages = pdftools::pdf_text("t.pdf"), runs = run, log = log, aux = readLines("t.aux"), files = list.files())
 }
 
 # Skip where LaTeX or a package a table needs is missing. The CI job that

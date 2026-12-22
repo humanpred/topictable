@@ -66,7 +66,7 @@ test_that("two groups in a row that read the same stay two groups", {
   out <- latex_lines(x = d, topic_cols = "g")
   expect_identical(
     sub(".*TopicLine ", "", grep("TopicLine", out, value = TRUE)),
-    c("\\Topic[] & 1 \\\\[0pt]", "\\Topic[{}] & 2 \\\\[0pt]", "\\Topic & 3 \\\\[0pt]")
+    c("\\Topic[] & 1 \\\\[0pt]", "\\Topic[\\relax] & 2 \\\\[0pt]", "\\Topic & 3 \\\\[0pt]")
   )
 })
 
@@ -93,7 +93,9 @@ test_that("rules take their width and color", {
   topic <- latex_lines(topic_cols = "Site", topic_rule = list(show = TRUE, width = 2, color = "#0000ff"))
   expect_true("\\setlength{\\arrayrulewidth}{2bp}" %in% topic)
   expect_true("\\arrayrulecolor[HTML]{0000FF}" %in% topic)
-  expect_true("\\arrayrulecolor{black}" %in% topic)
+  expect_identical(topic[match("\\begin{topiclongtable*}", topic) + 1L], "\\arrayrulecolor[HTML]{0000FF}")
+  text <- latex_lines(font_color = "#0000ff")
+  expect_identical(sum(text == "\\multispan{4}{\\color[HTML]{000000}\\leaders\\hrule height 0.4pt\\hfill}\\cr"), 3L)
   expect_identical(sum(topic == "\\multispan{4}{\\leaders\\hrule height 0.4pt\\hfill}\\cr"), 3L)
 })
 
@@ -129,6 +131,21 @@ test_that("widths become paragraph columns", {
   shares <- spec(x = latex_data[2:4], widths = c("1fr", "30pt", "3fr"))
   expect_match(shares, "{\\dimexpr 0.25\\dimexpr\\linewidth-30bp\\relax-2\\tabcolsep\\relax}", fixed = TRUE)
   expect_match(shares, "{\\dimexpr 0.75\\dimexpr\\linewidth-30bp\\relax-2\\tabcolsep\\relax}", fixed = TRUE)
+})
+
+test_that("fractions leave room for vertical rules", {
+  grid <- latex_lines(x = latex_data[3:4], widths = c("1fr", "1fr"), grid = list(show = TRUE, width = 2))
+  expect_match(grid, "0.5\\dimexpr\\linewidth-2bp-2bp-2bp\\relax", fixed = TRUE, all = FALSE)
+  header <- latex_lines(x = latex_data[3:4], widths = c("1fr", "1fr"), header_cols = 1)
+  expect_match(header, "0.5\\dimexpr\\linewidth-0.4pt\\relax", fixed = TRUE, all = FALSE)
+})
+
+test_that("options without effect in LaTeX output are not refused", {
+  expect_identical(
+    latex_lines(topic_cols = "Site", topic_heading_fill = "#ff000080", header_column_rule = list(style = "dashed")),
+    latex_lines(topic_cols = "Site")
+  )
+  expect_latex_refuses("header$column$rule$style", header_cols = 1, header_column_rule = list(style = "dashed"))
 })
 
 test_that("a fraction needs a width for every column", {
@@ -168,4 +185,20 @@ test_that("a knitted LaTeX document gets LaTeX and the package", {
   out <- knitr::knit_print(tbl)
   expect_match(as.character(out), "^```\\{=typst\\}")
   expect_null(attr(out, "knit_meta"))
+})
+
+test_that("an Rnw document gets the LaTeX source without a fence", {
+  dir <- tempfile("rnw")
+  dir.create(dir)
+  on.exit(unlink(dir, recursive = TRUE))
+  input <- file.path(dir, "r.Rnw")
+  writeLines(c(
+    "\\documentclass{article}", "\\begin{document}", "<<echo=FALSE>>=",
+    "topictable::topic_table(data.frame(x = 1))", "@", "\\end{document}"
+  ), input)
+  out <- file.path(dir, "r.tex")
+  knitr::knit(input, output = out, quiet = TRUE, envir = new.env())
+  lines <- readLines(out)
+  expect_false(any(grepl("```", lines, fixed = TRUE)))
+  expect_true("\\begin{longtable}{Fr}" %in% lines)
 })

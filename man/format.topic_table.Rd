@@ -33,7 +33,8 @@ otherwise unused.}
 invisibly.
 \item \code{knit_print()} returns a \code{knitr::asis_output()} object containing the
 fenced raw block: \verb{\{=latex\}} where the document is knitted to LaTeX or
-PDF, \verb{\{=typst\}} otherwise.
+PDF, \verb{\{=typst\}} otherwise. In a \code{.Rnw} document it is the LaTeX source
+without a fence.
 }
 }
 \description{
@@ -47,7 +48,8 @@ As LaTeX, a table is a \code{longtable} whose topic values are merged, and
 repeated with the continuation mark at the top of each page, by the LaTeX
 package \href{https://ctan.org/pkg/topiclongtable}{topiclongtable}. topictable
 includes that package, and a document knitted to LaTeX or PDF gets it by
-itself; see \code{\link[=topic_table_latex_preamble]{topic_table_latex_preamble()}} for other documents. LaTeX has to
+itself; see \code{\link[=topic_table_latex_preamble]{topic_table_latex_preamble()}} for other documents, \code{.Rnw} files
+among them. LaTeX has to
 run up to three times, which Quarto, R Markdown and \code{latexmk} do when they
 need to.
 
@@ -61,6 +63,8 @@ a table is wider than the page. A fraction such as \code{"2fr"} needs a table
 in which every column has a width.
 \item The continuation mark is always shown, and its width counts for the
 column.
+\item A topic value in the middle or at the bottom is placed by the number of
+its rows, not by their height, so it is off where cells beside it wrap.
 \item \code{raw_cols} are LaTeX source rather than Typst markup.
 \item Dashed and dotted rules, font families, transparent colors, \code{gutter},
 \code{header$inset}, \code{header$align$vertical}, every \code{inset} but \code{x}, group rules

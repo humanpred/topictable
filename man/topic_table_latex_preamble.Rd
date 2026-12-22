@@ -20,7 +20,8 @@ them before its \verb{\\begin\{document\}}.
 \details{
 The lines hold the package itself, in a \code{filecontents} environment. LaTeX
 writes it as \code{topiclongtable.sty} next to the document, unless a file of
-that name is there already. The lines also load the packages it needs:
+that name is there already; an older version there is an error that says to
+delete it. The lines also load the packages it needs:
 \code{colortbl}, \code{longtable}, \code{multirow}, \code{xcolor} and \code{zref}, which TeX
 distributions include. LaTeX from October 2019 or later is needed.
 }

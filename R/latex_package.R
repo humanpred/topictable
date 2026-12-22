@@ -9,7 +9,8 @@
 #'
 #' The lines hold the package itself, in a `filecontents` environment. LaTeX
 #' writes it as `topiclongtable.sty` next to the document, unless a file of
-#' that name is there already. The lines also load the packages it needs:
+#' that name is there already; an older version there is an error that says to
+#' delete it. The lines also load the packages it needs:
 #' `colortbl`, `longtable`, `multirow`, `xcolor` and `zref`, which TeX
 #' distributions include. LaTeX from October 2019 or later is needed.
 #'
@@ -44,6 +45,7 @@ topic_table_latex_preamble <- function() {
 # @keywords internal
 .latex_dependencies <- function() {
   sty <- readLines(system.file("tex", "topiclongtable.sty", package = "topictable", mustWork = TRUE))
+  date <- sub(".*\\{([0-9/]{10})\\}.*", "\\1", grep("^\\\\ProvidesExplPackage", sty, value = TRUE))
   list(
     .latex_dependency("xcolor"),
     .latex_dependency("colortbl"),
@@ -52,6 +54,11 @@ topic_table_latex_preamble <- function() {
       sty,
       "\\end{filecontents}",
       "\\usepackage{topiclongtable}",
+      "\\makeatletter",
+      sprintf("\\@ifpackagelater{topiclongtable}{%s}{}{\\PackageError{topictable}{%s}{%s}}", date,
+        "The file topiclongtable.sty next to this document is too old",
+        "Delete that file and compile again; topictable writes its own."),
+      "\\makeatother",
       "\\DeclareTextCommandDefault{\\textquotedbl}{\"}"
     ))
   )

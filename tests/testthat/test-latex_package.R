@@ -5,6 +5,7 @@ test_that("the preamble holds the whole package and loads it after its file", {
   close <- which(preamble == "\\end{filecontents}")
   expect_identical(preamble[(open + 1L):(close - 1L)], sty)
   expect_identical(which(preamble == "\\usepackage{topiclongtable}"), close + 1L)
+  expect_match(preamble[[close + 3L]], "@ifpackagelater{topiclongtable}{2026/12/22}", fixed = TRUE)
   expect_identical(
     preamble[seq_len(open - 1L)],
     c("\\usepackage{xcolor}", "\\usepackage{colortbl}", "\\usepackage{longtable}")

@@ -42,3 +42,21 @@ test_that("styled, plain and empty tables compile, and text shows as it is", {
     expect_length(gregexpr(value, text, fixed = TRUE)[[1L]], 3L)
   }
 })
+
+test_that("a missing and an empty group are two groups in the PDF", {
+  skip_latex_tests()
+  d <- data.frame(g = c(NA, "", "", "x"), v = 1:4)
+  out <- compile_latex(format(topic_table(d, topic_cols = "g"), output = "latex"))
+  expect_identical(grep("TltSetDataRow {TLT1}", out$aux, fixed = TRUE, value = TRUE), "\\TltSetDataRow {TLT1}{{1,2,0,1},{}}")
+})
+
+test_that("a table leaves the document's rule color alone and fits the page", {
+  skip_latex_tests()
+  tbl <- topic_table(data.frame(a = 1, b = 2), widths = c("1fr", "3fr"), grid = list(show = TRUE, color = "#00ff00"))
+  out <- compile_latex(c(
+    "\\makeatletter\\arrayrulecolor{red}\\let\\before\\CT@arc@", format(tbl, output = "latex"),
+    "\\ifx\\before\\CT@arc@\\typeout{COLOR KEPT}\\fi"
+  ))
+  expect_true("COLOR KEPT" %in% out$log)
+  expect_identical(grep("^(!|Overfull)", out$log, value = TRUE, useBytes = TRUE), character(0))
+})

@@ -92,8 +92,12 @@
     "\\multispan{%d}{%s\\leaders\\hrule height %s\\hfill}\\cr",
     n_col,
     if (is.null(style$color)) "" else .latex_color(style$color),
-    if (is.null(style$width)) "0.4pt" else style$width
+    .latex_rule_width(style)
   )
+}
+
+.latex_rule_width <- function(style) {
+  if (is.null(style$width)) "0.4pt" else style$width
 }
 
 .latex_vline <- function(style, inner = FALSE) {
@@ -103,7 +107,7 @@
   sprintf(
     "!{%s\\vrule width %s}",
     if (is.null(style$color)) "" else .latex_color(style$color),
-    if (is.null(style$width)) "0.4pt" else style$width
+    .latex_rule_width(style)
   )
 }
 
@@ -114,9 +118,11 @@
 # @param n_data The number of data columns.
 # @param n_topic The number of topic columns, which have the width of their
 #   content.
+# @param rules The widths of the table's vertical rules, which fractions of
+#   the line width do not include.
 # @returns A character vector, `NA` for a column as wide as its content.
 # @keywords internal
-.latex_widths <- function(widths, n_data, n_topic) {
+.latex_widths <- function(widths, n_data, n_topic, rules = character(0)) {
   if (is.null(widths)) {
     return(rep(NA_character_, n_data))
   }
@@ -142,7 +148,7 @@
     if (sum(parts) == 0) {
       topictable_abort("`widths` cannot be all zero fractions in LaTeX output.", c("latex", "widths"))
     }
-    rest <- paste0("\\dimexpr\\linewidth", paste(sprintf("-%s", out[!share]), collapse = ""), "\\relax")
+    rest <- paste0("\\dimexpr\\linewidth", paste(sprintf("-%s", c(out[!share], rules)), collapse = ""), "\\relax")
     out[share] <- sprintf("%s%s", vapply(parts / sum(parts), .format_number, character(1)), rest)
   }
   out <- sprintf("\\dimexpr %s-2\\tabcolsep\\relax", out)
@@ -167,19 +173,23 @@
 #
 # @param opts A `"topictable_options"` object.
 # @param layout The layout of each topic column.
+# @param header_cols The number of row-header columns.
 # @returns `invisible(NULL)`.
 # @keywords internal
-.check_latex_options <- function(opts, layout) {
+.check_latex_options <- function(opts, layout, header_cols) {
   fonts <- list(
     font = opts$font, `header$font` = opts$header$font,
     `header$column$font` = opts$header$column$font, `topic$column$font` = opts$topic$column$font
   )
   rules <- list(
     `frame$top` = opts$frame$top, `frame$bottom` = opts$frame$bottom, grid = opts$grid,
-    `header$rule` = opts$header$rule, `header$column$rule` = opts$header$column$rule, `topic$rule` = opts$topic$rule
+    `header$rule` = opts$header$rule, `header$column$rule` = if (header_cols > 0L) opts$header$column$rule, `topic$rule` = opts$topic$rule
   )
   insets <- list(inset = opts$inset[setdiff(names(opts$inset), "x")], `header$inset` = opts$header$inset)
-  colors <- .latex_option_colors(opts)
+  # Topic columns are never in a heading line here, so its colors are not used.
+  used <- opts
+  used$topic$heading <- NULL
+  colors <- .latex_option_colors(used)
   bad <- c(
     if (any(layout == "header")) "topic$layout = \"header\"",
     sprintf("%s$face", names(fonts)[!vapply(fonts, function(font) is.null(font$face), logical(1))]),
@@ -258,7 +268,7 @@
 # The topic columns' cells: `\Topic[value]` where a group starts and `\Topic`
 # where it goes on. `\Topic` compares a value with the one above it, so where
 # two groups in a row read the same (a missing and an empty value), the second
-# one is told apart by an empty group.
+# one is told apart by a `\relax`, which shows nothing.
 #
 # @param x The table's data frame.
 # @param topic_cols The topic columns, outer to inner.
@@ -277,7 +287,7 @@
     for (k in seq_along(value)[-1L]) {
       marked <- !marked && identical(text[starts[[k]]], text[starts[[k - 1L]]])
       if (marked) {
-        value[[k]] <- paste0(value[[k]], "{}")
+        value[[k]] <- paste0(value[[k]], "\\relax")
       }
     }
     out[starts, lvl] <- sprintf("\\Topic[%s]", value)
@@ -305,8 +315,8 @@
   out
 }
 
-# The settings of the topiclongtable package. They are global in LaTeX, so
-# every table writes all of them.
+# The settings of the topiclongtable package. Every table writes all of them,
+# so that a setting of the document does not change it.
 .latex_setup <- function(opts) {
   continued <- if (!is.null(opts$topic$continued)) {
     .latex_style(
@@ -336,7 +346,11 @@
   opts <- tt$options
   topic_cols <- tt$topic_cols
   layout <- .resolve_topic_layout_for_cols(opts$topic$layout, topic_cols)
-  .check_latex_options(opts, layout)
+  .check_latex_options(opts, layout, tt$header_cols)
+  # LaTeX draws a rule without a color in the color of the text.
+  if (is.null(opts$rule$color) && !is.null(opts$font$color)) {
+    opts$rule$color <- topictable_color("black")
+  }
   data_cols <- setdiff(names(x), topic_cols)
   n_topic <- length(topic_cols)
   n_data <- length(data_cols)
@@ -348,7 +362,16 @@
   inner_style <- .latex_rule_style(inner, opts$rule)
   styled <- !is.null(inner) && length(unlist(inner_style)) > 0L
 
-  widths <- c(rep(NA_character_, n_topic), .latex_widths(tt$widths, n_data, n_topic))
+  # The vertical rule before the first column and after each column.
+  bars <- rep(if (grid) .latex_vline(inner_style) else "", n_col + 1L)
+  bar_widths <- rep(if (grid) .latex_rule_width(inner_style) else NA_character_, n_col + 1L)
+  if (header_cols > 0L && isTRUE(opts$header$column$rule$show)) {
+    header_style <- .latex_rule_style(opts$header$column$rule, opts$rule)
+    bars[[n_topic + header_cols + 1L]] <- .latex_vline(header_style, inner = styled)
+    bar_widths[[n_topic + header_cols + 1L]] <- .latex_rule_width(header_style)
+  }
+
+  widths <- c(rep(NA_character_, n_topic), .latex_widths(tt$widths, n_data, n_topic, bar_widths[!is.na(bar_widths)]))
   topic_h <- opts$topic$column$align$horizontal
   aligns <- c(rep(if (is.null(topic_h)) "left" else topic_h, n_topic), tt$align)
   is_header_col <- seq_len(n_col) %in% (n_topic + seq_len(header_cols))
@@ -366,15 +389,6 @@
       .latex_column_type(opts$header$align$horizontal, widths[[j]], vertical)
     }
   }
-  # The vertical rule before the first column and after each column.
-  bars <- rep(if (grid) .latex_vline(inner_style) else "", n_col + 1L)
-  if (header_cols > 0L && isTRUE(opts$header$column$rule$show)) {
-    bars[[n_topic + header_cols + 1L]] <- .latex_vline(
-      .latex_rule_style(opts$header$column$rule, opts$rule),
-      inner = styled
-    )
-  }
-
   heads <- .latex_style(latex_escape(c(topic_cols, data_cols)), .latex_font(opts$header$font))
   head_fill <- if (is.null(opts$header$fill$color)) opts$fill$color else opts$header$fill$color
   heads <- paste0(.latex_cell_fill(head_fill), heads)
@@ -397,10 +411,10 @@
     "\\begingroup",
     if (!is.null(opts$inset$x)) sprintf("\\setlength{\\tabcolsep}{%s}", .latex_length(opts$inset$x)),
     if (styled && !is.null(inner_style$width)) sprintf("\\setlength{\\arrayrulewidth}{%s}", inner_style$width),
-    if (styled && !is.null(inner_style$color)) sprintf("\\arrayrulecolor[HTML]{%s}", .latex_hex(inner_style$color)),
     if (nzchar(.latex_font(opts$font))) .latex_font(opts$font),
     .latex_setup(opts),
     "\\begin{topiclongtable*}",
+    if (styled && !is.null(inner_style$color)) sprintf("\\arrayrulecolor[HTML]{%s}", .latex_hex(inner_style$color)),
     sprintf("\\begin{longtable}{%s%s}", bars[[1L]], paste0(
       c("F", rep("T", n_col - 1L)), types, bars[-1L],
       collapse = ""
@@ -414,7 +428,6 @@
     .latex_rows(tt, data_cols, topic_cols),
     "\\end{longtable}",
     "\\end{topiclongtable*}",
-    if (styled && !is.null(inner_style$color)) "\\arrayrulecolor{black}",
     "\\endgroup"
   )
 }

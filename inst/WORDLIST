@@ -4,6 +4,7 @@ callout
 CMD
 crossref
 crossreferenceable
+CTAN
 divs
 knitr
 LaTeX's
@@ -13,8 +14,10 @@ Pandoc
 pre
 Quarto
 Quarto's
+Rnw
 S001
 shorthands
+tex
 th
 tibbles
 topiclongtable

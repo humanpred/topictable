@@ -2846,7 +2846,8 @@ topic_table.default <- function(x, ...) {
 #' repeated with the continuation mark at the top of each page, by the LaTeX
 #' package [topiclongtable](https://ctan.org/pkg/topiclongtable). topictable
 #' includes that package, and a document knitted to LaTeX or PDF gets it by
-#' itself; see [topic_table_latex_preamble()] for other documents. LaTeX has to
+#' itself; see [topic_table_latex_preamble()] for other documents, `.Rnw` files
+#' among them. LaTeX has to
 #' run up to three times, which Quarto, R Markdown and `latexmk` do when they
 #' need to.
 #'
@@ -2860,6 +2861,8 @@ topic_table.default <- function(x, ...) {
 #'   in which every column has a width.
 #' * The continuation mark is always shown, and its width counts for the
 #'   column.
+#' * A topic value in the middle or at the bottom is placed by the number of
+#'   its rows, not by their height, so it is off where cells beside it wrap.
 #' * `raw_cols` are LaTeX source rather than Typst markup.
 #' * Dashed and dotted rules, font families, transparent colors, `gutter`,
 #'   `header$inset`, `header$align$vertical`, every `inset` but `x`, group rules
@@ -2880,7 +2883,8 @@ topic_table.default <- function(x, ...) {
 #'   invisibly.
 #' * `knit_print()` returns a `knitr::asis_output()` object containing the
 #'   fenced raw block: `{=latex}` where the document is knitted to LaTeX or
-#'   PDF, `{=typst}` otherwise.
+#'   PDF, `{=typst}` otherwise. In a `.Rnw` document it is the LaTeX source
+#'   without a fence.
 #' @examples
 #' tbl <- topic_table(data.frame(x = 1:2, y = c("a", "b")))
 #' format(tbl)
@@ -2915,8 +2919,13 @@ print.topic_table <- function(x, ...) {
 knit_print.topic_table <- function(x, ...) {
   latex <- knitr::is_latex_output()
   output <- if (latex) "latex" else "typst"
+  lines <- format(x, output = output)
+  # A raw block is Pandoc's syntax, which a LaTeX (Rnw) document has not.
+  if (!latex || !is.null(knitr::pandoc_to())) {
+    lines <- c(sprintf("```{=%s}", output), lines, "```")
+  }
   knitr::asis_output(
-    paste(c(sprintf("```{=%s}", output), format(x, output = output), "```"), collapse = "\n"),
+    paste(lines, collapse = "\n"),
     meta = if (latex) .latex_dependencies()
   )
 }
