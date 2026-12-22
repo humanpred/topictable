@@ -45,9 +45,14 @@ jobs:
           r-version: ${{ matrix.config.r }}
           http-user-agent: ${{ matrix.config.http-user-agent }}
 
+      # On Windows the R process that Quarto starts to build a vignette does
+      # not see the library where R CMD build installed the package, so
+      # library(topictable) fails (https://github.com/r-lib/rcmdcheck/issues/236).
+      # The cause is in callr; this fork branch carries the fix until a callr
+      # release includes it, after which it returns to the CRAN callr.
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::rcmdcheck
+          extra-packages: any::rcmdcheck, github::billdenney/callr@rcmd-restore-env
           needs: check
 
       - uses: r-lib/actions/check-r-package@v2

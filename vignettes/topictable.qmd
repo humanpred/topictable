@@ -1,0 +1,314 @@
+---
+title: "Getting started with topictable"
+vignette: >
+  %\VignetteIndexEntry{Getting started with topictable}
+  %\VignetteEngine{quarto::html}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r}
+#| include: false
+source("typst-excerpts.R")
+```
+
+## What topictable does
+
+In a long listing grouped by subject, visit, or treatment, a single group often spans several pages. When a reader turns to page 5, repeating only the column headers is not enough to tell whose rows they are looking at. `topictable` formats a data frame as raw Typst `#table(...)` source with repeating column headers and repeating *topic columns*: each group's label is printed once when the group starts and repeated automatically at the top of every page the group continues onto.
+
+The generated output is plain Typst source, ready for Quarto documents using `format: typst` or for any standalone Typst document.
+
+## A first table
+
+Pass a data frame and the name of one or more grouping columns via `topic_cols` to `topic_table()` (omitting `topic_cols` produces an ordinary repeating-header `#table(...)` with no topic helpers). `format()` returns the Typst source as a character vector of lines, `as.character()` joins them into a single string, and `print()` writes them directly via `cat(format(tbl), sep = "\n")`.
+
+```{r}
+library(topictable)
+
+d <- data.frame(
+  Subject = c("S01", "S01", "S01", "S02", "S02", "S02"),
+  Time = c(0, 1, 2, 0, 1, 2),
+  Concentration = c(0.0, 12.4, 8.1, 0.0, 15.2, 9.7)
+)
+
+tbl <- topic_table(d, topic_cols = "Subject")
+length(format(tbl))
+```
+
+The full output of `format(tbl)` includes top-level Typst `#let` helper definitions followed by the table's row data, its `table(...)` builder, and the call that lays out the table. Here are the main parts once; later sections show only the lines that change. The `topictable-*` names in these excerpts are internal to the generated source and may change between versions; they are shown only so you can see what an argument or option does:
+
+```{r}
+#| echo: false
+#| output: asis
+lines <- format(tbl)
+show_typst(c(
+  "// Helper definitions (omitted) ...",
+  must_grep("^#let topictable-topic-continued", lines),
+  "// ...",
+  must_grep("^#let topictable-topic-heads", lines),
+  typst_block(lines, "^#let topictable-topic-rows = \\($", ")"),
+  "// ...",
+  sub("^  ", "", typst_block(lines, "^  table\\($", "  )")),
+  "// ...",
+  typst_call(tbl)
+))
+```
+
+## Using topictable in Quarto
+
+In a Quarto document targeting `format: typst`, emit `typst_figure_rules()` once at the top level before your tables. Its two Typst `#show` rules make Quarto table figures breakable across pages (Typst figures do not break by default) and keep top captions attached to the table's first rows:
+
+```{r}
+rules <- typst_figure_rules()
+```
+
+```{r}
+#| echo: false
+#| output: asis
+show_typst(unname(rules))
+```
+
+Place those rules in their own `{=typst}` block *before* any `::: {#tbl-...}` div, not inside one. Then put each `topic_table()` call inside a `::: {#tbl-...}` div for a cross-referenced caption (referenced as `@tbl-conc` in text). Because `topic_table` objects have a `knitr::knit_print()` method that emits a fenced `{=typst}` block via `knitr::asis_output()`, the table chunk itself does not need `output: asis` (or `results='asis'`):
+
+```{r}
+#| echo: false
+#| output: asis
+qmd_example <- c(
+  "````markdown",
+  "---",
+  'title: "Subject Listings"',
+  "format: typst",
+  "---",
+  "",
+  "```{r}",
+  "#| echo: false",
+  "#| output: asis",
+  "library(topictable)",
+  'cat("```{=typst}\\n", paste(unname(typst_figure_rules()), collapse = "\\n"), "\\n```\\n\\n", sep = "")',
+  "```",
+  "",
+  "::: {#tbl-conc}",
+  "",
+  "```{r}",
+  "#| echo: false",
+  "d <- data.frame(",
+  '  Subject = rep(c("S01", "S02"), each = 3),',
+  "  Time = rep(c(0, 1, 2), 2),",
+  "  Concentration = c(0.0, 12.4, 8.1, 0.0, 15.2, 9.7)",
+  ")",
+  'topic_table(d, topic_cols = "Subject", caption = "Concentrations by subject")',
+  "```",
+  "",
+  "Concentrations by subject",
+  "",
+  ":::",
+  "````"
+)
+cat("\n", paste(qmd_example, collapse = "\n"), "\n", sep = "")
+```
+
+## Topic layouts
+
+The `topic_layout` option controls where topic columns are placed. There are four choices:
+
+- `"column"` (default): keeps every topic column at the left of the table with cells spanning their group's rows, splitting at page breaks. Pick this when topic values are short and the table fits comfortably in the available width.
+- `"header"`: places all topic columns into a full-width repeating heading line (`table.header(level: 2, ...)`) above each group's rows, taking no column width of its own. Pick this for wide tables or long topic labels (requires at least one non-topic column). Set `topic_labels = TRUE` to prefix each value with its column name.
+- Mixed: a character vector with `"header"` for the outermost topic columns and `"column"` for inner ones (either in order or named by column; `"header"` must come before `"column"`). Pick this when a multi-level table is too wide to keep every topic column on the left.
+- `"auto"`: lets Typst pick at compile time, starting from all topic columns as columns and moving outer columns into the heading line one by one until the table fits without any topic column becoming narrower than its longest word or any topic value exceeding page height.
+
+```{r}
+d_nested <- data.frame(
+  Treatment = c("Placebo", "Placebo", "Placebo", "Placebo", "Active", "Active"),
+  Subject = c("S01", "S01", "S02", "S02", "S03", "S03"),
+  Visit = c("Day 1", "Day 2", "Day 1", "Day 2", "Day 1", "Day 2"),
+  Concentration = c(0.0, 4.2, 0.0, 3.8, 0.0, 14.5)
+)
+
+tt_col <- topic_table(d_nested, c("Treatment", "Subject"), topic_layout = "column")
+tt_hdr <- topic_table(
+  d_nested, c("Treatment", "Subject"),
+  topic_layout = "header",
+  topic_labels = TRUE
+)
+tt_mix <- topic_table(
+  d_nested, c("Treatment", "Subject"),
+  topic_layout = c(Treatment = "header", Subject = "column")
+)
+tt_auto <- topic_table(d_nested, c("Treatment", "Subject"), topic_layout = "auto")
+```
+
+Each layout records which topic columns go in the heading line and which stay as columns (with `"auto"` calling `topictable-topic-fitting(size.width)` to choose `form` at compile time):
+
+```{r}
+#| echo: false
+#| output: asis
+form_pat <- "\\[#metadata\\(\\(caption:.*<topictable-topic-form>\\]"
+show_typst(c(
+  "// column:",
+  trimws(must_grep(form_pat, format(tt_col))),
+  "// header (with topic_labels = TRUE):",
+  typst_block(format(tt_hdr), "^#let topictable-topic-pieces = \\($", ")"),
+  trimws(must_grep(form_pat, format(tt_hdr))),
+  "// mixed:",
+  trimws(must_grep(form_pat, format(tt_mix))),
+  "// auto:",
+  trimws(must_grep("let form = topictable-topic-fitting", format(tt_auto))),
+  trimws(must_grep(form_pat, format(tt_auto)))
+))
+```
+
+## Several topic columns
+
+Give `topic_cols` in outer-to-inner order (such as `c("Treatment", "Subject")`). In `"column"` layout, an outer topic cell spans all of its inner groups, and starting a new outer group always starts a new inner group as well. (If your data frame is already grouped with `dplyr::group_by()`, `topic_table()` takes `topic_cols` from the grouping variables when omitted.)
+
+By default, when topic columns are shown as columns, `topictable` keeps fitting topic groups together across page breaks (`topic_keep_groups = TRUE`). It moves a group to the next page only when the current page is already at least half full (`topic_keep_groups_min_fill = 0.5`); for groups further out the threshold rises (0.75 one level out, then 0.875, and so on), so inner groups are kept together more readily than outer ones. Keeping groups together has no effect on topic columns placed in the heading line. Both are topic options (`keep_groups` and `keep_groups_min_fill` inside `topictable_options_topic()`); see [Options: styling topic tables](options.html) (`vignette("options", package = "topictable")`) for details. Adding `topic_rule = TRUE` draws horizontal divider rules between groups (across all inner columns on an outer change, and starting at the inner topic column on an inner change).
+
+```{r}
+tt_keep <- topic_table(
+  d_nested,
+  c("Treatment", "Subject"),
+  topic_keep_groups_min_fill = 0.75,
+  topic_rule = TRUE
+)
+```
+
+```{r}
+#| echo: false
+#| output: asis
+show_typst(typst_excerpt(
+  tt_keep,
+  patterns = c("let min-fill =", "table\\.hline\\(y:"),
+  include_table = FALSE
+))
+```
+
+The rows of every topic group must be **contiguous** (one unbroken run per combination of outer-to-inner topic values). Groups may appear in any order — they do not need to be alphabetical — so sorting or ordering the data frame by the topic columns before calling `topic_table()` is the simplest way to ensure contiguity. If a group's rows are split across separate runs, `topic_table()` raises an error naming the split group:
+
+```{r}
+d_split <- d_nested[c(1, 5, 2, 3, 4, 6), ]
+tryCatch(
+  topic_table(d_split, c("Treatment", "Subject")),
+  error = function(e) conditionMessage(e)
+)
+```
+
+## Continuation marks
+
+When a topic group continues onto a new page, its repeated label is followed by `"(continued)"` by default — only where the mark fits without adding lines or changing row heights. Pass a single non-blank string to `topic_continued` to change the mark, or `NA` to omit it completely (use `NA`, never `NULL` or `""`, for no mark: `""` is refused, and `NULL` keeps the default).
+
+```{r}
+tt_cont_default <- topic_table(d, "Subject")
+tt_cont_custom <- topic_table(d, "Subject", topic_continued = "(cont.)")
+tt_cont_none <- topic_table(d, "Subject", topic_continued = NA)
+```
+
+```{r}
+#| echo: false
+#| output: asis
+show_typst(c(
+  "// default:",
+  must_grep("^#let topictable-topic-continued", format(tt_cont_default)),
+  "// custom:",
+  must_grep("^#let topictable-topic-continued", format(tt_cont_custom)),
+  "// none (NA):",
+  must_grep("^#let topictable-topic-continued", format(tt_cont_none))
+))
+```
+
+## Formatting cells
+
+`topic_table()` escapes all non-raw cell text and column names automatically so Typst markup characters (such as `*`, `_`, `#`, `$`, `@`, `<`, `>`, `[`, `]`, `/`, `=`, `-`, `+`, `~`, `'`, `"`, `^`, and `\`) render literally. Do not pre-escape a data frame before passing it to `topic_table()`. Use `typst_escape()` directly when placing literal text into captions or raw markup cells, and `typst_escape_df()` when escaping character and factor columns for hand-built Typst outside `topic_table()`:
+
+```{r}
+typst_escape(c("a*b_c", "1. item", "http://example.com"))
+typst_escape_df(data.frame(Note = "a*b", Group = factor("g_1"), Value = -1.5))
+```
+
+The `minus_sign` option and several arguments of `topic_table()` control how data columns and metadata are formatted:
+
+- **Minus signs**: numeric columns (`is.numeric()`) use the Unicode minus sign (`\u{2212}`) for negative numbers and exponents by default (`minus_sign = TRUE`), while hyphens in text, factors, dates, and column names stay hyphen-minus (`\-`). Set `minus_sign = FALSE` (in `...` or in `topictable_options()`) to disable this.
+- **`align`**: `"left"`, `"right"`, or `"center"` for the data columns (default: numeric columns right, others left). A named vector may omit columns (omitted columns keep their defaults); an unnamed vector must match the number of data columns.
+- **`widths`**: Typst track sizes (`"auto"`, lengths such as `"3cm"` or `"40%"`, or fractions such as `"2fr"`) for the data columns. Unlike `align`, a named `widths` vector must name every data column once.
+- **`header_cols`**: number of leading data columns that act as row headers, separated from the remaining columns by a vertical rule (`table.vline()`).
+- **`raw_cols`**: names of data columns whose cells already contain Typst markup and are emitted verbatim without escaping.
+- **`caption`**: a single string (or `NA` for none) that names the table in Typst compile errors and metadata; it is not printed inside `#table(...)` because Quarto's table div supplies the visible caption.
+
+```{r}
+d_fmt <- data.frame(
+  Subject = c("S01", "S01", "S02", "S02"),
+  Metric = c("C_max", "Change*", "C_max", "Change*"),
+  Value = c(12.4, -1.5, 15.2, -0.8),
+  Formula = c("$C_0$", "$Delta C$", "$C_0$", "$Delta C$")
+)
+
+tt_fmt <- topic_table(
+  d_fmt,
+  topic_cols = "Subject",
+  caption = "Summary metrics by subject",
+  align = c(Metric = "center"),
+  widths = c(Metric = "3cm", Value = "auto", Formula = "3cm"),
+  header_cols = 1,
+  raw_cols = "Formula"
+)
+```
+
+```{r}
+#| echo: false
+#| output: asis
+lines_fmt <- format(tt_fmt)
+show_typst(c(
+  typst_block(lines_fmt, "^#let topictable-topic-rows = \\($", ")"),
+  "// ...",
+  sub("^  ", "", typst_block(lines_fmt, "^  table\\($", "  )")),
+  "// ...",
+  trimws(must_grep("\\[#metadata\\(\\(caption:.*<topictable-topic-form>\\]", lines_fmt))
+))
+```
+
+## Choosing page orientation for a family of tables
+
+When a document contains several related tables (such as one listing per study), wrapping them with `topic_table_page_open()`, `topic_table_page_slot()`, and `topic_table_page_close()` lets Typst measure all of them together and pick one page orientation (portrait or landscape) and, with `topic_layout = "auto"`, one shared topic layout across the whole family. Pass `labels` to record table labels (using `NA` for any unlabeled table), and place the open and close calls at the top level of the Typst document — not inside a Quarto div, callout, or list — with each table's figure div surrounding its slot.
+
+```{r}
+t1 <- topic_table(d, topic_cols = "Subject", caption = "Study A", topic_layout = "auto")
+t2 <- topic_table(d, topic_cols = "Subject", caption = "Study B", topic_layout = "auto")
+
+page_open <- topic_table_page_open(
+  list(t1, t2),
+  labels = c("tbl-study-a", "tbl-study-b")
+)
+slot_1 <- topic_table_page_slot(1)
+slot_2 <- topic_table_page_slot(2)
+page_close <- topic_table_page_close()
+```
+
+`topic_table_page_open()` writes the wrapper definitions and each table's member dictionary, ending with the `#topictable-page(...)[` call; each slot emits a `#metadata(...)<topictable-page-slot>` placeholder, and `topic_table_page_close()` closes the block with `]`:
+
+```{r}
+#| echo: false
+#| output: asis
+show_typst(c(
+  "// ... page wrapper and member definitions ...",
+  page_open[length(page_open)],
+  slot_1,
+  slot_2,
+  page_close
+))
+```
+
+You can also force an orientation or tune the wrapping threshold with the `page_orientation` and `page_limit` options, passed to `topic_table_page_open()` in `...` or `options`; see [Options: styling topic tables](options.html) for details.
+
+## Styling
+
+Visual options — fonts, colors, fills, row striping, rules, padding, and session-wide themes — can be passed directly in `...` or bundled into a reusable `topictable_options()` object:
+
+```{r}
+tt_styled <- topic_table(d, "Subject", header_fill = "grey90", topic_rule = TRUE)
+```
+
+```{r}
+#| echo: false
+#| output: asis
+show_typst(typst_excerpt(tt_styled, patterns = "table\\.hline\\(y:"))
+```
+
+For the full options system — option groups, colors, `topictable_options()`, `update()`, and `options(topictable.options = ...)` — see [Options: styling topic tables](options.html) (`vignette("options", package = "topictable")`).
