@@ -113,9 +113,9 @@ from where anything was laid out:
   5.  The last resort: the flipped page where there is one, with every
       topic column that can be in the heading line in it, and nothing
       refused: a column or a heading line too narrow for its words lets
-      them run over, and a topic column that has to stay a column (a
-      table whose every column is a topic column) shows its value in
-      every row.
+      them run over, and a topic column that has to stay a column is
+      written with plain spanning cells and no checks or page-break
+      repeats.
 
 - `"portrait"` or `"landscape"`: the tables are on a page of that
   orientation (the home page or the flipped page, whichever it is, where
@@ -188,12 +188,12 @@ A PDF/UA-1 document with turned pages compiles under Typst 0.14.2 and
 t1 <- topic_table(data.frame(x = 1:2, y = c("a", "b")), caption = "First")
 t2 <- topic_table(data.frame(x = 3:4, y = c("c", "d")), caption = "Second")
 head(topic_table_page_open(list(t1, t2), labels = c("tbl-1", "tbl-2")))
-#> [1] "#let topictable-page-side(margin, name, width, height) = {"                                                
-#> [2] "  if type(margin) == dictionary {"                                                                         
-#> [3] "    let other = if name == \"left\" { \"inside\" } else if name == \"right\" { \"outside\" } else { none }"
-#> [4] "    margin = margin.at(name, default: if other == none { auto } else { margin.at(other, default: auto) })" 
-#> [5] "  }"                                                                                                       
-#> [6] "  if margin == auto {"                                                                                     
+#> [1] "#let topictable-page-side(margin, name, width, height) = {"                                                       
+#> [2] "  if type(margin) == dictionary {"                                                                                
+#> [3] "    let axis = if name in (\"left\", \"right\") { \"x\" } else { \"y\" }"                                         
+#> [4] "    let other = if name == \"left\" { \"inside\" } else if name == \"right\" { \"outside\" } else { none }"       
+#> [5] "    let fallback = margin.at(axis, default: margin.at(\"rest\", default: auto))"                                  
+#> [6] "    margin = margin.at(name, default: if other == none { fallback } else { margin.at(other, default: fallback) })"
 topic_table_page_slot(1)
 #> [1] "#metadata(0)<topictable-page-slot>"
 topic_table_page_close()

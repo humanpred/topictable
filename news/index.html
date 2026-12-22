@@ -53,6 +53,11 @@
 <code><a href="../reference/topic_table.html">topic_table()</a></code> and <code><a href="../reference/topic_table_page_open.html">topic_table_page_open()</a></code> now treat only <code>NULL</code> and <code>NA</code> as “none” for <code>caption</code>, <code>labels</code>, and <code>topic_continued</code> (<code>NA</code> for no mark, <code>NULL</code> for the default <code>"(continued)"</code>): empty or blank strings are refused with <code>topictable_error_caption</code>, <code>topictable_error_labels</code>, and <code>topictable_error_topic_continued</code> errors instead of being treated as missing, and <code>labels</code> vectors and lists accept any atomic <code>NA</code> for no label.</li>
 <li>
 <code><a href="../reference/topic_table.html">topic_table()</a></code> gains a <code>topic_rules</code> argument (<code>NULL</code> or <code>FALSE</code> by default): when <code>TRUE</code>, a horizontal rule (<code>table.hline()</code>) is drawn above every row after the first that starts a topic group, spanning the full width above a heading line or running from the changing topic column to the table’s right edge.</li>
+<li>
+<code><a href="../reference/topic_table.html">topic_table()</a></code> now emits topic column values as spanning cells (<code>table.cell(rowspan: n, ...)</code>) across each group’s rows, keeping groups that fit on one page together (<code>breakable: false</code>, prioritizing inner groups over outer groups that exceed a page) and splitting spans that exceed a page at page (or page column) breaks so their values repeat with the continuation mark at the top of the next page.</li>
+<li>Placing a topic table inside a cell of another topic table is now refused at Typst compile time (<code>"topictable: a topic table cannot be placed inside a cell of another topic table"</code>); a plain Typst table inside a topic table’s cell and a topic table inside a plain table’s cell remain supported.</li>
+<li>
+<code><a href="../reference/topic_table.html">topic_table()</a></code> now claims room for continuation marks exactly when the claimed table fits the width it is laid out in (<code>&lt;= size.width</code>, with no slack), so a table in a captioned figure keeps its marks and a table that fills its place exactly now has marks.</li>
 </ul></div>
   </main></div>
 
