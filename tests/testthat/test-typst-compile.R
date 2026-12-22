@@ -1548,3 +1548,77 @@ test_that("a blank topic value of a no-break or zero-width space shows no lone c
     expect_false("(continued)" %in% word_places(pages)$text)
   }
 })
+
+test_that("topic_rules compiles and places horizontal rules at each topic group change", {
+  skip_typst_compile_tests()
+  d <- data.frame(
+    part = rep(c("P1", "P2"), times = c(6, 4)),
+    subject = rep(c("S1", "S2", "S1", "S2"), times = c(3, 3, 2, 2)),
+    time = sprintf("t%d", sequence(c(3, 3, 2, 2))),
+    id = sprintf("r%02d", 1:10)
+  )
+  pages_col <- compile_typst_table(
+    d, c("part", "subject"),
+    page = seven_row_page, topic_layout = "column", topic_rules = TRUE
+  )
+  expect_identical(
+    sum(expect_topic_lines(pages_col, d, c("part", "subject"), continued = "(continued)")),
+    10L
+  )
+  expect_gte(length(pages_col), 2L)
+
+  pages_mix <- compile_typst_table(
+    d, c("part", "subject"),
+    page = seven_row_page, topic_layout = c("header", "column"), topic_rules = TRUE
+  )
+  expect_identical(
+    sum(expect_topic_lines(pages_mix, d, c("part", "subject"), continued = "(continued)", heading = 1L)),
+    10L
+  )
+  expect_gte(length(pages_mix), 2L)
+
+  pages_auto <- compile_typst_table(
+    d, c("part", "subject"),
+    page = seven_row_page, topic_layout = "auto", topic_rules = TRUE
+  )
+  expect_identical(
+    sum(expect_topic_lines(pages_auto, d, c("part", "subject"), continued = "(continued)")),
+    10L
+  )
+
+  # Pin the count, start columns, and placement before level-2 headers of the
+  # top-level table.hline() children produced by topictable-topic-table()
+  # (3 group changes after row 1 plus the closing table.hline() = 4 when on;
+  # 1 closing rule when off).
+  cases <- list(
+    list(layout = "column", form = 0L, rules = FALSE, count = "1", starts = "0", before = "0"),
+    list(layout = "column", form = 0L, rules = TRUE, count = "4", starts = "1,0,1,0", before = "0"),
+    list(layout = c("header", "column"), form = 1L, rules = FALSE, count = "1", starts = "0", before = "0"),
+    list(layout = c("header", "column"), form = 1L, rules = TRUE, count = "4", starts = "0,0,0,0", before = "1")
+  )
+  for (cs in cases) {
+    doc <- c(
+      "#set page(width: 14cm, height: 8cm, margin: 0.8cm)",
+      "#set text(size: 9pt)",
+      typst_table_source(d, c("part", "subject"), topic_layout = cs$layout, topic_rules = cs$rules),
+      "#pagebreak()",
+      "#{",
+      sprintf(
+        "  let whole = topictable-topic-table(%d, topictable-topic-plain, topictable-topic-plain, topictable-topic-plain, topictable-topic-plain)",
+        cs$form
+      ),
+      "  let rules = whole.children.filter(c => c.func() == table.hline)",
+      "  let starts = rules.map(c => str(c.at(\"start\", default: 0))).join(\",\")",
+      "  let n = whole.children.len()",
+      "  let before = range(n - 1).filter(i => whole.children.at(i).func() == table.hline and whole.children.at(i + 1).func() == table.header).len()",
+      "  [RULES=#rules.len() STARTS=#starts BEFORE=#before]",
+      "}"
+    )
+    compiled <- compile_typst(doc)
+    expect_silent_typst_compile(compiled)
+    said <- compiled$pages[[length(compiled$pages)]]$text
+    expect_true(paste0("RULES=", cs$count) %in% said)
+    expect_true(paste0("STARTS=", cs$starts) %in% said)
+    expect_true(paste0("BEFORE=", cs$before) %in% said)
+  }
+})

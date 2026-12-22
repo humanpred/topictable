@@ -270,6 +270,85 @@ test_that("the function that builds a table in a form is written with the table'
   )
 })
 
+test_that("the builder emits horizontal rules between topic groups only when topic_rules is TRUE", {
+  without <- .typst_topic_builder(
+    2L, "(3cm, auto, 2fr,)", c("left", "center", "right"), 1L, c("[*Parameter*]", "[*n*]", "[*Value*]")
+  )
+  expect_identical(
+    .typst_topic_builder(
+      2L, "(3cm, auto, 2fr,)", c("left", "center", "right"), 1L, c("[*Parameter*]", "[*n*]", "[*Value*]"),
+      topic_rules = FALSE
+    ),
+    without
+  )
+  expect_identical(
+    .typst_topic_builder(
+      2L, "(3cm, auto, 2fr,)", c("left", "center", "right"), 1L, c("[*Parameter*]", "[*n*]", "[*Value*]"),
+      topic_rules = TRUE
+    ),
+    c(
+      "#let topictable-topic-table(form, first, more, head, line) = {",
+      "  let cells = ()",
+      "  let group = 0",
+      "  for (number, row) in topictable-topic-rows.enumerate(start: 1) {",
+      "    let (start, topics, data) = row",
+      "    if number > 1 and start <= 2 {",
+      "      cells.push(if start <= form { table.hline() } else { table.hline(start: start - 1 - form) })",
+      "    }",
+      "    if start <= form {",
+      "      group += 1",
+      "      cells.push(table.header(level: 2, table.cell(colspan: 5 - form, align: left, line(group, strong(",
+      "        range(form).map(level => topictable-topic-pieces.at(level).at(topics.at(level))).join([, ]),",
+      "      )))))",
+      "    }",
+      "    for level in range(form, 2) {",
+      "      let value = topictable-topic-values.at(level).at(topics.at(level))",
+      "      cells.push(if start <= level + 1 { first(number, level + 1, value) } else { more(number, level + 1, value) })",
+      "    }",
+      "    for cell in data { cells.push(cell) }",
+      "  }",
+      "  table(",
+      "    columns: (auto,) * (2 - form) + (3cm, auto, 2fr,),",
+      "    align: (left,) * (2 - form) + (left, center, right,),",
+      "    table.vline(x: 3 - form),",
+      "    table.header(",
+      "      repeat: true,",
+      "      ..range(form, 2).map(level => head(level + 1, topictable-topic-heads.at(level))),",
+      "      [*Parameter*], [*n*], [*Value*],",
+      "      table.hline(),",
+      "    ),",
+      "    ..cells,",
+      "    table.hline(),",
+      "  )",
+      "}"
+    )
+  )
+  d <- data.frame(
+    part = c("P1", "P1", "P1", "P2"),
+    subject = c("S1", "S1", "S2", "S1"),
+    value = 1:4
+  )
+  default_out <- typst_block_lines(topic_table(d, topic_cols = c("part", "subject")))
+  expect_identical(
+    typst_block_lines(topic_table(d, topic_cols = c("part", "subject"), topic_rules = FALSE)),
+    default_out
+  )
+  rules_parts <- typst_parts(typst_block_lines(topic_table(d, topic_cols = c("part", "subject"), topic_rules = TRUE)))
+  default_parts <- typst_parts(default_out)
+  expect_identical(rules_parts$defs, default_parts$defs)
+  expect_identical(rules_parts$data, default_parts$data)
+  expect_identical(rules_parts$call, default_parts$call)
+  expect_identical(
+    rules_parts$builder,
+    .typst_topic_builder(2L, "(auto,) * 1", "right", 0L, "[*value*]", topic_rules = TRUE)
+  )
+  # Without topic columns, topic_rules = TRUE leaves the plain table unchanged.
+  expect_identical(
+    typst_block_lines(topic_table(d, topic_rules = TRUE)),
+    typst_block_lines(topic_table(d))
+  )
+})
+
 test_that("the call of a table tells it its rows, measures it for its marks, and says which form it has", {
   # Topic columns and a heading line, with a mark, in a table that asks for
   # room: measured with the functions that only ask for the room, then told
@@ -1626,6 +1705,27 @@ test_that("topic_table refuses a topic_labels that is not a single TRUE or FALSE
     ))$data[6],
     "  ([S1],),"
   )
+})
+
+test_that("resolve_typst_topic_rules resolves NULL/TRUE/FALSE and refuses anything else", {
+  expect_identical(resolve_typst_topic_rules(NULL), FALSE)
+  expect_identical(resolve_typst_topic_rules(TRUE), TRUE)
+  expect_identical(resolve_typst_topic_rules(FALSE), FALSE)
+  d <- data.frame(subject = "S1", value = 1)
+  for (bad in list(NA, "yes", c(TRUE, TRUE), 1, logical(0))) {
+    expect_error(
+      resolve_typst_topic_rules(bad),
+      "`topic_rules` must be a single TRUE or FALSE.",
+      fixed = TRUE,
+      class = "topictable_error_topic_rules"
+    )
+    expect_error(
+      topic_table(d, topic_cols = "subject", topic_rules = bad),
+      "`topic_rules` must be a single TRUE or FALSE.",
+      fixed = TRUE,
+      class = "topictable_error_topic_rules"
+    )
+  }
 })
 
 test_that("resolve_typst_header_cols says so when every column is a topic column", {

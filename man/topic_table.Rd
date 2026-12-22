@@ -11,6 +11,7 @@ topic_table(
   topic_labels = NULL,
   topic_layout = NULL,
   topic_continued = NULL,
+  topic_rules = NULL,
   align = NULL,
   widths = NULL,
   header_cols = NULL,
@@ -46,6 +47,13 @@ value for each (named by topic column or in their order, with
 \item{topic_continued}{\code{NULL} (the default mark, \code{"(continued)"}), \code{NA}
 for no mark, or a single string with visible text for another
 continuation mark. Empty or blank strings are refused.}
+
+\item{topic_rules}{\code{NULL} or \code{FALSE} (the default) for no rules between
+topic groups, or \code{TRUE} to draw a horizontal rule (\code{table.hline()})
+above each row after the first that starts a group of a topic column.
+When the changing topic column is in the heading line, the rule spans
+the full width above the heading line; when it is shown as a column,
+the rule starts at that column and runs to the table's right edge.}
 
 \item{align}{\code{NULL} (numeric data columns right-aligned, everything else
 left), or a character vector of \code{"left"}, \code{"right"}, or \code{"center"} for
@@ -84,6 +92,16 @@ rules frame the data. Without \code{topic_cols}, this is an ordinary
 repeating-header table.
 }
 \details{
+With \code{topic_rules = TRUE}, a horizontal rule (\code{table.hline()}) is also
+drawn above every row after the first that starts a group of a topic
+column, from that topic column to the table's right edge (and across the
+full width, above the heading line, when the group starts in a topic
+column shown in the heading line). An outer topic change therefore draws
+a rule across all inner columns, while an inner topic change draws a
+shorter rule stopping at the edge of the continuing outer topic column.
+The first row has no extra rule because the rule under the column header
+is already above it.
+
 When \code{topic_cols} is non-empty, the values of those columns are printed
 once for each group of rows that shares them, and again at the top of
 each page the group continues onto. The rows of each topic group must be

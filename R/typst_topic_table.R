@@ -467,9 +467,11 @@
 # @param header_cols The number of leading data columns that label their
 #   rows.
 # @param heads The header cells of the data columns, as Typst content.
+# @param topic_rules Whether to draw a horizontal rule above each row after
+#   the first that starts a topic group.
 # @returns A character vector of Typst source lines.
 # @keywords internal
-.typst_topic_builder <- function(n_topic, tracks, align, header_cols, heads) {
+.typst_topic_builder <- function(n_topic, tracks, align, header_cols, heads, topic_rules = FALSE) {
   n_data <- length(heads)
   c(
     "#let topictable-topic-table(form, first, more, head, line) = {",
@@ -477,6 +479,13 @@
     "  let group = 0",
     "  for (number, row) in topictable-topic-rows.enumerate(start: 1) {",
     "    let (start, topics, data) = row",
+    if (topic_rules) {
+      c(
+        sprintf("    if number > 1 and start <= %d {", n_topic),
+        "      cells.push(if start <= form { table.hline() } else { table.hline(start: start - 1 - form) })",
+        "    }"
+      )
+    },
     "    if start <= form {",
     "      group += 1",
     # `align: left` because a spanning cell otherwise takes the alignment of
@@ -1135,6 +1144,22 @@ resolve_typst_topic_labels <- function(topic_labels = NULL) {
   topic_labels
 }
 
+#' Resolve whether horizontal rules separate topic groups
+#'
+#' @param topic_rules `NULL` (no), or the `topic_rules` argument: a single
+#'   `TRUE` or `FALSE`.
+#' @returns `TRUE` or `FALSE`.
+#' @keywords internal
+resolve_typst_topic_rules <- function(topic_rules = NULL) {
+  if (is.null(topic_rules)) {
+    return(FALSE)
+  }
+  if (!is.logical(topic_rules) || length(topic_rules) != 1 || is.na(topic_rules)) {
+    topictable_abort("`topic_rules` must be a single TRUE or FALSE.", "topic_rules")
+  }
+  topic_rules
+}
+
 #' Resolve where a table shows each of its topic columns
 #'
 #' @param topic_layout `NULL` (every topic column a column), or the
@@ -1303,6 +1328,16 @@ resolve_typst_caption <- function(caption = NULL) {
 #' with it under the header on every page, and another ends the table: the
 #' rules frame the data. Without `topic_cols`, this is an ordinary
 #' repeating-header table.
+#'
+#' With `topic_rules = TRUE`, a horizontal rule (`table.hline()`) is also
+#' drawn above every row after the first that starts a group of a topic
+#' column, from that topic column to the table's right edge (and across the
+#' full width, above the heading line, when the group starts in a topic
+#' column shown in the heading line). An outer topic change therefore draws
+#' a rule across all inner columns, while an inner topic change draws a
+#' shorter rule stopping at the edge of the continuing outer topic column.
+#' The first row has no extra rule because the rule under the column header
+#' is already above it.
 #'
 #' When `topic_cols` is non-empty, the values of those columns are printed
 #' once for each group of rows that shares them, and again at the top of
@@ -1530,6 +1565,12 @@ resolve_typst_caption <- function(caption = NULL) {
 #' @param topic_continued `NULL` (the default mark, `"(continued)"`), `NA`
 #'   for no mark, or a single string with visible text for another
 #'   continuation mark. Empty or blank strings are refused.
+#' @param topic_rules `NULL` or `FALSE` (the default) for no rules between
+#'   topic groups, or `TRUE` to draw a horizontal rule (`table.hline()`)
+#'   above each row after the first that starts a group of a topic column.
+#'   When the changing topic column is in the heading line, the rule spans
+#'   the full width above the heading line; when it is shown as a column,
+#'   the rule starts at that column and runs to the table's right edge.
 #' @param align `NULL` (numeric data columns right-aligned, everything else
 #'   left), or a character vector of `"left"`, `"right"`, or `"center"` for
 #'   the data columns (the columns not in `topic_cols`), either named by
@@ -1561,8 +1602,8 @@ resolve_typst_caption <- function(caption = NULL) {
 #' @export
 topic_table <- function(x, topic_cols = character(0), caption = NULL,
                         topic_labels = NULL, topic_layout = NULL,
-                        topic_continued = NULL, align = NULL,
-                        widths = NULL, header_cols = NULL,
+                        topic_continued = NULL, topic_rules = NULL,
+                        align = NULL, widths = NULL, header_cols = NULL,
                         raw_cols = character(0)) {
   if (!is.data.frame(x)) {
     topictable_abort("`x` must be a data.frame.", "data_frame")
@@ -1588,6 +1629,7 @@ topic_table <- function(x, topic_cols = character(0), caption = NULL,
   topic_labels <- resolve_typst_topic_labels(topic_labels)
   topic_layout <- resolve_typst_topic_layout(topic_layout, topic_cols)
   topic_continued <- resolve_typst_topic_continued(topic_continued)
+  topic_rules <- resolve_typst_topic_rules(topic_rules)
   n_topic <- length(topic_cols)
   form <- sum(topic_layout == "header")
   data_cols <- setdiff(names(x), topic_cols)
@@ -1619,6 +1661,7 @@ topic_table <- function(x, topic_cols = character(0), caption = NULL,
       topic_labels = topic_labels,
       topic_layout = topic_layout,
       topic_continued = topic_continued,
+      topic_rules = topic_rules,
       align = align,
       widths = widths,
       header_cols = header_cols,
@@ -1698,6 +1741,7 @@ knit_print.topic_table <- function(x, ...) {
   topic_labels <- tt$topic_labels
   topic_layout <- tt$topic_layout
   topic_continued <- tt$topic_continued
+  topic_rules <- tt$topic_rules
   align <- tt$align
   widths <- tt$widths
   header_cols <- tt$header_cols
@@ -1835,7 +1879,7 @@ knit_print.topic_table <- function(x, ...) {
     if (marked_lines) .typst_topic_line_defs(),
     if (asks || auto) .typst_topic_width_defs(),
     .typst_topic_data(topic_heads, values, pieces, start, index, vapply(cells, .typst_array, character(1))),
-    .typst_topic_builder(n_topic, tracks, align, header_cols, heads),
+    .typst_topic_builder(n_topic, tracks, align, header_cols, heads, topic_rules = topic_rules),
     if (auto) .typst_topic_auto_defs(n_topic, last)
   )
   call <- if (auto) {

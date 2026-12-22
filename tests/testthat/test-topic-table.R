@@ -12,6 +12,7 @@ test_that("topic_table returns a validated topic_table object", {
     topic_labels = TRUE,
     topic_layout = c(Part = "header", Subject = "column"),
     topic_continued = "(cont.)",
+    topic_rules = TRUE,
     align = c(Parameter = "left", Value = "right"),
     widths = c(Parameter = "3cm", Value = "auto"),
     header_cols = 1,
@@ -24,10 +25,12 @@ test_that("topic_table returns a validated topic_table object", {
   expect_identical(tbl$topic_labels, TRUE)
   expect_identical(tbl$topic_layout, c("header", "column"))
   expect_identical(tbl$topic_continued, "(cont.)")
+  expect_identical(tbl$topic_rules, TRUE)
   expect_identical(tbl$align, c("left", "right"))
   expect_identical(tbl$widths, c("3cm", "auto"))
   expect_identical(tbl$header_cols, 1L)
   expect_identical(tbl$raw_cols, "Parameter")
+  expect_identical(topic_table(d)$topic_rules, FALSE)
 })
 
 test_that("format, as.character, print, and knit_print methods produce the Typst source and fenced block", {
@@ -62,6 +65,7 @@ test_that("topic_table validates every argument at creation time with topictable
   expect_error(topic_table(d, topic_labels = "yes"), class = "topictable_error_topic_labels")
   expect_error(topic_table(d, topic_cols = "Subject", topic_layout = "bad"), class = "topictable_error_topic_layout")
   expect_error(topic_table(d, topic_cols = "Subject", topic_continued = ""), class = "topictable_error_topic_continued")
+  expect_error(topic_table(d, topic_rules = "yes"), class = "topictable_error_topic_rules")
   expect_error(topic_table(d, align = "middle"), class = "topictable_error_align")
   expect_error(topic_table(d, widths = c("wide", "auto")), class = "topictable_error_widths")
   expect_error(topic_table(d, header_cols = 5), class = "topictable_error_header_cols")
