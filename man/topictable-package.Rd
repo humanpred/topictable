@@ -25,5 +25,10 @@ Authors:
   \item Bill Denney \email{wdenney@humanpredictions.com} (\href{https://orcid.org/0000-0002-5759-428X}{ORCID})
 }
 
+Other contributors:
+\itemize{
+  \item Human Predictions, LLC [copyright holder]
+}
+
 }
 \keyword{internal}
