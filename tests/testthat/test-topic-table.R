@@ -683,10 +683,34 @@ test_that("arguments after `...` are not matched by a part of their name", {
   )
   expect_error(topic_table(d, "g", cap = "x"), class = "topictable_error_options")
   expect_error(topic_table(topic_table(d, "g"), raw = "n"), class = "topictable_error_options")
-  expect_error(
-    topic_table(d, topic = list(layout = "header")),
-    regexp = "give topic options as `topic_layout = `",
-    fixed = TRUE,
-    class = "topictable_error_topic_cols"
+  for (topic in list(list(layout = "header"), NA, TRUE)) {
+    expect_error(
+      topic_table(d, topic = topic),
+      regexp = "give topic options as `topic_layout = `",
+      fixed = TRUE,
+      class = "topictable_error_topic_cols"
+    )
+  }
+})
+
+test_that("caption is given by name to every method", {
+  d <- data.frame(g = c("a", "b"), n = 1:2)
+  grouped <- structure(
+    d,
+    class = c("grouped_df", "tbl_df", "tbl", "data.frame"),
+    groups = data.frame(g = c("a", "b"), .rows = I(list(1L, 2L)))
   )
+  for (x in list(d, grouped, topic_table(d, "g"))) {
+    expect_identical(topic_table(x, "g", caption = "Cap")$caption, "Cap")
+    expect_error(topic_table(x, "g", "Cap"), class = "topictable_error_options")
+  }
+})
+
+test_that("a date-time column can be a topic column or a raw column", {
+  d <- data.frame(n = 1:2)
+  d$t <- as.POSIXct(c("2020-01-01 00:00:00", "2020-01-01 10:30:15"), tz = "UTC")
+  topic <- format(topic_table(d, "t"))
+  expect_identical(sum(grepl("[2020\\-01\\-01 00:00:00], [2020\\-01\\-01 10:30:15]", topic, fixed = TRUE)), 1L)
+  raw <- format(topic_table(d, raw_cols = "t"))
+  expect_identical(sum(grepl("[2020-01-01 00:00:00]", raw, fixed = TRUE)), 1L)
 })
