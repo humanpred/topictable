@@ -2105,7 +2105,7 @@ validate_column_names <- function(arg_names, cols, arg, item = "value") {
 #'   `header_cols` columns (`NULL` keeps `numeric`/`other`).
 #' @returns A character vector of Typst alignment keywords, one per column
 #'   of `x`.
-#' @keywords internal
+#' @noRd
 resolve_typst_align <- function(x, align = NULL, numeric = "right", other = "left",
                                 header_cols = 0L, header_col_align = NULL) {
   cols <- names(x)
@@ -2166,7 +2166,7 @@ resolve_typst_align <- function(x, align = NULL, numeric = "right", other = "lef
 #'   (topic columns shown as columns); each takes its automatic width.
 #' @returns The Typst `columns:` value: the number of columns when `widths`
 #'   is `NULL`, otherwise a Typst array of track sizes.
-#' @keywords internal
+#' @noRd
 resolve_typst_widths <- function(x, widths = NULL, n_lead = 0L) {
   cols <- names(x)
   if (is.null(widths)) {
@@ -2217,7 +2217,7 @@ resolve_typst_widths <- function(x, widths = NULL, n_lead = 0L) {
 #' @param header_cols `NULL` (none), or the `header_cols` argument: the
 #'   number of leading data columns that label their rows.
 #' @returns A single integer, `0` when there are none.
-#' @keywords internal
+#' @noRd
 resolve_typst_header_cols <- function(x, header_cols = NULL) {
   if (is.null(header_cols)) {
     return(0L)
@@ -2314,7 +2314,7 @@ resolve_typst_header_cols <- function(x, header_cols = NULL) {
 #'   visible text).
 #' @returns The caption as a single string, or `NULL` when the table has
 #'   none (`NULL` or `NA`).
-#' @keywords internal
+#' @noRd
 resolve_typst_caption <- function(caption = NULL) {
   if (is.null(caption)) {
     return(NULL)

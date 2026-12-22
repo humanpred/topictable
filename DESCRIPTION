@@ -1,14 +1,16 @@
 Package: topictable
-Title: Typst Tables with Repeating Topic Columns
-Version: 0.0.0.9000
+Title: 'Typst' Tables with Repeating Topic Columns
+Version: 0.1.0
 Authors@R:
     person("Bill", "Denney", email = "wdenney@humanpredictions.com", role = c("aut", "cre"), comment = c(ORCID = "0000-0002-5759-428X"))
-Description: Formats a data frame as raw Typst table source with repeating
+Description: Formats a data frame as raw 'Typst' (<https://typst.app/>) table
+    source, for 'Quarto' or standalone 'Typst' documents, with repeating
     column headers and optional repeating topic columns whose group values
     reappear at the top of each page a group continues onto. Supports column,
     heading-line, mixed, and automatic topic layouts, continuation marks,
-    Typst-safe cell escaping, custom alignments and widths, and a page wrapper
-    that measures tables to choose portrait or landscape page orientation.
+    'Typst'-safe cell escaping, custom alignments and widths, reusable styling
+    options, and a page wrapper that measures tables to choose portrait or
+    landscape page orientation.
 License: GPL (>= 3)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)

@@ -11,6 +11,23 @@
 - **Formatting and escaping**: Typst-safe escaping (`typst_escape()`, `typst_escape_df()`), minus signs (U+2212) in numeric columns, per-column alignment, track widths, leading row-header columns, and raw Typst markup columns.
 - **Page orientation wrapper**: measure one or more tables in Typst to choose portrait or landscape orientation and a shared topic layout across a family of tables (`topic_table_page_open()`, `topic_table_page_slot()`, `topic_table_page_close()`).
 
+## Installation
+
+Install the released version from CRAN:
+
+```r
+install.packages("topictable")
+```
+
+Or the development version from GitHub:
+
+```r
+# install.packages("pak")
+pak::pak("humanpred/topictable")
+```
+
+Compiling the tables needs [Typst](https://typst.app/), which [Quarto](https://quarto.org/) includes.
+
 ## Example
 
 Create a `topic_table` from a data frame whose topic groups are contiguous and inspect the generated Typst source with `format()`:

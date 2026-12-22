@@ -4,9 +4,12 @@
 # Typst) and the `topictable` package to be actually installed (not just
 # `devtools::load_all()`-ed, since Quarto renders in a separate R process --
 # see `find.package()` below). Tests using these skip with a message rather
-# than fail when that environment is not available.
+# than fail when that environment is not available. They are also skipped on
+# CRAN: together they run for minutes, and their expected positions depend on
+# the Typst version that Quarto bundles.
 
 skip_quarto_tests <- function() {
+  skip_on_cran()
   skip_if_not_installed("quarto")
   skip_if_not_installed("pdftools")
   skip_if_not(isTRUE(quarto::quarto_available()), "Quarto is not available")
@@ -96,6 +99,7 @@ render_typst_pdf <- function(body_lines) {
 # of a second each.
 
 skip_typst_compile_tests <- function() {
+  skip_on_cran()
   skip_if_not_installed("quarto")
   skip_if_not_installed("pdftools")
   skip_if_not(isTRUE(quarto::quarto_available()), "Quarto is not available")
