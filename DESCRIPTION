@@ -1,6 +1,6 @@
 Package: topictable
 Title: 'Typst' and 'LaTeX' Tables with Repeating Topic Columns
-Version: 0.1.0
+Version: 0.0.0.9000
 Authors@R: c(
     person("Bill", "Denney", email = "wdenney@humanpredictions.com", role = c("aut", "cre"), comment = c(ORCID = "0000-0002-5759-428X")),
     person("Human Predictions, LLC", role = "cph"),
