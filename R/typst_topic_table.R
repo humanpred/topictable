@@ -2848,17 +2848,20 @@ topic_table.default <- function(x, ...) {
 #' includes that package, and a document knitted to LaTeX or PDF gets it by
 #' itself; see [topic_table_latex_preamble()] for other documents, `.Rnw` files
 #' among them. LaTeX has to
-#' run up to three times, which Quarto, R Markdown and `latexmk` do when they
+#' run several times, which Quarto, R Markdown and `latexmk` do when they
 #' need to.
 #'
 #' The table differs from the one in Typst in these ways:
 #'
-#' * Topic columns are always columns. `topic_layout = "auto"` gives columns,
-#'   and `"header"` is an error.
+#' * With `topic_layout = "auto"`, topic columns move to the heading line, the
+#'   outermost first, one more at a time, while the table is wider than the line
+#'   of text, until it fits or all of them have moved. LaTeX does so in its second
+#'   run, from the widths of the first.
+#' * A heading line longer than its table is wide wraps.
 #' * A column without a value in `widths` is as wide as its longest cell, and
-#'   its text does not wrap. Topic columns are such columns. Set `widths` where
-#'   a table is wider than the page. A fraction such as `"2fr"` needs a table
-#'   in which every column has a width.
+#'   its text does not wrap. Topic columns are such columns. Set `widths`, or
+#'   `topic_layout = "auto"`, where a table is wider than the page. A fraction
+#'   such as `"2fr"` needs a table in which every column has a width.
 #' * The continuation mark is always shown, and its width counts for the
 #'   column.
 #' * A topic value in the middle or at the bottom is placed by the number of

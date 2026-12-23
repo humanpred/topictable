@@ -60,3 +60,36 @@ test_that("a table leaves the document's rule color alone and fits the page", {
   expect_true("COLOR KEPT" %in% out$log)
   expect_identical(grep("^(!|Overfull)", out$log, value = TRUE, useBytes = TRUE), character(0))
 })
+
+test_that("heading lines repeat with their mark, above the topic columns", {
+  skip_latex_tests()
+  x <- latex_listing
+  x$Site <- paste("Site", x$Site)
+  tbl <- topic_table(x, topic_cols = c("Site", "Subject"), topic_layout = c("header", "column"), grid = TRUE)
+  out <- compile_latex(format(tbl, output = "latex"))
+  expect_identical(grep("^(!|Overfull)", out$log, value = TRUE, useBytes = TRUE), character(0))
+  expect_identical(
+    lapply(out$pages, page_topics, "Site (North|South)( [(]continued[)])?"),
+    list("Site North", "Site North (continued)", "Site South", "Site South (continued)")
+  )
+  expect_identical(
+    lapply(out$pages, page_topics, "S0[1-8]"),
+    list(sprintf("S%02d", 1:4), sprintf("S%02d", 5:8), sprintf("S%02d", 1:4), sprintf("S%02d", 5:8))
+  )
+})
+
+test_that("\"auto\" moves as many topics to the heading line as the width needs", {
+  skip_latex_tests()
+  d <- data.frame(Study = "Study one", Analyte = c("Parent", "Parent", "Metabolite"), Value = 1:3)
+  tables <- lapply(c("3cm", "9.5cm", "11.5cm"), function(width) {
+    format(topic_table(d, topic_cols = c("Study", "Analyte"), topic_layout = "auto", widths = width), output = "latex")
+  })
+  out <- compile_latex(unlist(tables))
+  expect_identical(grep("^(!|Overfull)", out$log, value = TRUE, useBytes = TRUE), character(0))
+  levels <- grep("TltSetWidths {TLT", out$aux, fixed = TRUE, value = TRUE)
+  expect_identical(sub(".*TLT[0-9][}][{][{]([0-9]).*", "\\1", levels), c("0", "1", "2"))
+  text <- paste(out$pages, collapse = "\n")
+  expect_identical(page_topics(text, "Study one(, [A-Z][a-z]+)?"), c(
+    "Study one", "Study one", "Study one, Parent", "Study one, Metabolite"
+  ))
+})

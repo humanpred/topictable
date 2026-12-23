@@ -89,7 +89,7 @@
     return("\\hline")
   }
   sprintf(
-    "\\multispan{%d}{%s\\leaders\\hrule height %s\\hfill}\\cr",
+    "\\multispan{%s}{%s\\leaders\\hrule height %s\\hfill}\\cr",
     n_col,
     if (is.null(style$color)) "" else .latex_color(style$color),
     .latex_rule_width(style)
@@ -177,21 +177,23 @@
 # @returns `invisible(NULL)`.
 # @keywords internal
 .check_latex_options <- function(opts, layout, header_cols) {
+  headings <- any(layout != "column")
   fonts <- list(
     font = opts$font, `header$font` = opts$header$font,
-    `header$column$font` = opts$header$column$font, `topic$column$font` = opts$topic$column$font
+    `header$column$font` = opts$header$column$font, `topic$column$font` = opts$topic$column$font,
+    `topic$heading$font` = if (headings) opts$topic$heading$font
   )
   rules <- list(
     `frame$top` = opts$frame$top, `frame$bottom` = opts$frame$bottom, grid = opts$grid,
     `header$rule` = opts$header$rule, `header$column$rule` = if (header_cols > 0L) opts$header$column$rule, `topic$rule` = opts$topic$rule
   )
   insets <- list(inset = opts$inset[setdiff(names(opts$inset), "x")], `header$inset` = opts$header$inset)
-  # Topic columns are never in a heading line here, so its colors are not used.
   used <- opts
-  used$topic$heading <- NULL
+  if (!headings) {
+    used$topic$heading <- NULL
+  }
   colors <- .latex_option_colors(used)
   bad <- c(
-    if (any(layout == "header")) "topic$layout = \"header\"",
     sprintf("%s$face", names(fonts)[!vapply(fonts, function(font) is.null(font$face), logical(1))]),
     sprintf("%s$style", names(rules)[vapply(rules, .latex_dashed, logical(1), default_rule = opts$rule)]),
     names(insets)[lengths(lapply(insets, unlist)) > 0L],
@@ -199,7 +201,7 @@
     if (!is.null(opts$header$align$vertical)) "header$align$vertical",
     if (isTRUE(opts$grid$show) && isTRUE(opts$topic$rule$show)) "topic$rule with grid",
     if (any(!endsWith(colors, "ff"))) "a color with transparency",
-    if (.latex_hides_topics(opts, layout)) "a fill behind topic values that are not at the top"
+    if (.latex_hides_topics(opts, layout[layout != "header"])) "a fill behind topic values that are not at the top"
   )
   if (length(bad) > 0L) {
     topictable_abort(
@@ -212,8 +214,8 @@
 
 # Whether any cell under the column header has a fill, which would cover the
 # rule above it if the rule took no height.
-.latex_fills_body <- function(opts) {
-  fills <- list(opts$fill, opts$header$column$fill, opts$topic$column$fill)
+.latex_fills_body <- function(opts, headings) {
+  fills <- list(opts$fill, opts$header$column$fill, opts$topic$column$fill, if (headings) opts$topic$heading$fill)
   length(unlist(lapply(fills, .latex_option_colors))) > 0L
 }
 
@@ -315,23 +317,83 @@
   out
 }
 
+# `\TopicHeading{level}{{value}...}` before each row that starts a group of a
+# topic that is, or can be, in the heading line: the outermost of these topics
+# that changes, and the values of all of them.
+#
+# @param x The table's data frame.
+# @param topic_cols The topic columns, outer to inner.
+# @param n_head How many of them are or can be in the heading line.
+# @param changes The matrix from `topic_group_changes()`.
+# @param opts A `"topictable_options"` object.
+# @returns A character vector with one element per row, `""` where the heading
+#   line goes on.
+# @keywords internal
+.latex_headings <- function(x, topic_cols, n_head, changes, opts) {
+  out <- character(nrow(x))
+  if (n_head == 0L) {
+    return(out)
+  }
+  # A group of an inner topic starts wherever one of an outer topic does.
+  starts <- which(changes[, n_head])
+  level <- max.col(changes[starts, seq_len(n_head), drop = FALSE], ties.method = "first")
+  values <- character(length(starts))
+  for (lvl in seq_len(n_head)) {
+    topic <- x[[topic_cols[[lvl]]]][starts]
+    piece <- .typst_topic_pieces(
+      latex_escape(topic_cols[[lvl]]),
+      .latex_column_text(topic, minus_sign = opts$minus_sign),
+      opts$topic$labels,
+      is.na(topic),
+      label_sep = latex_escape(opts$topic$label_sep),
+      missing_text = latex_escape(opts$topic$missing_text),
+      blank_text = latex_escape(opts$topic$blank_text)
+    )
+    values <- sprintf("%s{%s}", values, piece)
+  }
+  out[starts] <- sprintf("\\TopicHeading{%d}{%s}", level, values)
+  out
+}
+
 # The settings of the topiclongtable package. Every table writes all of them,
 # so that a setting of the document does not change it.
-.latex_setup <- function(opts) {
+#
+# @param opts A `"topictable_options"` object.
+# @param headings The number of topic columns in the heading line, or `"auto"`.
+# @returns A single string.
+# @keywords internal
+.latex_setup <- function(opts, headings) {
+  heading <- opts$topic$heading
+  align <- heading$align$horizontal
+  used <- !identical(headings, 0L)
   continued <- if (!is.null(opts$topic$continued)) {
     .latex_style(
       latex_escape(opts$topic$continued),
       .latex_font(opts$topic$column$font, omit_bold_false = !isTRUE(opts$font$bold))
     )
   }
+  heading_keys <- if (used) {
+    sprintf(
+      ",heading-style={%s},heading-separator={%s},heading-align=%s,heading-fill={%s},heading-continued={%s},heading-repeat=%s,heading-vertical-rules=%s",
+      .latex_font(heading$font),
+      latex_escape(heading$sep),
+      if (is.null(align) || align == "auto") "left" else align,
+      if (is.null(heading$fill$color)) "" else sprintf("[HTML]{%s}", .latex_hex(heading$fill$color)),
+      if (is.null(opts$topic$continued)) "" else latex_escape(opts$topic$continued),
+      if (isTRUE(heading$repeating)) "true" else "false",
+      if (isTRUE(opts$grid$show)) "true" else "false"
+    )
+  }
   sprintf(
-    "\\TopicSetup{continued={%s},vertical=%s,width=natural,rules=%s,rule-space=%s,keep-groups=%s,keep-groups-min-fill=%s}",
+    "\\TopicSetup{continued={%s},vertical=%s,width=natural,rules=%s,rule-space=%s,keep-groups=%s,keep-groups-min-fill=%s,headings=%s%s}",
     if (is.null(continued)) "" else continued,
     .latex_topic_vertical(opts),
     if (isTRUE(opts$grid$show)) "all" else if (isTRUE(opts$topic$rule$show)) "topic" else "none",
-    if (.latex_fills_body(opts)) "true" else "false",
+    if (.latex_fills_body(opts, used)) "true" else "false",
     if (opts$topic$keep_groups) "true" else "false",
-    .format_number(opts$topic$keep_groups_min_fill)
+    .format_number(opts$topic$keep_groups_min_fill),
+    headings,
+    if (is.null(heading_keys)) "" else heading_keys
   )
 }
 
@@ -352,8 +414,16 @@
     opts$rule$color <- topictable_color("black")
   }
   data_cols <- setdiff(names(x), topic_cols)
-  n_topic <- length(topic_cols)
   n_data <- length(data_cols)
+  # The outermost topics that are in the heading line, or with "auto" those that
+  # LaTeX can put there. A table has to keep a column, so one whose every
+  # column is a topic column keeps the innermost.
+  auto <- nrow(x) > 0L && any(layout == "auto") && length(topic_cols) > (n_data == 0L)
+  n_head <- if (auto) length(topic_cols) - (n_data == 0L) else sum(layout == "header")
+  shown_topics <- if (auto) topic_cols else topic_cols[seq_along(topic_cols) > n_head]
+  # The columns LaTeX leaves out where their topic is in the heading line.
+  optional <- seq_len(if (auto) n_head else 0L)
+  n_topic <- length(shown_topics)
   n_col <- n_topic + n_data
   n_row <- nrow(x)
   header_cols <- tt$header_cols
@@ -389,7 +459,7 @@
       .latex_column_type(opts$header$align$horizontal, widths[[j]], vertical)
     }
   }
-  heads <- .latex_style(latex_escape(c(topic_cols, data_cols)), .latex_font(opts$header$font))
+  heads <- .latex_style(latex_escape(c(shown_topics, data_cols)), .latex_font(opts$header$font))
   head_fill <- if (is.null(opts$header$fill$color)) opts$fill$color else opts$header$fill$color
   heads <- paste0(.latex_cell_fill(head_fill), heads)
   own_type <- head_types != types
@@ -398,47 +468,72 @@
     "\\multicolumn{1}{%s%s%s}{%s}", before, head_types, bars[-1L], heads
   )[own_type]
 
+  n_span <- if (auto) {
+    sprintf("\\numexpr%d%s\\relax", n_col - n_head, paste(sprintf("+\\TopicColumn{%d}", optional), collapse = ""))
+  } else {
+    as.character(n_col)
+  }
   frame <- list(top = opts$frame$top, header = opts$header$rule, bottom = opts$frame$bottom)
   hlines <- lapply(frame, function(rule) {
     if (isTRUE(rule$show)) {
-      .latex_hline(.latex_rule_style(rule, opts$rule), n_col, inner = styled)
+      .latex_hline(.latex_rule_style(rule, opts$rule), n_span, inner = styled)
     } else if (grid) {
-      .latex_hline(inner_style, n_col)
+      .latex_hline(inner_style, n_span)
     }
   })
-  head_row <- paste(paste(heads, collapse = " & "), "\\\\")
+  head_row <- paste(.latex_join_cells(matrix(heads, nrow = 1L), optional, "\\TopicHeaderCells"), "\\\\")
+  specs <- paste0(c(if (auto) "T" else "F", rep("T", n_col - 1L)), types, bars[-1L])
+  specs[optional] <- sprintf("*{\\TopicColumn{%d}}{%s}", optional, specs[optional])
   c(
     "\\begingroup",
     if (!is.null(opts$inset$x)) sprintf("\\setlength{\\tabcolsep}{%s}", .latex_length(opts$inset$x)),
     if (styled && !is.null(inner_style$width)) sprintf("\\setlength{\\arrayrulewidth}{%s}", inner_style$width),
     if (nzchar(.latex_font(opts$font))) .latex_font(opts$font),
-    .latex_setup(opts),
+    .latex_setup(opts, headings = if (auto) "auto" else n_head),
     "\\begin{topiclongtable*}",
     if (styled && !is.null(inner_style$color)) sprintf("\\arrayrulecolor[HTML]{%s}", .latex_hex(inner_style$color)),
-    sprintf("\\begin{longtable}{%s%s}", bars[[1L]], paste0(
-      c("F", rep("T", n_col - 1L)), types, bars[-1L],
-      collapse = ""
-    )),
+    sprintf("\\begin{longtable}{%s%s}", bars[[1L]], paste(specs, collapse = "")),
     hlines$top,
     head_row,
     hlines$header,
     if (isTRUE(opts$header$repeating)) "\\endhead" else c("\\endfirsthead", "\\endhead"),
-    if (grid) c(.latex_hline(inner_style, n_col), "\\endfoot"),
+    if (grid) c(.latex_hline(inner_style, n_span), "\\endfoot"),
     if (!is.null(hlines$bottom)) c(hlines$bottom, "\\endlastfoot"),
-    .latex_rows(tt, data_cols, topic_cols),
+    .latex_rows(tt, data_cols, topic_cols, shown_topics, n_head, optional),
     "\\end{longtable}",
     "\\end{topiclongtable*}",
     "\\endgroup"
   )
 }
 
+# Join the cells of each row. The first ones are arguments of a command of
+# topiclongtable where LaTeX can leave them out; it writes their separators.
+#
+# @param cells A character matrix of cells.
+# @param optional The columns LaTeX can leave out: none, or the first ones.
+# @param command The command that takes them.
+# @returns A character vector with one element per row.
+# @keywords internal
+.latex_join_cells <- function(cells, optional, command) {
+  kept <- apply(cells[, setdiff(seq_len(ncol(cells)), optional), drop = FALSE], 1L, paste, collapse = " & ")
+  if (length(optional) == 0L) {
+    return(kept)
+  }
+  braced <- cells[, optional, drop = FALSE]
+  braced[] <- sprintf("{%s}", braced)
+  sprintf("%s{%s} %s", command, apply(braced, 1L, paste, collapse = ""), kept)
+}
+
 # The body rows of a table.
 #
 # @param tt A `topic_table` object.
 # @param data_cols,topic_cols The names of its data and topic columns.
+# @param shown_topics The topic columns that are, or can be, columns.
+# @param n_head How many topic columns are, or can be, in the heading line.
+# @param optional The columns LaTeX can leave out.
 # @returns A character vector of LaTeX source lines, one per row.
 # @keywords internal
-.latex_rows <- function(tt, data_cols, topic_cols) {
+.latex_rows <- function(tt, data_cols, topic_cols, shown_topics, n_head, optional) {
   x <- tt$x
   opts <- tt$options
   n_row <- nrow(x)
@@ -473,13 +568,13 @@
       topic_fill <- .latex_cell_fill(opts$topic$column$fill$color)
     }
     topics[] <- paste0(topic_fill, topics)
-    cells <- cbind(topics, cells)
-    start <- .latex_group_breaks(changes)
+    cells <- cbind(topics[, topic_cols %in% shown_topics, drop = FALSE], cells)
+    start <- paste0(.latex_headings(x, topic_cols, n_head, changes, opts), .latex_group_breaks(changes))
   }
   if (length(topic_cols) > 0L || isTRUE(opts$grid$show)) {
     start <- paste0(start, "\\TopicLine ")
   }
   # The empty argument keeps a raw cell that starts with `[` or `*` from being
   # read as an argument of the line end before it.
-  paste0(start, apply(cells, 1L, paste, collapse = " & "), " \\\\[0pt]")
+  paste0(start, .latex_join_cells(cells, optional, "\\TopicCells"), " \\\\[0pt]")
 }
