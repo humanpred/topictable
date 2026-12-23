@@ -1,4 +1,4 @@
-# topictable (development version)
+# topictable 0.0.0.9000
 
 * `topic_table()` formats a data frame, a grouped data frame, or an existing topic table as Typst table source. Column headers repeat on every page, and topic columns repeat their group's value, with a continuation mark, at the top of each page the group continues onto.
 * Topic columns can be shown at the left of the table, in repeating heading lines, as a mix of the two, or as Typst chooses at compile time (`topic_layout`). Groups that fit on a page are kept together (`topic_keep_groups`).
