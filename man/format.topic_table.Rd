@@ -57,9 +57,12 @@ The table differs from the one in Typst in these ways:
 \itemize{
 \item With \code{topic_layout = "auto"}, topic columns move to the heading line, the
 outermost first, one more at a time, while the table is wider than the line
-of text, until it fits or all of them have moved. LaTeX does so in its second
-run, from the widths of the first.
-\item A heading line longer than its table is wide wraps.
+of text, until it fits or all of them have moved. LaTeX does so from the
+widths of its previous run. A document with several such tables of more
+than a page can take up to about ten runs. Quarto and R Markdown allow that
+many; \code{latexmk} stops at five unless \verb{$max_repeat} is set higher.
+\item A table narrower than its heading lines is widened, up to the width of the
+line of text. A longer heading line wraps.
 \item A column without a value in \code{widths} is as wide as its longest cell, and
 its text does not wrap. Topic columns are such columns. Set \code{widths}, or
 \code{topic_layout = "auto"}, where a table is wider than the page. A fraction

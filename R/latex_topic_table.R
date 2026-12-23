@@ -366,6 +366,7 @@
   heading <- opts$topic$heading
   align <- heading$align$horizontal
   used <- !identical(headings, 0L)
+  heading_fill <- if (is.null(heading$fill$color)) opts$fill$color else heading$fill$color
   continued <- if (!is.null(opts$topic$continued)) {
     .latex_style(
       latex_escape(opts$topic$continued),
@@ -378,7 +379,7 @@
       .latex_font(heading$font),
       latex_escape(heading$sep),
       if (is.null(align) || align == "auto") "left" else align,
-      if (is.null(heading$fill$color)) "" else sprintf("[HTML]{%s}", .latex_hex(heading$fill$color)),
+      if (is.null(heading_fill)) "" else sprintf("[HTML]{%s}", .latex_hex(heading_fill)),
       if (is.null(opts$topic$continued)) "" else latex_escape(opts$topic$continued),
       if (isTRUE(heading$repeating)) "true" else "false",
       if (isTRUE(opts$grid$show)) "true" else "false"
@@ -464,6 +465,10 @@
   heads <- paste0(.latex_cell_fill(head_fill), heads)
   own_type <- head_types != types
   before <- c(bars[[1L]], rep("", n_col - 1L))
+  # The rule at the left belongs to whichever of these cells is the first left.
+  if (auto && nzchar(bars[[1L]])) {
+    before[optional + 1L] <- sprintf("*{\\numexpr1-\\TopicColumn{%d}\\relax}{%s}", optional, bars[[1L]])
+  }
   heads[own_type] <- sprintf(
     "\\multicolumn{1}{%s%s%s}{%s}", before, head_types, bars[-1L], heads
   )[own_type]
@@ -574,7 +579,8 @@
   if (length(topic_cols) > 0L || isTRUE(opts$grid$show)) {
     start <- paste0(start, "\\TopicLine ")
   }
-  # The empty argument keeps a raw cell that starts with `[` or `*` from being
-  # read as an argument of the line end before it.
-  paste0(start, .latex_join_cells(cells, optional, "\\TopicCells"), " \\\\[0pt]")
+  # In a table without `\TopicLine`, the empty argument keeps a cell that starts
+  # with `[` or `*` from being read as an argument of the line end before it.
+  end <- if (all(nzchar(start))) " \\\\" else " \\\\[0pt]"
+  paste0(start, .latex_join_cells(cells, optional, "\\TopicCells"), end)
 }

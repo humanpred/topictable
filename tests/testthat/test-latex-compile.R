@@ -93,3 +93,14 @@ test_that("\"auto\" moves as many topics to the heading line as the width needs"
     "Study one", "Study one", "Study one, Parent", "Study one, Metabolite"
   ))
 })
+
+test_that("a table is as wide as its heading lines, up to the line of text", {
+  skip_latex_tests()
+  x <- data.frame(Study = "Study ABC-123, multiple ascending dose", v = 1:2)
+  tables <- lapply(list("header", "auto"), function(layout) {
+    format(topic_table(x, topic_cols = "Study", topic_layout = layout, grid = TRUE, header_align = "center"), output = "latex")
+  })
+  out <- compile_latex(unlist(tables))
+  expect_identical(grep("^(!|Overfull)", out$log, value = TRUE, useBytes = TRUE), character(0))
+  expect_match(out$pages, "Study ABC-123, multiple ascending dose\\s+v?\\s*1", all = FALSE)
+})
