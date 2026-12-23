@@ -1820,20 +1820,7 @@ test_that("resolve_typst_caption gives a single string, NULL for NULL/NA, and re
   }
   expect_error(resolve_typst_caption(c("a", "b")), regexp = "`caption` must be a single string", class = "topictable_error_caption")
   expect_error(resolve_typst_caption(character(0)), regexp = "`caption` must be a single string", class = "topictable_error_caption")
-})
-
-test_that("emit_typst_figure_rules emits the figure rules as one raw block", {
-  out <- capture.output(emit_typst_figure_rules())
-  expect_identical(
-    out,
-    c(
-      "```{=typst}",
-      "#show figure.where(kind: \"quarto-float-tbl\"): set block(breakable: true)",
-      "#show figure.caption.where(kind: \"quarto-float-tbl\", position: top): set block(sticky: true)",
-      "```",
-      ""
-    )
-  )
+  expect_error(resolve_typst_caption(1), regexp = "`caption` must be a single string", class = "topictable_error_caption")
 })
 
 test_that("topic_table frames the data with rules above and below the header and at the end, even with no rows", {
@@ -2117,4 +2104,21 @@ test_that("topic_table refuses raw_cols columns that are not data columns", {
     regexp = "not data columns: 'missing'",
     class = "topictable_error_raw_cols"
   )
+})
+
+test_that("typst_figure_rules refuses options that are not figure options, and ignores them in `options`", {
+  expect_error(typst_figure_rules(topic_layout = "auto"), class = "topictable_error_disallowed")
+  expect_error(typst_figure_rules(page_limit = 2), class = "topictable_error_disallowed")
+  expect_identical(typst_figure_rules(topictable_options(topic_layout = "auto")), typst_figure_rules())
+})
+
+test_that("date-times at midnight keep their time beside others that show one", {
+  x <- as.POSIXct(c("2020-01-01 00:00:00", NA, "2020-01-01 10:30:15"), tz = "UTC")
+  expect_identical(
+    .typst_column_text(x),
+    c("2020\\-01\\-01 00:00:00", "", "2020\\-01\\-01 10:30:15")
+  )
+  expect_identical(.typst_column_text(x[1]), "2020\\-01\\-01")
+  expect_identical(.typst_column_text(x[0]), character(0))
+  expect_identical(.typst_column_text(as.POSIXlt(x)), .typst_column_text(x))
 })

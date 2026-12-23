@@ -655,3 +655,62 @@ test_that("restyling a table with NULL options keeps them, and NA clears them", 
   expect_null(cleared$options$topic$continued)
   expect_null(cleared$options$header$fill$color)
 })
+
+test_that("topic_table refuses columns that hold several columns", {
+  d <- data.frame(g = c("a", "b"))
+  d$m <- matrix(1:4, nrow = 2)
+  expect_error(topic_table(d), regexp = "column(s) that hold several columns", fixed = TRUE, class = "topictable_error_data_frame")
+  d$m <- data.frame(p = 1:2)
+  expect_error(topic_table(d), regexp = "column(s) that hold several columns", fixed = TRUE, class = "topictable_error_data_frame")
+  d$m <- matrix(1:2, nrow = 2)
+  e <- data.frame(g = c("a", "b"), m = 1:2)
+  expect_identical(format(topic_table(d)), format(topic_table(e)))
+})
+
+test_that("topic_table refuses missing and empty column names", {
+  for (bad in c(NA, "")) {
+    d <- stats::setNames(data.frame(1:2, 3:4), c("a", bad))
+    expect_error(topic_table(d), regexp = "must have a name for every column", class = "topictable_error_data_frame")
+  }
+})
+
+test_that("arguments after `...` are not matched by a part of their name", {
+  d <- data.frame(g = c("a", "b"), n = 1:2)
+  expect_identical(topic_table(d, "g", header = NA)$header_cols, 0L)
+  expect_identical(
+    topic_table(d, "g", header = list(fill = "red"))$options,
+    topic_table(d, "g", header_fill = "red")$options
+  )
+  expect_error(topic_table(d, "g", cap = "x"), class = "topictable_error_options")
+  expect_error(topic_table(topic_table(d, "g"), raw = "n"), class = "topictable_error_options")
+  for (topic in list(list(layout = "header"), NA, TRUE)) {
+    expect_error(
+      topic_table(d, topic = topic),
+      regexp = "give topic options as `topic_layout = `",
+      fixed = TRUE,
+      class = "topictable_error_topic_cols"
+    )
+  }
+})
+
+test_that("caption is given by name to every method", {
+  d <- data.frame(g = c("a", "b"), n = 1:2)
+  grouped <- structure(
+    d,
+    class = c("grouped_df", "tbl_df", "tbl", "data.frame"),
+    groups = data.frame(g = c("a", "b"), .rows = I(list(1L, 2L)))
+  )
+  for (x in list(d, grouped, topic_table(d, "g"))) {
+    expect_identical(topic_table(x, "g", caption = "Cap")$caption, "Cap")
+    expect_error(topic_table(x, "g", "Cap"), class = "topictable_error_options")
+  }
+})
+
+test_that("a date-time column can be a topic column or a raw column", {
+  d <- data.frame(n = 1:2)
+  d$t <- as.POSIXct(c("2020-01-01 00:00:00", "2020-01-01 10:30:15"), tz = "UTC")
+  topic <- format(topic_table(d, "t"))
+  expect_identical(sum(grepl("[2020\\-01\\-01 00:00:00], [2020\\-01\\-01 10:30:15]", topic, fixed = TRUE)), 1L)
+  raw <- format(topic_table(d, raw_cols = "t"))
+  expect_identical(sum(grepl("[2020-01-01 00:00:00]", raw, fixed = TRUE)), 1L)
+})

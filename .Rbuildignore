@@ -6,6 +6,8 @@
 ^tests/testthat/_problems$
 ^tests/testthat/testthat-problems\.rds$
 ^_pkgdown\.yml$
+^cran-comments\.md$
+^CRAN-SUBMISSION$
 ^docs$
 ^pkgdown$
 ^\.quarto$

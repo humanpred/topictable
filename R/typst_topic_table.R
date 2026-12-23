@@ -1943,6 +1943,19 @@
   sprintf("(%s)", paste0("[", texts, "],", collapse = " "))
 }
 
+# The display text of each cell of a column, before any escaping.
+#
+# @param x A column.
+# @returns A character vector, one element per cell.
+# @keywords internal
+.column_display_text <- function(x) {
+  if (inherits(x, "POSIXt")) {
+    .format_typst_cell(x)
+  } else {
+    vapply(seq_along(x), function(i) .format_typst_cell(x[i]), character(1))
+  }
+}
+
 # A column's cells as Typst markup: each cell's display text, formatted on
 # its own (formatting the column as a whole would give numbers a common
 # number of decimals) and then escaped, whatever the column's type, so
@@ -1965,7 +1978,7 @@
 # @keywords internal
 .typst_column_text <- function(x, raw = FALSE, na_text = NULL, minus_sign = TRUE) {
   is_na <- is.na(x)
-  text <- vapply(seq_along(x), function(i) .format_typst_cell(x[i]), character(1))
+  text <- .column_display_text(x)
   if (raw) {
     if (!is.null(na_text) && any(is_na)) {
       text[is_na] <- typst_escape(na_text)
@@ -2105,7 +2118,7 @@ validate_column_names <- function(arg_names, cols, arg, item = "value") {
 #'   `header_cols` columns (`NULL` keeps `numeric`/`other`).
 #' @returns A character vector of Typst alignment keywords, one per column
 #'   of `x`.
-#' @keywords internal
+#' @noRd
 resolve_typst_align <- function(x, align = NULL, numeric = "right", other = "left",
                                 header_cols = 0L, header_col_align = NULL) {
   cols <- names(x)
@@ -2137,9 +2150,17 @@ resolve_typst_align <- function(x, align = NULL, numeric = "right", other = "lef
   unname(align)
 }
 
-# One cell's display text: NA becomes empty (Typst renders an empty cell,
-# as `knitr::kable()` does for NA by default), everything else via
-# `format()` so numeric columns keep ordinary R formatting.
+# Whether a data frame's column holds several columns: a data frame, or a
+# matrix or array with other than one value per row.
+.is_multi_column <- function(x) {
+  is.data.frame(x) || (length(dim(x)) > 1L && prod(dim(x)[-1L]) != 1)
+}
+
+# Cells' display text: NA becomes empty (Typst renders an empty cell, as
+# `knitr::kable()` does for NA by default), everything else via `format()`.
+# Columns are formatted one cell at a time, so that numbers do not pad each
+# other with zeros, except date-times: `format()` drops the time of a value at
+# midnight unless it sees the column's other times.
 .format_typst_cell <- function(x) {
   out <- format(x, trim = TRUE, justify = "none")
   out[is.na(x)] <- ""
@@ -2166,7 +2187,7 @@ resolve_typst_align <- function(x, align = NULL, numeric = "right", other = "lef
 #'   (topic columns shown as columns); each takes its automatic width.
 #' @returns The Typst `columns:` value: the number of columns when `widths`
 #'   is `NULL`, otherwise a Typst array of track sizes.
-#' @keywords internal
+#' @noRd
 resolve_typst_widths <- function(x, widths = NULL, n_lead = 0L) {
   cols <- names(x)
   if (is.null(widths)) {
@@ -2217,7 +2238,7 @@ resolve_typst_widths <- function(x, widths = NULL, n_lead = 0L) {
 #' @param header_cols `NULL` (none), or the `header_cols` argument: the
 #'   number of leading data columns that label their rows.
 #' @returns A single integer, `0` when there are none.
-#' @keywords internal
+#' @noRd
 resolve_typst_header_cols <- function(x, header_cols = NULL) {
   if (is.null(header_cols)) {
     return(0L)
@@ -2314,18 +2335,16 @@ resolve_typst_header_cols <- function(x, header_cols = NULL) {
 #'   visible text).
 #' @returns The caption as a single string, or `NULL` when the table has
 #'   none (`NULL` or `NA`).
-#' @keywords internal
+#' @noRd
 resolve_typst_caption <- function(caption = NULL) {
   if (is.null(caption)) {
     return(NULL)
   }
-  if (!is.atomic(caption)) {
+  if (!is.atomic(caption) || length(caption) != 1L ||
+    !(is.character(caption) || is.factor(caption) || is.na(caption))) {
     topictable_abort("`caption` must be a single string.", "caption")
   }
   caption <- as.character(caption)
-  if (length(caption) != 1) {
-    topictable_abort("`caption` must be a single string.", "caption")
-  }
   if (is.na(caption)) {
     return(NULL)
   }
@@ -2369,7 +2388,8 @@ resolve_typst_caption <- function(caption = NULL) {
 #' see below):
 #'
 #' * `"column"` (the default) keeps the topic column as a column, at the
-#'   left of the table and left-aligned, as LaTeX's TopicLongTable does. A
+#'   left of the table and left-aligned, as the LaTeX package
+#'   [topiclongtable](https://ctan.org/pkg/topiclongtable) does. A
 #'   group's cell spans its rows (`table.cell(rowspan: n, ...)`) from the
 #'   group's first row down to its last row, splitting at page (or page
 #'   column) breaks so a new span starts at the top of each page the group
@@ -2570,7 +2590,15 @@ resolve_typst_caption <- function(caption = NULL) {
 #' stays a hyphen-minus. A numeric topic column is a numeric column, and
 #' its values have the minus sign in their column and in the heading line.
 #'
-#' @param x A `data.frame` (including tibbles and `grouped_df` objects), or an
+#' Each cell is written as [format()] shows its value alone, so numbers in a
+#' column can differ in their number of decimals and large or small ones can
+#' be in scientific notation. Give a column that is already text (from
+#' [formatC()], for example) for control over this, with `align` to keep it
+#' right-aligned. Date-times are formatted as a column, so all of them show a
+#' time when any does.
+#'
+#' @param x A `data.frame` (including tibbles and `grouped_df` objects) with a
+#'   distinct name for every column and no matrix or data frame columns, or an
 #'   existing `"topic_table"` object whose arguments and options are to be
 #'   overridden.
 #' @param topic_cols Character vector of column names (outer to inner) whose
@@ -2623,7 +2651,8 @@ resolve_typst_caption <- function(caption = NULL) {
 #'   flattened option overrides routed like [topictable_options()] (for
 #'   example `topic_layout = "header"`, `topic_labels = TRUE`,
 #'   `topic_continued = NA`, `topic_rule = TRUE`, `topic_keep_groups = FALSE`),
-#'   taking precedence over `options`. For `topic_table.grouped_df()`,
+#'   taking precedence over `options`. Arguments after `...` must be given by
+#'   their full names. For `topic_table.grouped_df()`,
 #'   additional arguments passed to `topic_table.data.frame()`. Unused by
 #'   `topic_table.default()`.
 #' @returns An object of class `"topic_table"`: a list holding `x`, its
@@ -2644,20 +2673,33 @@ topic_table <- function(x, ...) {
 
 #' @rdname topic_table
 #' @export
-topic_table.data.frame <- function(x, topic_cols = character(0), caption = NULL,
-                                   align = NULL, widths = NULL,
+topic_table.data.frame <- function(x, topic_cols = character(0), ...,
+                                   caption = NULL, align = NULL, widths = NULL,
                                    header_cols = NULL, raw_cols = character(0),
-                                   options = NULL, ...) {
+                                   options = NULL) {
   if (!is.data.frame(x)) {
     topictable_abort("`x` must be a data.frame.", "data_frame")
   }
   if (ncol(x) == 0) {
     topictable_abort("`x` must have at least one column.", "data_frame")
   }
+  if (anyNA(names(x)) || !all(nzchar(names(x)))) {
+    topictable_abort("`x` must have a name for every column.", "data_frame")
+  }
   if (anyDuplicated(names(x))) {
     dup <- unique(names(x)[duplicated(names(x))])
     topictable_abort(
       sprintf("`x` has duplicate column name(s): %s", paste(sQuote(dup), collapse = ", ")),
+      "data_frame"
+    )
+  }
+  nested <- names(x)[vapply(x, .is_multi_column, logical(1))]
+  if (length(nested) > 0L) {
+    topictable_abort(
+      sprintf(
+        "`x` has column(s) that hold several columns (a matrix or a data frame): %s; make each one a column of its own.",
+        paste(sQuote(nested), collapse = ", ")
+      ),
       "data_frame"
     )
   }
@@ -2744,10 +2786,10 @@ topic_table.grouped_df <- function(x, topic_cols = NULL, ...) {
 
 #' @rdname topic_table
 #' @export
-topic_table.topic_table <- function(x, topic_cols = NULL, caption = NULL,
-                                    align = NULL, widths = NULL,
+topic_table.topic_table <- function(x, topic_cols = NULL, ...,
+                                    caption = NULL, align = NULL, widths = NULL,
                                     header_cols = NULL, raw_cols = NULL,
-                                    options = NULL, ...) {
+                                    options = NULL) {
   input <- attr(x, "input")
   if (missing(topic_cols)) {
     topic_cols <- x$topic_cols
@@ -2795,28 +2837,66 @@ topic_table.default <- function(x, ...) {
 
 #' Format, print, and knit a `topic_table`
 #'
-#' Convert a [topic_table()] object to Typst source lines (`format()`), a
-#' single Typst source string (`as.character()`), print the Typst source
-#' (`print()`), or emit a fenced `{=typst}` raw block for Quarto/knitr
-#' (`knit_print()`).
+#' Convert a [topic_table()] object to Typst or LaTeX source lines
+#' (`format()`), a single source string (`as.character()`), print the source
+#' (`print()`), or emit a fenced raw block for Quarto/knitr (`knit_print()`).
+#'
+#' @section LaTeX output:
+#' As LaTeX, a table is a `longtable` whose topic values are merged, and
+#' repeated with the continuation mark at the top of each page, by the LaTeX
+#' package [topiclongtable](https://ctan.org/pkg/topiclongtable). topictable
+#' includes that package, and a document knitted to LaTeX or PDF gets it by
+#' itself; see [topic_table_latex_preamble()] for other documents, `.Rnw` files
+#' among them. LaTeX has to
+#' run up to three times, which Quarto, R Markdown and `latexmk` do when they
+#' need to.
+#'
+#' The table differs from the one in Typst in these ways:
+#'
+#' * Topic columns are always columns. `topic_layout = "auto"` gives columns,
+#'   and `"header"` is an error.
+#' * A column without a value in `widths` is as wide as its longest cell, and
+#'   its text does not wrap. Topic columns are such columns. Set `widths` where
+#'   a table is wider than the page. A fraction such as `"2fr"` needs a table
+#'   in which every column has a width.
+#' * The continuation mark is always shown, and its width counts for the
+#'   column.
+#' * A topic value in the middle or at the bottom is placed by the number of
+#'   its rows, not by their height, so it is off where cells beside it wrap.
+#' * `raw_cols` are LaTeX source rather than Typst markup.
+#' * Dashed and dotted rules, font families, transparent colors, `gutter`,
+#'   `header$inset`, `header$align$vertical`, every `inset` but `x`, group rules
+#'   together with a grid, and a fill behind topic values that are not at the
+#'   top of their cell are an error of class `"topictable_error_latex"`.
+#' * The page wrapper ([topic_table_page_open()]) is for Typst only.
 #'
 #' @param x A `topic_table` object.
-#' @param ... Unused; present for S3 method compatibility.
+#' @param ... For `as.character()` and `print()`, passed to `format()`;
+#'   otherwise unused.
+#' @param output The language of the source: `"typst"` or `"latex"`.
+#'   `knit_print()` chooses it from the format of the document.
 #' @returns
-#' * `format()` returns a character vector of Typst source lines.
-#' * `as.character()` returns a single string of Typst source lines joined
-#'   with `"\n"`.
+#' * `format()` returns a character vector of source lines.
+#' * `as.character()` returns a single string of source lines joined with
+#'   `"\n"`.
 #' * `print()` writes the formatted lines with `cat()` and returns `x`
 #'   invisibly.
 #' * `knit_print()` returns a `knitr::asis_output()` object containing the
-#'   fenced `{=typst}` raw block.
+#'   fenced raw block: `{=latex}` where the document is knitted to LaTeX or
+#'   PDF, `{=typst}` otherwise. In a `.Rnw` document it is the LaTeX source
+#'   without a fence.
 #' @examples
 #' tbl <- topic_table(data.frame(x = 1:2, y = c("a", "b")))
 #' format(tbl)
 #' as.character(tbl)
 #' print(tbl)
+#' print(tbl, output = "latex")
 #' @export
-format.topic_table <- function(x, ...) {
+format.topic_table <- function(x, ..., output = c("typst", "latex")) {
+  output <- .validate_output(output)
+  if (output == "latex") {
+    return(.latex_table(x))
+  }
   parts <- .typst_table_parts(x)
   c(parts$defs, parts$call)
 }
@@ -2837,7 +2917,26 @@ print.topic_table <- function(x, ...) {
 #' @rdname format.topic_table
 #' @exportS3Method knitr::knit_print
 knit_print.topic_table <- function(x, ...) {
-  knitr::asis_output(paste(c("```{=typst}", format(x), "```"), collapse = "\n"))
+  latex <- knitr::is_latex_output()
+  output <- if (latex) "latex" else "typst"
+  lines <- format(x, output = output)
+  # A raw block is Pandoc's syntax, which a LaTeX (Rnw) document has not.
+  if (!latex || !is.null(knitr::pandoc_to())) {
+    lines <- c(sprintf("```{=%s}", output), lines, "```")
+  }
+  knitr::asis_output(
+    paste(lines, collapse = "\n"),
+    meta = if (latex) .latex_dependencies()
+  )
+}
+
+# Validate the `output` argument; the vector of both choices is the default.
+.validate_output <- function(output) {
+  choices <- c("typst", "latex")
+  if (identical(output, choices)) {
+    return("typst")
+  }
+  .validate_choice(output, choices, "output", "output")
 }
 
 # The Typst source of a table, in two parts, and what a page wrapper needs to
@@ -3151,6 +3250,8 @@ knit_print.topic_table <- function(x, ...) {
 #' @param ... Flattened option overrides routed like [topictable_options()]
 #'   (for example `figure_breakable = FALSE`, `figure_caption_sticky = FALSE`,
 #'   `figure_caption_position = "bottom"`), taking precedence over `options`.
+#'   Only figure options apply here; others given in `...` are an error, and
+#'   in `options` they are ignored.
 #' @returns A named character vector of two Typst source lines, named
 #'   `breakable` and `caption_sticky`.
 #' @examples
@@ -3183,7 +3284,7 @@ typst_figure_rules <- function(options = NULL, ...) {
 #   `caption_sticky`.
 # @keywords internal
 .typst_figure_rules <- function(options = NULL, ...) {
-  opts <- .resolve_call_options(options, list(...))
+  opts <- .resolve_call_options(options, list(...), disallowed = .options_except("figure"))
   breakable <- if (opts$figure$breakable) "true" else "false"
   sticky <- if (opts$figure$caption_sticky) "true" else "false"
   pos <- opts$figure$caption_position
@@ -3194,14 +3295,4 @@ typst_figure_rules <- function(options = NULL, ...) {
       pos, sticky
     )
   )
-}
-
-# The rules of `.typst_figure_rules()` must be emitted as their own top-level
-# `{=typst}` block *before* the table's `::: {#tbl-<label>}` div, not inside
-# it: a `#show` rule placed inside the div ends up nested inside Quarto's own
-# `#figure(...)` call for that div (its content becomes the figure's body
-# argument), too late to affect that figure itself.
-emit_typst_figure_rules <- function(options = NULL, ...) {
-  cat("```{=typst}\n", paste(unname(.typst_figure_rules(options = options, ...)), collapse = "\n"), "\n```\n\n", sep = "")
-  invisible(NULL)
 }

@@ -30,7 +30,8 @@ automatic height ratio, or a single positive finite number).}
 
 \item{...}{Flattened option overrides routed like \code{\link[=topictable_options]{topictable_options()}}
 (for example \code{page_orientation = "landscape"}, \code{page_limit = 1.25}),
-taking precedence over \code{options}.}
+taking precedence over \code{options}. Only page options apply here; others
+given in \code{...} are an error, and in \code{options} they are ignored.}
 
 \item{index}{A single positive whole number (1-indexed) identifying the
 table slot in the wrapper.}

@@ -106,6 +106,16 @@ qmd_example <- c(
 cat("\n", paste(qmd_example, collapse = "\n"), "\n", sep = "")
 ```
 
+## LaTeX and PDF documents
+
+The same table prints as LaTeX in a document knitted to LaTeX or PDF, such as a Quarto document with `format: pdf`. Nothing needs to be set: topictable adds the LaTeX package it needs, topiclongtable, to the document, and `typst_figure_rules()` is not needed. For a LaTeX document made in another way, put the lines of `topic_table_latex_preamble()` before its `\begin{document}` and write the table with `output = "latex"`:
+
+```{r}
+print(tbl, output = "latex")
+```
+
+LaTeX lays the table out over several runs, which Quarto, R Markdown and `latexmk` start by themselves. Topic columns are always columns in LaTeX, and columns without a width in `widths` do not wrap. `?format.topic_table` lists all the differences, and an option that LaTeX output cannot follow is an error.
+
 ## Topic layouts
 
 The `topic_layout` option controls where topic columns are placed. There are four choices:

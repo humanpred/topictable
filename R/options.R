@@ -11,11 +11,12 @@
 #' When the same option is specified at multiple levels (for example inside a
 #' nested group object and again as a flattened argument in an outer call), the
 #' outermost call always wins. `NA` is the only "none": passing `NA` for a
-#' leaf sets it to none (unset / inherit, or no mark for `topic_continued`),
+#' leaf that can be unset sets it to none (unset / inherit, or no mark for `topic_continued`),
 #' and passing `NA` for a subgroup (such as `header_font = NA` or
 #' `header = NA`) resets that subgroup to its slot defaults (for example,
 #' `header_font = NA` restores `header$font$bold = TRUE` and clears the other
-#' header font fields). `NULL` is an option not given: it keeps the value from
+#' header font fields). A leaf that always has a value (a flag, a choice, or a
+#' text such as `topic_label_sep`) refuses `NA`. `NULL` is an option not given: it keeps the value from
 #' `.base` or the default, exactly as if the argument were left out. To
 #' restore a single leaf to its default without resetting sibling leaves in its
 #' group, pass its default value explicitly (for example
@@ -156,7 +157,8 @@ as_topictable_options <- function(x, .base = NULL, ...) {
 #' * `print()` writes `format(x, all = all)` with `cat()` and returns `x`
 #'   invisibly.
 #' * `as.list()` converts an option-group object recursively into a plain
-#'   nested R list.
+#'   nested R list. It also holds, always as `NULL`, the options its group does
+#'   not allow (such as `header$fill$stripe`).
 #'
 #' @param object,x A `"topictable_options_group"` object (including
 #'   `"topictable_options"`).
@@ -297,6 +299,13 @@ as.list.topictable_options_group <- function(x, ...) {
   }
   .validate_option_names(dots)
   .resolve_group_top("root", explicit = dots, base = base, disallowed = disallowed)
+}
+
+# The root options and groups other than `group`, for the `disallowed` argument
+# of a function that only that group applies to.
+.options_except <- function(group) {
+  spec <- .option_group_specs$root
+  setdiff(c(.spec_names(spec$leaves), .spec_names(spec$subgroups)), group)
 }
 
 # ==============================================================================
