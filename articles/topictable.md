@@ -166,6 +166,51 @@ Concentrations by subject
 :::
 ````
 
+## LaTeX and PDF documents
+
+The same table prints as LaTeX in a document knitted to LaTeX or PDF,
+such as a Quarto document with `format: pdf`. Nothing needs to be set:
+topictable adds the LaTeX package it needs, topiclongtable, to the
+document, and
+[`typst_figure_rules()`](https://humanpred.github.io/topictable/reference/typst_figure_rules.md)
+is not needed. For a LaTeX document made in another way, put the lines
+of
+[`topic_table_latex_preamble()`](https://humanpred.github.io/topictable/reference/topic_table_latex_preamble.md)
+before its `\begin{document}` and write the table with
+`output = "latex"`:
+
+``` r
+
+print(tbl, output = "latex")
+```
+
+    \begingroup
+    \TopicSetup{continued={(continued)},vertical=top,width=natural,rules=none,rule-space=false,keep-groups=true,keep-groups-min-fill=0.5}
+    \begin{topiclongtable*}
+    \begin{longtable}{FlTrTr}
+    \hline
+    {\bfseries Subject} & {\bfseries Time} & {\bfseries Concentration} \\
+    \hline
+    \endhead
+    \hline
+    \endlastfoot
+    \TopicGroupBreak{3}{0}\TopicLine \Topic[S01] & 0 & 0 \\[0pt]
+    \TopicLine \Topic & 1 & 12.4 \\[0pt]
+    \TopicLine \Topic & 2 & 8.1 \\[0pt]
+    \TopicGroupBreak{3}{0}\TopicLine \Topic[S02] & 0 & 0 \\[0pt]
+    \TopicLine \Topic & 1 & 15.2 \\[0pt]
+    \TopicLine \Topic & 2 & 9.7 \\[0pt]
+    \end{longtable}
+    \end{topiclongtable*}
+    \endgroup
+
+LaTeX lays the table out over several runs, which Quarto, R Markdown and
+`latexmk` start by themselves. Topic columns are always columns in
+LaTeX, and columns without a width in `widths` do not wrap.
+[`?format.topic_table`](https://humanpred.github.io/topictable/reference/format.topic_table.md)
+lists all the differences, and an option that LaTeX output cannot follow
+is an error.
+
 ## Topic layouts
 
 The `topic_layout` option controls where topic columns are placed. There

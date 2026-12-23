@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Typst Tables with Repeating Topic Columns • topictable</title>
+<title>Typst and LaTeX Tables with Repeating Topic Columns • topictable</title>
 <script src="deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Typst Tables with Repeating Topic Columns">
-<meta name="description" content="Formats a data frame as raw Typst table source with repeating column headers and optional repeating topic columns whose group values reappear at the top of each page a group continues onto. Supports column, heading-line, mixed, and automatic topic layouts, continuation marks, Typst-safe cell escaping, custom alignments and widths, and a page wrapper that measures tables to choose portrait or landscape page orientation.">
-<meta property="og:description" content="Formats a data frame as raw Typst table source with repeating column headers and optional repeating topic columns whose group values reappear at the top of each page a group continues onto. Supports column, heading-line, mixed, and automatic topic layouts, continuation marks, Typst-safe cell escaping, custom alignments and widths, and a page wrapper that measures tables to choose portrait or landscape page orientation.">
+<script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Typst and LaTeX Tables with Repeating Topic Columns">
+<meta name="description" content="Formats a data frame as raw Typst (&lt;https://typst.app/&gt;) or LaTeX table source, for Quarto, R Markdown or standalone documents, with repeating column headers and optional repeating topic columns whose group values reappear at the top of each page a group continues onto. Supports column, heading-line, mixed, and automatic topic layouts, continuation marks, cell escaping, custom alignments and widths, reusable styling options, and a Typst page wrapper that measures tables to choose portrait or landscape page orientation.">
+<meta property="og:description" content="Formats a data frame as raw Typst (&lt;https://typst.app/&gt;) or LaTeX table source, for Quarto, R Markdown or standalone documents, with repeating column headers and optional repeating topic columns whose group values reappear at the top of each page a group continues onto. Supports column, heading-line, mixed, and automatic topic layouts, continuation marks, cell escaping, custom alignments and widths, reusable styling options, and a Typst page wrapper that measures tables to choose portrait or landscape page orientation.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -52,22 +52,33 @@
 </h1></div>
 <!-- badges: start -->
 
-<p><code>topictable</code> formats a data frame as raw Typst <code>#table(...)</code> source with repeating column headers and optional repeating topic columns whose group values reappear at the top of each page a group continues onto. It supports:</p>
+<p><code>topictable</code> formats a data frame as raw Typst <code>#table(...)</code> or LaTeX <code>longtable</code> source with repeating column headers and optional repeating topic columns whose group values reappear at the top of each page a group continues onto. It supports:</p>
 <ul>
 <li>
-<strong>Topic layouts</strong>: keep topic columns at the left of the table (<code>"column"</code>, reproducing LaTeX’s <code>TopicLongTable</code>), place them in a repeating heading line (<code>"header"</code>), mix outer heading lines with inner topic columns, or let Typst choose automatically (<code>"auto"</code>).</li>
+<strong>Topic layouts</strong>: keep topic columns at the left of the table (<code>"column"</code>, like the LaTeX package <a href="https://ctan.org/pkg/topiclongtable" class="external-link">topiclongtable</a>), place them in a repeating heading line (<code>"header"</code>), mix outer heading lines with inner topic columns, or let Typst choose automatically (<code>"auto"</code>).</li>
 <li>
 <strong>Continuation marks</strong>: mark repeated topic values (default <code>"(continued)"</code>) only where the mark fits without adding lines or changing row heights.</li>
 <li>
 <strong>Formatting and escaping</strong>: Typst-safe escaping (<code><a href="reference/typst_escape.html">typst_escape()</a></code>, <code><a href="reference/typst_escape_df.html">typst_escape_df()</a></code>), minus signs (U+2212) in numeric columns, per-column alignment, track widths, leading row-header columns, and raw Typst markup columns.</li>
 <li>
+<strong>LaTeX output</strong>: the same tables in documents knitted to LaTeX or PDF, with the LaTeX package they need included.</li>
+<li>
 <strong>Page orientation wrapper</strong>: measure one or more tables in Typst to choose portrait or landscape orientation and a shared topic layout across a family of tables (<code><a href="reference/topic_table_page_open.html">topic_table_page_open()</a></code>, <code><a href="reference/topic_table_page_open.html">topic_table_page_slot()</a></code>, <code><a href="reference/topic_table_page_open.html">topic_table_page_close()</a></code>).</li>
 </ul>
+<div class="section level2">
+<h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
+</h2>
+<p>Install the development version from GitHub:</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># install.packages("pak")</span></span>
+<span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"humanpred/topictable"</span><span class="op">)</span></span></code></pre></div>
+<p>Compiling the tables needs <a href="https://typst.app/" class="external-link">Typst</a>, which <a href="https://quarto.org/" class="external-link">Quarto</a> includes.</p>
+</div>
 <div class="section level2">
 <h2 id="example">Example<a class="anchor" aria-label="anchor" href="#example"></a>
 </h2>
 <p>Create a <code>topic_table</code> from a data frame whose topic groups are contiguous and inspect the generated Typst source with <code><a href="https://rdrr.io/r/base/format.html" class="external-link">format()</a></code>:</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://humanpred.github.io/topictable/">topictable</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
@@ -85,33 +96,38 @@
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/format.html" class="external-link">format</a></span><span class="op">(</span><span class="va">tbl</span><span class="op">)</span>, sep <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
+<h2 id="latex-and-pdf-documents">LaTeX and PDF documents<a class="anchor" aria-label="anchor" href="#latex-and-pdf-documents"></a>
+</h2>
+<p>In a Quarto document with <code>format: pdf</code>, or an R Markdown document with <code>output: pdf_document</code>, printing a <code>topic_table</code> writes LaTeX, and adds the LaTeX package <a href="https://ctan.org/pkg/topiclongtable" class="external-link">topiclongtable</a>, which topictable includes, to the document. For other LaTeX documents, use <code>format(tbl, output = "latex")</code> in the body and <code><a href="reference/topic_table_latex_preamble.html">topic_table_latex_preamble()</a></code> in the preamble. <code><a href="reference/format.topic_table.html">?format.topic_table</a></code> lists what differs from Typst.</p>
+</div>
+<div class="section level2">
 <h2 id="using-in-quarto-format-typst">Using in Quarto (<code>format: typst</code>)<a class="anchor" aria-label="anchor" href="#using-in-quarto-format-typst"></a>
 </h2>
 <p>In a Quarto document targeting Typst, emit <code><a href="reference/typst_figure_rules.html">typst_figure_rules()</a></code> once at the top level before your table figures (so long tables can break across pages and captions stay with their first rows), then print a <code>topic_table</code> object inside a Quarto table div. Its <code><a href="https://rdrr.io/pkg/knitr/man/knit_print.html" class="external-link">knitr::knit_print()</a></code> method returns a fenced <code>{=typst}</code> block via <code><a href="https://rdrr.io/pkg/knitr/man/asis_output.html" class="external-link">knitr::asis_output()</a></code>, so no <code>results='asis'</code> chunk option is required for the table chunk:</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Subject Listings"</span></span>
-<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a><span class="an">format:</span><span class="co"> typst</span></span>
-<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a></span>
-<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a><span class="in">```{r echo=FALSE, results='asis'}</span></span>
-<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a><span class="in">library(topictable)</span></span>
-<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a><span class="in">cat("```{=typst}\n", paste(unname(typst_figure_rules()), collapse = "\n"), "\n```\n\n", sep = "")</span></span>
-<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a></span>
-<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a>::: {#tbl-conc}</span>
-<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a></span>
-<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a><span class="in">```{r echo=FALSE}</span></span>
-<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a><span class="in">d &lt;- data.frame(</span></span>
-<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a><span class="in">  Subject = rep(c("S01", "S02"), each = 3),</span></span>
-<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a><span class="in">  Time = rep(c(0, 1, 2), 2),</span></span>
-<span id="cb2-17"><a href="#cb2-17" tabindex="-1"></a><span class="in">  Concentration = c(0.0, 12.4, 8.1, 0.0, 15.2, 9.7)</span></span>
-<span id="cb2-18"><a href="#cb2-18" tabindex="-1"></a><span class="in">)</span></span>
-<span id="cb2-19"><a href="#cb2-19" tabindex="-1"></a><span class="in">topic_table(d, topic_cols = "Subject", caption = "Concentrations by subject")</span></span>
-<span id="cb2-20"><a href="#cb2-20" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb2-21"><a href="#cb2-21" tabindex="-1"></a></span>
-<span id="cb2-22"><a href="#cb2-22" tabindex="-1"></a>Concentrations by subject</span>
-<span id="cb2-23"><a href="#cb2-23" tabindex="-1"></a></span>
-<span id="cb2-24"><a href="#cb2-24" tabindex="-1"></a>:::</span></code></pre></div>
+<div class="sourceCode" id="cb3"><pre class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Subject Listings"</span></span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a><span class="an">format:</span><span class="co"> typst</span></span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a><span class="in">```{r echo=FALSE, results='asis'}</span></span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a><span class="in">library(topictable)</span></span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a><span class="in">cat("```{=typst}\n", paste(unname(typst_figure_rules()), collapse = "\n"), "\n```\n\n", sep = "")</span></span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a></span>
+<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a>::: {#tbl-conc}</span>
+<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a></span>
+<span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a><span class="in">```{r echo=FALSE}</span></span>
+<span id="cb3-14"><a href="#cb3-14" tabindex="-1"></a><span class="in">d &lt;- data.frame(</span></span>
+<span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a><span class="in">  Subject = rep(c("S01", "S02"), each = 3),</span></span>
+<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a><span class="in">  Time = rep(c(0, 1, 2), 2),</span></span>
+<span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a><span class="in">  Concentration = c(0.0, 12.4, 8.1, 0.0, 15.2, 9.7)</span></span>
+<span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a><span class="in">)</span></span>
+<span id="cb3-19"><a href="#cb3-19" tabindex="-1"></a><span class="in">topic_table(d, topic_cols = "Subject", caption = "Concentrations by subject")</span></span>
+<span id="cb3-20"><a href="#cb3-20" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb3-21"><a href="#cb3-21" tabindex="-1"></a></span>
+<span id="cb3-22"><a href="#cb3-22" tabindex="-1"></a>Concentrations by subject</span>
+<span id="cb3-23"><a href="#cb3-23" tabindex="-1"></a></span>
+<span id="cb3-24"><a href="#cb3-24" tabindex="-1"></a>:::</span></code></pre></div>
 </div>
 </div>
   </main><aside class="col-md-3"><div class="links">
@@ -141,6 +157,7 @@
 <h2 data-toc-skip>Developers</h2>
 <ul class="list-unstyled">
 <li>Bill Denney <br><small class="roles"> Author, maintainer </small> <a href="https://orcid.org/0000-0002-5759-428X" target="orcid.widget" aria-label="ORCID" class="external-link"><span class="fab fa-orcid orcid" aria-hidden="true"></span></a>  </li>
+<li><a href="authors.html">More about authors...</a></li>
 </ul>
 </div>
 

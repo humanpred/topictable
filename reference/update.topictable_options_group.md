@@ -68,7 +68,9 @@ as.list(x, ...)
   and returns `x` invisibly.
 
 - [`as.list()`](https://rdrr.io/r/base/list.html) converts an
-  option-group object recursively into a plain nested R list.
+  option-group object recursively into a plain nested R list. It also
+  holds, always as `NULL`, the options its group does not allow (such as
+  `header$fill$stripe`).
 
 ## Examples
 

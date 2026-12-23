@@ -202,11 +202,12 @@ disallowed in this call (default: <code>character(0)</code>).</p></dd>
     <p>When the same option is specified at multiple levels (for example inside a
 nested group object and again as a flattened argument in an outer call), the
 outermost call always wins. <code>NA</code> is the only "none": passing <code>NA</code> for a
-leaf sets it to none (unset / inherit, or no mark for <code>topic_continued</code>),
+leaf that can be unset sets it to none (unset / inherit, or no mark for <code>topic_continued</code>),
 and passing <code>NA</code> for a subgroup (such as <code>header_font = NA</code> or
 <code>header = NA</code>) resets that subgroup to its slot defaults (for example,
 <code>header_font = NA</code> restores <code>header$font$bold = TRUE</code> and clears the other
-header font fields). <code>NULL</code> is an option not given: it keeps the value from
+header font fields). A leaf that always has a value (a flag, a choice, or a
+text such as <code>topic_label_sep</code>) refuses <code>NA</code>. <code>NULL</code> is an option not given: it keeps the value from
 <code>.base</code> or the default, exactly as if the argument were left out. To
 restore a single leaf to its default without resetting sibling leaves in its
 group, pass its default value explicitly (for example

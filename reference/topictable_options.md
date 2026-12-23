@@ -167,15 +167,17 @@ An object of class
 When the same option is specified at multiple levels (for example inside
 a nested group object and again as a flattened argument in an outer
 call), the outermost call always wins. `NA` is the only "none": passing
-`NA` for a leaf sets it to none (unset / inherit, or no mark for
-`topic_continued`), and passing `NA` for a subgroup (such as
+`NA` for a leaf that can be unset sets it to none (unset / inherit, or
+no mark for `topic_continued`), and passing `NA` for a subgroup (such as
 `header_font = NA` or `header = NA`) resets that subgroup to its slot
 defaults (for example, `header_font = NA` restores
-`header$font$bold = TRUE` and clears the other header font fields).
-`NULL` is an option not given: it keeps the value from `.base` or the
-default, exactly as if the argument were left out. To restore a single
-leaf to its default without resetting sibling leaves in its group, pass
-its default value explicitly (for example `header_font_bold = TRUE`).
+`header$font$bold = TRUE` and clears the other header font fields). A
+leaf that always has a value (a flag, a choice, or a text such as
+`topic_label_sep`) refuses `NA`. `NULL` is an option not given: it keeps
+the value from `.base` or the default, exactly as if the argument were
+left out. To restore a single leaf to its default without resetting
+sibling leaves in its group, pass its default value explicitly (for
+example `header_font_bold = TRUE`).
 
 Session-wide defaults can be configured with
 `options(topictable.options = topictable_options(...))` (or a plain

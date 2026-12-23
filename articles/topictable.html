@@ -176,6 +176,35 @@
 <span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a>Concentrations by subject</span>
 <span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>:::</span></code></pre></div>
+</section><section class="level2"><h2 id="latex-and-pdf-documents">LaTeX and PDF documents<a class="anchor" aria-label="anchor" href="#latex-and-pdf-documents"></a>
+</h2>
+<p>The same table prints as LaTeX in a document knitted to LaTeX or PDF, such as a Quarto document with <code>format: pdf</code>. Nothing needs to be set: topictable adds the LaTeX package it needs, topiclongtable, to the document, and <code><a href="../reference/typst_figure_rules.html">typst_figure_rules()</a></code> is not needed. For a LaTeX document made in another way, put the lines of <code><a href="../reference/topic_table_latex_preamble.html">topic_table_latex_preamble()</a></code> before its <code>\begin{document}</code> and write the table with <code>output = "latex"</code>:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">tbl</span>, output <span class="op">=</span> <span class="st">"latex"</span><span class="op">)</span></span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>\begingroup
+\TopicSetup{continued={(continued)},vertical=top,width=natural,rules=none,rule-space=false,keep-groups=true,keep-groups-min-fill=0.5}
+\begin{topiclongtable*}
+\begin{longtable}{FlTrTr}
+\hline
+{\bfseries Subject} &amp; {\bfseries Time} &amp; {\bfseries Concentration} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+\TopicGroupBreak{3}{0}\TopicLine \Topic[S01] &amp; 0 &amp; 0 \\[0pt]
+\TopicLine \Topic &amp; 1 &amp; 12.4 \\[0pt]
+\TopicLine \Topic &amp; 2 &amp; 8.1 \\[0pt]
+\TopicGroupBreak{3}{0}\TopicLine \Topic[S02] &amp; 0 &amp; 0 \\[0pt]
+\TopicLine \Topic &amp; 1 &amp; 15.2 \\[0pt]
+\TopicLine \Topic &amp; 2 &amp; 9.7 \\[0pt]
+\end{longtable}
+\end{topiclongtable*}
+\endgroup</code></pre>
+</div>
+</div>
+<p>LaTeX lays the table out over several runs, which Quarto, R Markdown and <code>latexmk</code> start by themselves. Topic columns are always columns in LaTeX, and columns without a width in <code>widths</code> do not wrap. <code><a href="../reference/format.topic_table.html">?format.topic_table</a></code> lists all the differences, and an option that LaTeX output cannot follow is an error.</p>
 </section><section class="level2"><h2 id="topic-layouts">Topic layouts<a class="anchor" aria-label="anchor" href="#topic-layouts"></a>
 </h2>
 <p>The <code>topic_layout</code> option controls where topic columns are placed. There are four choices:</p>
@@ -189,7 +218,7 @@
 <code>"auto"</code>: lets Typst pick at compile time, starting from all topic columns as columns and moving outer columns into the heading line one by one until the table fits without any topic column becoming narrower than its longest word or any topic value exceeding page height.</li>
 </ul>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">d_nested</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  Treatment <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Placebo"</span>, <span class="st">"Placebo"</span>, <span class="st">"Placebo"</span>, <span class="st">"Placebo"</span>, <span class="st">"Active"</span>, <span class="st">"Active"</span><span class="op">)</span>,</span>
 <span>  Subject <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"S01"</span>, <span class="st">"S01"</span>, <span class="st">"S02"</span>, <span class="st">"S02"</span>, <span class="st">"S03"</span>, <span class="st">"S03"</span><span class="op">)</span>,</span>
@@ -210,25 +239,25 @@
 <span><span class="va">tt_auto</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/topic_table.html">topic_table</a></span><span class="op">(</span><span class="va">d_nested</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Treatment"</span>, <span class="st">"Subject"</span><span class="op">)</span>, topic_layout <span class="op">=</span> <span class="st">"auto"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <p>Each layout records which topic columns go in the heading line and which stay as columns (with <code>"auto"</code> calling <code>topictable-topic-fitting(size.width)</code> to choose <code>form</code> at compile time):</p>
-<div class="sourceCode" id="cb8"><pre class="sourceCode typst"><code class="sourceCode typst"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co">// column:</span></span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>[<span class="kw">#</span>metadata<span class="op">((</span>caption: <span class="bu">none</span><span class="op">,</span> asked: <span class="op">(</span><span class="st">"column"</span><span class="op">,</span> <span class="st">"column"</span><span class="op">,),</span> heading: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">),</span> columns: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">0</span><span class="op">)))</span><span class="va">&lt;topictable-topic-form&gt;</span>]</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="co">// header (with topic_labels = TRUE):</span></span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="kw">#let</span> <span class="va">topictable-topic-pieces</span> <span class="op">=</span> <span class="op">(</span></span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>  <span class="op">([</span>Treatment: Placebo<span class="op">],</span> <span class="op">[</span>Treatment: Active<span class="op">],),</span></span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>  <span class="op">([</span>Subject: S01<span class="op">],</span> <span class="op">[</span>Subject: S02<span class="op">],</span> <span class="op">[</span>Subject: S03<span class="op">],),</span></span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="op">)</span></span>
-<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>[<span class="kw">#</span>metadata<span class="op">((</span>caption: <span class="bu">none</span><span class="op">,</span> asked: <span class="op">(</span><span class="st">"header"</span><span class="op">,</span> <span class="st">"header"</span><span class="op">,),</span> heading: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">0</span><span class="op">,</span> <span class="dv">2</span><span class="op">),</span> columns: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">2</span><span class="op">)))</span><span class="va">&lt;topictable-topic-form&gt;</span>]</span>
-<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="co">// mixed:</span></span>
-<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>[<span class="kw">#</span>metadata<span class="op">((</span>caption: <span class="bu">none</span><span class="op">,</span> asked: <span class="op">(</span><span class="st">"header"</span><span class="op">,</span> <span class="st">"column"</span><span class="op">,),</span> heading: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">0</span><span class="op">,</span> <span class="dv">1</span><span class="op">),</span> columns: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">1</span><span class="op">)))</span><span class="va">&lt;topictable-topic-form&gt;</span>]</span>
-<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="co">// auto:</span></span>
-<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>let form = topictable-topic-fitting(size.width)</span>
-<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>[<span class="kw">#</span>metadata<span class="op">((</span>caption: <span class="bu">none</span><span class="op">,</span> asked: <span class="op">(</span><span class="st">"auto"</span><span class="op">,),</span> heading: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">0</span><span class="op">,</span> form<span class="op">),</span> columns: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span>form<span class="op">)))</span><span class="va">&lt;topictable-topic-form&gt;</span>]</span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode typst"><code class="sourceCode typst"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co">// column:</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>[<span class="kw">#</span>metadata<span class="op">((</span>caption: <span class="bu">none</span><span class="op">,</span> asked: <span class="op">(</span><span class="st">"column"</span><span class="op">,</span> <span class="st">"column"</span><span class="op">,),</span> heading: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">),</span> columns: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">0</span><span class="op">)))</span><span class="va">&lt;topictable-topic-form&gt;</span>]</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="co">// header (with topic_labels = TRUE):</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="kw">#let</span> <span class="va">topictable-topic-pieces</span> <span class="op">=</span> <span class="op">(</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>  <span class="op">([</span>Treatment: Placebo<span class="op">],</span> <span class="op">[</span>Treatment: Active<span class="op">],),</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>  <span class="op">([</span>Subject: S01<span class="op">],</span> <span class="op">[</span>Subject: S02<span class="op">],</span> <span class="op">[</span>Subject: S03<span class="op">],),</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="op">)</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>[<span class="kw">#</span>metadata<span class="op">((</span>caption: <span class="bu">none</span><span class="op">,</span> asked: <span class="op">(</span><span class="st">"header"</span><span class="op">,</span> <span class="st">"header"</span><span class="op">,),</span> heading: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">0</span><span class="op">,</span> <span class="dv">2</span><span class="op">),</span> columns: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">2</span><span class="op">)))</span><span class="va">&lt;topictable-topic-form&gt;</span>]</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="co">// mixed:</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>[<span class="kw">#</span>metadata<span class="op">((</span>caption: <span class="bu">none</span><span class="op">,</span> asked: <span class="op">(</span><span class="st">"header"</span><span class="op">,</span> <span class="st">"column"</span><span class="op">,),</span> heading: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">0</span><span class="op">,</span> <span class="dv">1</span><span class="op">),</span> columns: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">1</span><span class="op">)))</span><span class="va">&lt;topictable-topic-form&gt;</span>]</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="co">// auto:</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>let form = topictable-topic-fitting(size.width)</span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>[<span class="kw">#</span>metadata<span class="op">((</span>caption: <span class="bu">none</span><span class="op">,</span> asked: <span class="op">(</span><span class="st">"auto"</span><span class="op">,),</span> heading: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">0</span><span class="op">,</span> form<span class="op">),</span> columns: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span>form<span class="op">)))</span><span class="va">&lt;topictable-topic-form&gt;</span>]</span></code></pre></div>
 </section><section class="level2"><h2 id="several-topic-columns">Several topic columns<a class="anchor" aria-label="anchor" href="#several-topic-columns"></a>
 </h2>
 <p>Give <code>topic_cols</code> in outer-to-inner order (such as <code>c("Treatment", "Subject")</code>). In <code>"column"</code> layout, an outer topic cell spans all of its inner groups, and starting a new outer group always starts a new inner group as well. (If your data frame is already grouped with <code><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">dplyr::group_by()</a></code>, <code><a href="../reference/topic_table.html">topic_table()</a></code> takes <code>topic_cols</code> from the grouping variables when omitted.)</p>
 <p>By default, when topic columns are shown as columns, <code>topictable</code> keeps fitting topic groups together across page breaks (<code>topic_keep_groups = TRUE</code>). It moves a group to the next page only when the current page is already at least half full (<code>topic_keep_groups_min_fill = 0.5</code>); for groups further out the threshold rises (0.75 one level out, then 0.875, and so on), so inner groups are kept together more readily than outer ones. Keeping groups together has no effect on topic columns placed in the heading line. Both are topic options (<code>keep_groups</code> and <code>keep_groups_min_fill</code> inside <code><a href="../reference/topictable_options_topic.html">topictable_options_topic()</a></code>); see <a href="options.html">Options: styling topic tables</a> (<code><a href="../articles/options.html">vignette("options", package = "topictable")</a></code>) for details. Adding <code>topic_rule = TRUE</code> draws horizontal divider rules between groups (across all inner columns on an outer change, and starting at the inner topic column on an inner change).</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tt_keep</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/topic_table.html">topic_table</a></span><span class="op">(</span></span>
 <span>  <span class="va">d_nested</span>,</span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Treatment"</span>, <span class="st">"Subject"</span><span class="op">)</span>,</span>
@@ -236,12 +265,12 @@
 <span>  topic_rule <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="sourceCode" id="cb10"><pre class="sourceCode typst"><code class="sourceCode typst"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>let min-fill = 0.75</span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co">// ...</span></span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>cells.push(if start &lt;= form { table.hline(y: number + group, stroke: 0.5pt) } else { table.hline(y: number + group, start: start - 1 - form, stroke: 0.5pt) })</span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode typst"><code class="sourceCode typst"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>let min-fill = 0.75</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="co">// ...</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>cells.push(if start &lt;= form { table.hline(y: number + group, stroke: 0.5pt) } else { table.hline(y: number + group, start: start - 1 - form, stroke: 0.5pt) })</span></code></pre></div>
 <p>The rows of every topic group must be <strong>contiguous</strong> (one unbroken run per combination of outer-to-inner topic values). Groups may appear in any order — they do not need to be alphabetical — so sorting or ordering the data frame by the topic columns before calling <code><a href="../reference/topic_table.html">topic_table()</a></code> is the simplest way to ensure contiguity. If a group’s rows are split across separate runs, <code><a href="../reference/topic_table.html">topic_table()</a></code> raises an error naming the split group:</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">d_split</span> <span class="op">&lt;-</span> <span class="va">d_nested</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">5</span>, <span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">4</span>, <span class="fl">6</span><span class="op">)</span>, <span class="op">]</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/topic_table.html">topic_table</a></span><span class="op">(</span><span class="va">d_split</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Treatment"</span>, <span class="st">"Subject"</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -255,27 +284,27 @@
 </h2>
 <p>When a topic group continues onto a new page, its repeated label is followed by <code>"(continued)"</code> by default — only where the mark fits without adding lines or changing row heights. Pass a single non-blank string to <code>topic_continued</code> to change the mark, or <code>NA</code> to omit it completely (use <code>NA</code>, never <code>NULL</code> or <code>""</code>, for no mark: <code>""</code> is refused, and <code>NULL</code> keeps the default).</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tt_cont_default</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/topic_table.html">topic_table</a></span><span class="op">(</span><span class="va">d</span>, <span class="st">"Subject"</span><span class="op">)</span></span>
 <span><span class="va">tt_cont_custom</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/topic_table.html">topic_table</a></span><span class="op">(</span><span class="va">d</span>, <span class="st">"Subject"</span>, topic_continued <span class="op">=</span> <span class="st">"(cont.)"</span><span class="op">)</span></span>
 <span><span class="va">tt_cont_none</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/topic_table.html">topic_table</a></span><span class="op">(</span><span class="va">d</span>, <span class="st">"Subject"</span>, topic_continued <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="sourceCode" id="cb14"><pre class="sourceCode typst"><code class="sourceCode typst"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co">// default:</span></span>
-<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="kw">#let</span> <span class="va">topictable-topic-continued</span> <span class="op">=</span> <span class="op">[</span> (continued)<span class="op">]</span></span>
-<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="co">// custom:</span></span>
-<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="kw">#let</span> <span class="va">topictable-topic-continued</span> <span class="op">=</span> <span class="op">[</span> (cont.)<span class="op">]</span></span>
-<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="co">// none (NA):</span></span>
-<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="kw">#let</span> <span class="va">topictable-topic-continued</span> <span class="op">=</span> <span class="op">[]</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode typst"><code class="sourceCode typst"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="co">// default:</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="kw">#let</span> <span class="va">topictable-topic-continued</span> <span class="op">=</span> <span class="op">[</span> (continued)<span class="op">]</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="co">// custom:</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="kw">#let</span> <span class="va">topictable-topic-continued</span> <span class="op">=</span> <span class="op">[</span> (cont.)<span class="op">]</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="co">// none (NA):</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="kw">#let</span> <span class="va">topictable-topic-continued</span> <span class="op">=</span> <span class="op">[]</span></span></code></pre></div>
 </section><section class="level2"><h2 id="formatting-cells">Formatting cells<a class="anchor" aria-label="anchor" href="#formatting-cells"></a>
 </h2>
 <p><code><a href="../reference/topic_table.html">topic_table()</a></code> escapes all non-raw cell text and column names automatically so Typst markup characters (such as <code>*</code>, <code>_</code>, <code>#</code>, <code>$</code>, <code>@</code>, <code>&lt;</code>, <code>&gt;</code>, <code>[</code>, <code>]</code>, <code>/</code>, <code>=</code>, <code>-</code>, <code>+</code>, <code>~</code>, <code>'</code>, <code>"</code>, <code>^</code>, and <code>\</code>) render literally. Do not pre-escape a data frame before passing it to <code><a href="../reference/topic_table.html">topic_table()</a></code>. Use <code><a href="../reference/typst_escape.html">typst_escape()</a></code> directly when placing literal text into captions or raw markup cells, and <code><a href="../reference/typst_escape_df.html">typst_escape_df()</a></code> when escaping character and factor columns for hand-built Typst outside <code><a href="../reference/topic_table.html">topic_table()</a></code>:</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/typst_escape.html">typst_escape</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"a*b_c"</span>, <span class="st">"1. item"</span>, <span class="st">"http://example.com"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] "a\\*b\\_c"              "1\\. item"              "http:\\/\\/example.com"</code></pre>
 </div>
-<div class="sourceCode cell-code" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/typst_escape_df.html">typst_escape_df</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>Note <span class="op">=</span> <span class="st">"a*b"</span>, Group <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="st">"g_1"</span><span class="op">)</span>, Value <span class="op">=</span> <span class="op">-</span><span class="fl">1.5</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>   Note Group Value
@@ -298,7 +327,7 @@
 <strong><code>caption</code></strong>: a single string (or <code>NA</code> for none) that names the table in Typst compile errors and metadata; it is not printed inside <code>#table(...)</code> because Quarto’s table div supplies the visible caption.</li>
 </ul>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">d_fmt</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  Subject <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"S01"</span>, <span class="st">"S01"</span>, <span class="st">"S02"</span>, <span class="st">"S02"</span><span class="op">)</span>,</span>
 <span>  Metric <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"C_max"</span>, <span class="st">"Change*"</span>, <span class="st">"C_max"</span>, <span class="st">"Change*"</span><span class="op">)</span>,</span>
@@ -316,35 +345,35 @@
 <span>  raw_cols <span class="op">=</span> <span class="st">"Formula"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="sourceCode" id="cb20"><pre class="sourceCode typst"><code class="sourceCode typst"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">#let</span> <span class="va">topictable-topic-rows</span> <span class="op">=</span> <span class="op">(</span></span>
-<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>  <span class="op">(</span><span class="dv">1</span><span class="op">,</span> <span class="op">(</span><span class="dv">0</span><span class="op">,),</span> <span class="op">([</span>C<span class="sc">\_</span>max<span class="op">],</span> <span class="op">[</span>12.4<span class="op">],</span> <span class="op">[</span><span class="ss">$C_0$</span><span class="op">],)),</span></span>
-<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>  <span class="op">(</span><span class="dv">2</span><span class="op">,</span> <span class="op">(</span><span class="dv">0</span><span class="op">,),</span> <span class="op">([</span>Change<span class="sc">\*</span><span class="op">],</span> <span class="op">[</span><span class="sc">\u{2212}</span>1.5<span class="op">],</span> <span class="op">[</span><span class="ss">$Delta C$</span><span class="op">],)),</span></span>
-<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>  <span class="op">(</span><span class="dv">1</span><span class="op">,</span> <span class="op">(</span><span class="dv">1</span><span class="op">,),</span> <span class="op">([</span>C<span class="sc">\_</span>max<span class="op">],</span> <span class="op">[</span>15.2<span class="op">],</span> <span class="op">[</span><span class="ss">$C_0$</span><span class="op">],)),</span></span>
-<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>  <span class="op">(</span><span class="dv">2</span><span class="op">,</span> <span class="op">(</span><span class="dv">1</span><span class="op">,),</span> <span class="op">([</span>Change<span class="sc">\*</span><span class="op">],</span> <span class="op">[</span><span class="sc">\u{2212}</span>0.8<span class="op">],</span> <span class="op">[</span><span class="ss">$Delta C$</span><span class="op">],)),</span></span>
-<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a><span class="op">)</span></span>
-<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a><span class="co">// ...</span></span>
-<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>table(</span>
-<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>  columns: (auto,) * (1 - form) + (3cm, auto, 3cm,),</span>
-<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>  align: (left,) * (1 - form) + (center, right, left,),</span>
-<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>  stroke: none,</span>
-<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>  table.vline(x: 2 - form),</span>
-<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>  table.header(</span>
-<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>    repeat: true,</span>
-<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>    table.hline(),</span>
-<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>    ..range(form, 1).map(level =&gt; head(level + 1, topictable-topic-heads.at(level))),</span>
-<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a>    [*Metric*], [*Value*], [*Formula*],</span>
-<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a>    table.hline(),</span>
-<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a>  ),</span>
-<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a>  ..cells,</span>
-<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a>  table.hline(),</span>
-<span id="cb20-22"><a href="#cb20-22" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb20-23"><a href="#cb20-23" aria-hidden="true" tabindex="-1"></a><span class="co">// ...</span></span>
-<span id="cb20-24"><a href="#cb20-24" aria-hidden="true" tabindex="-1"></a>[<span class="kw">#</span>metadata<span class="op">((</span>caption: <span class="st">"Summary metrics by subject"</span><span class="op">,</span> asked: <span class="op">(</span><span class="st">"column"</span><span class="op">,),</span> heading: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">),</span> columns: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">0</span><span class="op">)))</span><span class="va">&lt;topictable-topic-form&gt;</span>]</span></code></pre></div>
+<div class="sourceCode" id="cb22"><pre class="sourceCode typst"><code class="sourceCode typst"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">#let</span> <span class="va">topictable-topic-rows</span> <span class="op">=</span> <span class="op">(</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>  <span class="op">(</span><span class="dv">1</span><span class="op">,</span> <span class="op">(</span><span class="dv">0</span><span class="op">,),</span> <span class="op">([</span>C<span class="sc">\_</span>max<span class="op">],</span> <span class="op">[</span>12.4<span class="op">],</span> <span class="op">[</span><span class="ss">$C_0$</span><span class="op">],)),</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>  <span class="op">(</span><span class="dv">2</span><span class="op">,</span> <span class="op">(</span><span class="dv">0</span><span class="op">,),</span> <span class="op">([</span>Change<span class="sc">\*</span><span class="op">],</span> <span class="op">[</span><span class="sc">\u{2212}</span>1.5<span class="op">],</span> <span class="op">[</span><span class="ss">$Delta C$</span><span class="op">],)),</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>  <span class="op">(</span><span class="dv">1</span><span class="op">,</span> <span class="op">(</span><span class="dv">1</span><span class="op">,),</span> <span class="op">([</span>C<span class="sc">\_</span>max<span class="op">],</span> <span class="op">[</span>15.2<span class="op">],</span> <span class="op">[</span><span class="ss">$C_0$</span><span class="op">],)),</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>  <span class="op">(</span><span class="dv">2</span><span class="op">,</span> <span class="op">(</span><span class="dv">1</span><span class="op">,),</span> <span class="op">([</span>Change<span class="sc">\*</span><span class="op">],</span> <span class="op">[</span><span class="sc">\u{2212}</span>0.8<span class="op">],</span> <span class="op">[</span><span class="ss">$Delta C$</span><span class="op">],)),</span></span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a><span class="op">)</span></span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a><span class="co">// ...</span></span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>table(</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>  columns: (auto,) * (1 - form) + (3cm, auto, 3cm,),</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>  align: (left,) * (1 - form) + (center, right, left,),</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>  stroke: none,</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>  table.vline(x: 2 - form),</span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>  table.header(</span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>    repeat: true,</span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>    table.hline(),</span>
+<span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a>    ..range(form, 1).map(level =&gt; head(level + 1, topictable-topic-heads.at(level))),</span>
+<span id="cb22-17"><a href="#cb22-17" aria-hidden="true" tabindex="-1"></a>    [*Metric*], [*Value*], [*Formula*],</span>
+<span id="cb22-18"><a href="#cb22-18" aria-hidden="true" tabindex="-1"></a>    table.hline(),</span>
+<span id="cb22-19"><a href="#cb22-19" aria-hidden="true" tabindex="-1"></a>  ),</span>
+<span id="cb22-20"><a href="#cb22-20" aria-hidden="true" tabindex="-1"></a>  ..cells,</span>
+<span id="cb22-21"><a href="#cb22-21" aria-hidden="true" tabindex="-1"></a>  table.hline(),</span>
+<span id="cb22-22"><a href="#cb22-22" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb22-23"><a href="#cb22-23" aria-hidden="true" tabindex="-1"></a><span class="co">// ...</span></span>
+<span id="cb22-24"><a href="#cb22-24" aria-hidden="true" tabindex="-1"></a>[<span class="kw">#</span>metadata<span class="op">((</span>caption: <span class="st">"Summary metrics by subject"</span><span class="op">,</span> asked: <span class="op">(</span><span class="st">"column"</span><span class="op">,),</span> heading: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">),</span> columns: topictable-topic-names<span class="op">.</span>slice<span class="op">(</span><span class="dv">0</span><span class="op">)))</span><span class="va">&lt;topictable-topic-form&gt;</span>]</span></code></pre></div>
 </section><section class="level2"><h2 id="choosing-page-orientation-for-a-family-of-tables">Choosing page orientation for a family of tables<a class="anchor" aria-label="anchor" href="#choosing-page-orientation-for-a-family-of-tables"></a>
 </h2>
 <p>When a document contains several related tables (such as one listing per study), wrapping them with <code><a href="../reference/topic_table_page_open.html">topic_table_page_open()</a></code>, <code><a href="../reference/topic_table_page_open.html">topic_table_page_slot()</a></code>, and <code><a href="../reference/topic_table_page_open.html">topic_table_page_close()</a></code> lets Typst measure all of them together and pick one page orientation (portrait or landscape) and, with <code>topic_layout = "auto"</code>, one shared topic layout across the whole family. Pass <code>labels</code> to record table labels (using <code>NA</code> for any unlabeled table), and place the open and close calls at the top level of the Typst document — not inside a Quarto div, callout, or list — with each table’s figure div surrounding its slot.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">t1</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/topic_table.html">topic_table</a></span><span class="op">(</span><span class="va">d</span>, topic_cols <span class="op">=</span> <span class="st">"Subject"</span>, caption <span class="op">=</span> <span class="st">"Study A"</span>, topic_layout <span class="op">=</span> <span class="st">"auto"</span><span class="op">)</span></span>
 <span><span class="va">t2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/topic_table.html">topic_table</a></span><span class="op">(</span><span class="va">d</span>, topic_cols <span class="op">=</span> <span class="st">"Subject"</span>, caption <span class="op">=</span> <span class="st">"Study B"</span>, topic_layout <span class="op">=</span> <span class="st">"auto"</span><span class="op">)</span></span>
 <span></span>
@@ -357,35 +386,35 @@
 <span><span class="va">page_close</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/topic_table_page_open.html">topic_table_page_close</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 </div>
 <p><code><a href="../reference/topic_table_page_open.html">topic_table_page_open()</a></code> writes the wrapper definitions and each table’s member dictionary, ending with the <code>#topictable-page(...)[</code> call; each slot emits a <code>#metadata(...)&lt;topictable-page-slot&gt;</code> placeholder, and <code><a href="../reference/topic_table_page_open.html">topic_table_page_close()</a></code> closes the block with <code>]</code>:</p>
-<div class="sourceCode" id="cb22"><pre class="sourceCode typst"><code class="sourceCode typst"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="co">// ... page wrapper and member definitions ...</span></span>
-<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a><span class="kw">#</span>topictable-page<span class="op">((</span>topictable-page-member-1<span class="op">,</span> topictable-page-member-2<span class="op">,),</span> asked<span class="op">:</span> <span class="st">"auto"</span><span class="op">,</span> limit<span class="op">:</span> <span class="bu">auto</span><span class="op">)[</span></span>
-<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="kw">#</span>metadata<span class="op">(</span><span class="dv">0</span><span class="op">)</span><span class="va">&lt;topictable-page-slot&gt;</span></span>
-<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="kw">#</span>metadata<span class="op">(</span><span class="dv">1</span><span class="op">)</span><span class="va">&lt;topictable-page-slot&gt;</span></span>
-<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a><span class="op">]</span></span></code></pre></div>
+<div class="sourceCode" id="cb24"><pre class="sourceCode typst"><code class="sourceCode typst"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="co">// ... page wrapper and member definitions ...</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="kw">#</span>topictable-page<span class="op">((</span>topictable-page-member-1<span class="op">,</span> topictable-page-member-2<span class="op">,),</span> asked<span class="op">:</span> <span class="st">"auto"</span><span class="op">,</span> limit<span class="op">:</span> <span class="bu">auto</span><span class="op">)[</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="kw">#</span>metadata<span class="op">(</span><span class="dv">0</span><span class="op">)</span><span class="va">&lt;topictable-page-slot&gt;</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a><span class="kw">#</span>metadata<span class="op">(</span><span class="dv">1</span><span class="op">)</span><span class="va">&lt;topictable-page-slot&gt;</span></span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a><span class="op">]</span></span></code></pre></div>
 <p>You can also force an orientation or tune the wrapping threshold with the <code>page_orientation</code> and <code>page_limit</code> options, passed to <code><a href="../reference/topic_table_page_open.html">topic_table_page_open()</a></code> in <code>...</code> or <code>options</code>; see <a href="options.html">Options: styling topic tables</a> for details.</p>
 </section><section class="level2"><h2 id="styling">Styling<a class="anchor" aria-label="anchor" href="#styling"></a>
 </h2>
 <p>Visual options — fonts, colors, fills, row striping, rules, padding, and session-wide themes — can be passed directly in <code>...</code> or bundled into a reusable <code><a href="../reference/topictable_options.html">topictable_options()</a></code> object:</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tt_styled</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/topic_table.html">topic_table</a></span><span class="op">(</span><span class="va">d</span>, <span class="st">"Subject"</span>, header_fill <span class="op">=</span> <span class="st">"grey90"</span>, topic_rule <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="sourceCode" id="cb24"><pre class="sourceCode typst"><code class="sourceCode typst"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>cells.push(if start &lt;= form { table.hline(y: number + group, stroke: 0.5pt) } else { table.hline(y: number + group, start: start - 1 - form, stroke: 0.5pt) })</span>
-<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="co">// ...</span></span>
-<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>table(</span>
-<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>  columns: (auto,) * (1 - form) + (auto,) * 2,</span>
-<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>  align: (left,) * (1 - form) + (right, right,),</span>
-<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>  stroke: none,</span>
-<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>  table.header(</span>
-<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    repeat: true,</span>
-<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    table.hline(),</span>
-<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    ..range(form, 1).map(level =&gt; table.cell(fill: rgb("<span class="kw">#</span>e5e5e5ff"), head(level + 1, topictable-topic-heads.at(level)))),</span>
-<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>    table.cell(fill: rgb("<span class="kw">#</span>e5e5e5ff"), [*Time*]), table.cell(fill: rgb("<span class="kw">#</span>e5e5e5ff"), [*Concentration*]),</span>
-<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>    table.hline(),</span>
-<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>  ),</span>
-<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>  ..cells,</span>
-<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a>  table.hline(),</span>
-<span id="cb24-16"><a href="#cb24-16" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<div class="sourceCode" id="cb26"><pre class="sourceCode typst"><code class="sourceCode typst"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>cells.push(if start &lt;= form { table.hline(y: number + group, stroke: 0.5pt) } else { table.hline(y: number + group, start: start - 1 - form, stroke: 0.5pt) })</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a><span class="co">// ...</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>table(</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>  columns: (auto,) * (1 - form) + (auto,) * 2,</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>  align: (left,) * (1 - form) + (right, right,),</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>  stroke: none,</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>  table.header(</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>    repeat: true,</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>    table.hline(),</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>    ..range(form, 1).map(level =&gt; table.cell(fill: rgb("<span class="kw">#</span>e5e5e5ff"), head(level + 1, topictable-topic-heads.at(level)))),</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>    table.cell(fill: rgb("<span class="kw">#</span>e5e5e5ff"), [*Time*]), table.cell(fill: rgb("<span class="kw">#</span>e5e5e5ff"), [*Concentration*]),</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>    table.hline(),</span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>  ),</span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>  ..cells,</span>
+<span id="cb26-15"><a href="#cb26-15" aria-hidden="true" tabindex="-1"></a>  table.hline(),</span>
+<span id="cb26-16"><a href="#cb26-16" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 <p>For the full options system — option groups, colors, <code><a href="../reference/topictable_options.html">topictable_options()</a></code>, <code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code>, and <code>options(topictable.options = ...)</code> — see <a href="options.html">Options: styling topic tables</a> (<code><a href="../articles/options.html">vignette("options", package = "topictable")</a></code>).</p>
 </section><script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {

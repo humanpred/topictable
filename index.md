@@ -1,13 +1,14 @@
 # topictable
 
-`topictable` formats a data frame as raw Typst `#table(...)` source with
-repeating column headers and optional repeating topic columns whose
-group values reappear at the top of each page a group continues onto. It
-supports:
+`topictable` formats a data frame as raw Typst `#table(...)` or LaTeX
+`longtable` source with repeating column headers and optional repeating
+topic columns whose group values reappear at the top of each page a
+group continues onto. It supports:
 
 - **Topic layouts**: keep topic columns at the left of the table
-  (`"column"`, reproducing LaTeX’s `TopicLongTable`), place them in a
-  repeating heading line (`"header"`), mix outer heading lines with
+  (`"column"`, like the LaTeX package
+  [topiclongtable](https://ctan.org/pkg/topiclongtable)), place them in
+  a repeating heading line (`"header"`), mix outer heading lines with
   inner topic columns, or let Typst choose automatically (`"auto"`).
 - **Continuation marks**: mark repeated topic values (default
   `"(continued)"`) only where the mark fits without adding lines or
@@ -17,12 +18,27 @@ supports:
   [`typst_escape_df()`](https://humanpred.github.io/topictable/reference/typst_escape_df.md)),
   minus signs (U+2212) in numeric columns, per-column alignment, track
   widths, leading row-header columns, and raw Typst markup columns.
+- **LaTeX output**: the same tables in documents knitted to LaTeX or
+  PDF, with the LaTeX package they need included.
 - **Page orientation wrapper**: measure one or more tables in Typst to
   choose portrait or landscape orientation and a shared topic layout
   across a family of tables
   ([`topic_table_page_open()`](https://humanpred.github.io/topictable/reference/topic_table_page_open.md),
   [`topic_table_page_slot()`](https://humanpred.github.io/topictable/reference/topic_table_page_open.md),
   [`topic_table_page_close()`](https://humanpred.github.io/topictable/reference/topic_table_page_open.md)).
+
+## Installation
+
+Install the development version from GitHub:
+
+``` r
+
+# install.packages("pak")
+pak::pak("humanpred/topictable")
+```
+
+Compiling the tables needs [Typst](https://typst.app/), which
+[Quarto](https://quarto.org/) includes.
 
 ## Example
 
@@ -48,6 +64,18 @@ tbl <- topic_table(
 
 cat(format(tbl), sep = "\n")
 ```
+
+## LaTeX and PDF documents
+
+In a Quarto document with `format: pdf`, or an R Markdown document with
+`output: pdf_document`, printing a `topic_table` writes LaTeX, and adds
+the LaTeX package [topiclongtable](https://ctan.org/pkg/topiclongtable),
+which topictable includes, to the document. For other LaTeX documents,
+use `format(tbl, output = "latex")` in the body and
+[`topic_table_latex_preamble()`](https://humanpred.github.io/topictable/reference/topic_table_latex_preamble.md)
+in the preamble.
+[`?format.topic_table`](https://humanpred.github.io/topictable/reference/format.topic_table.md)
+lists what differs from Typst.
 
 ## Using in Quarto (`format: typst`)
 

@@ -47,7 +47,8 @@ topic_table_page_close()
   Flattened option overrides routed like
   [`topictable_options()`](https://humanpred.github.io/topictable/reference/topictable_options.md)
   (for example `page_orientation = "landscape"`, `page_limit = 1.25`),
-  taking precedence over `options`.
+  taking precedence over `options`. Only page options apply here; others
+  given in `...` are an error, and in `options` they are ignored.
 
 - index:
 

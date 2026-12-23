@@ -39,8 +39,14 @@
 
   Format, print, and knit a `topic_table`
 
+- [`latex_escape()`](https://humanpred.github.io/topictable/reference/latex_escape.md)
+  : Escape text for LaTeX
+
 - [`topic_table()`](https://humanpred.github.io/topictable/reference/topic_table.md)
   : Create a Typst table with optional repeating topic values
+
+- [`topic_table_latex_preamble()`](https://humanpred.github.io/topictable/reference/topic_table_latex_preamble.md)
+  : LaTeX preamble for topic tables
 
 - [`topic_table_page_open()`](https://humanpred.github.io/topictable/reference/topic_table_page_open.md)
   [`topic_table_page_slot()`](https://humanpred.github.io/topictable/reference/topic_table_page_open.md)

@@ -26,7 +26,8 @@ typst_figure_rules(options = NULL, ...)
   (for example `figure_breakable = FALSE`,
   `figure_caption_sticky = FALSE`,
   `figure_caption_position = "bottom"`), taking precedence over
-  `options`.
+  `options`. Only figure options apply here; others given in `...` are
+  an error, and in `options` they are ignored.
 
 ## Value
 

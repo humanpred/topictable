@@ -18,13 +18,13 @@ topic_table(x, ...)
 topic_table(
   x,
   topic_cols = character(0),
+  ...,
   caption = NULL,
   align = NULL,
   widths = NULL,
   header_cols = NULL,
   raw_cols = character(0),
-  options = NULL,
-  ...
+  options = NULL
 )
 
 # S3 method for class 'grouped_df'
@@ -34,13 +34,13 @@ topic_table(x, topic_cols = NULL, ...)
 topic_table(
   x,
   topic_cols = NULL,
+  ...,
   caption = NULL,
   align = NULL,
   widths = NULL,
   header_cols = NULL,
   raw_cols = NULL,
-  options = NULL,
-  ...
+  options = NULL
 )
 
 # Default S3 method
@@ -51,9 +51,10 @@ topic_table(x, ...)
 
 - x:
 
-  A `data.frame` (including tibbles and `grouped_df` objects), or an
-  existing `"topic_table"` object whose arguments and options are to be
-  overridden.
+  A `data.frame` (including tibbles and `grouped_df` objects) with a
+  distinct name for every column and no matrix or data frame columns, or
+  an existing `"topic_table"` object whose arguments and options are to
+  be overridden.
 
 - ...:
 
@@ -62,7 +63,8 @@ topic_table(x, ...)
   [`topictable_options()`](https://humanpred.github.io/topictable/reference/topictable_options.md)
   (for example `topic_layout = "header"`, `topic_labels = TRUE`,
   `topic_continued = NA`, `topic_rule = TRUE`,
-  `topic_keep_groups = FALSE`), taking precedence over `options`. For
+  `topic_keep_groups = FALSE`), taking precedence over `options`.
+  Arguments after `...` must be given by their full names. For
   `topic_table.grouped_df()`, additional arguments passed to
   `topic_table.data.frame()`. Unused by `topic_table.default()`.
 
@@ -166,10 +168,11 @@ topic columns at once or for each (or leaves it to the table, with
 `"auto"`; see below):
 
 - `"column"` (the default) keeps the topic column as a column, at the
-  left of the table and left-aligned, as LaTeX's TopicLongTable does. A
-  group's cell spans its rows (`table.cell(rowspan: n, ...)`) from the
-  group's first row down to its last row, splitting at page (or page
-  column) breaks so a new span starts at the top of each page the group
+  left of the table and left-aligned, as the LaTeX package
+  [topiclongtable](https://ctan.org/pkg/topiclongtable) does. A group's
+  cell spans its rows (`table.cell(rowspan: n, ...)`) from the group's
+  first row down to its last row, splitting at page (or page column)
+  breaks so a new span starts at the top of each page the group
   continues onto, showing the value followed by the continuation mark
   ("S001 (continued)") where the mark has room; see below. An outer
   topic's cell spans its inner groups. Where Typst has to narrow a topic
@@ -381,6 +384,14 @@ type, not by how a text reads: the `-` of a column of text, of a factor,
 of a date or a date-time, of a column name and of the continuation mark
 stays a hyphen-minus. A numeric topic column is a numeric column, and
 its values have the minus sign in their column and in the heading line.
+
+Each cell is written as [`format()`](https://rdrr.io/r/base/format.html)
+shows its value alone, so numbers in a column can differ in their number
+of decimals and large or small ones can be in scientific notation. Give
+a column that is already text (from
+[`formatC()`](https://rdrr.io/r/base/formatc.html), for example) for
+control over this, with `align` to keep it right-aligned. Date-times are
+formatted as a column, so all of them show a time when any does.
 
 ## Examples
 

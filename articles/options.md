@@ -148,8 +148,9 @@ table(
 )
 ```
 
-`NA` is the only “none”: it clears an option, or resets a whole group to
-its defaults. `NULL` is an option not given, so it changes nothing.
+`NA` is the only “none”: it clears an option that can be unset, or
+resets a whole group to its defaults. `NULL` is an option not given, so
+it changes nothing.
 
 ``` r
 

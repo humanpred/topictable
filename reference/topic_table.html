@@ -68,13 +68,13 @@ repeating-header table.</p>
 <span><span class="fu">topic_table</span><span class="op">(</span></span>
 <span>  <span class="va">x</span>,</span>
 <span>  topic_cols <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span>,</span>
+<span>  <span class="va">...</span>,</span>
 <span>  caption <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  align <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  widths <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  header_cols <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  raw_cols <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span>,</span>
-<span>  options <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  <span class="va">...</span></span>
+<span>  options <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'grouped_df'</span></span>
@@ -84,13 +84,13 @@ repeating-header table.</p>
 <span><span class="fu">topic_table</span><span class="op">(</span></span>
 <span>  <span class="va">x</span>,</span>
 <span>  topic_cols <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span>,</span>
 <span>  caption <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  align <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  widths <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  header_cols <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  raw_cols <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  options <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  <span class="va">...</span></span>
+<span>  options <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Default S3 method</span></span>
@@ -102,7 +102,8 @@ repeating-header table.</p>
 
 
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>A <code>data.frame</code> (including tibbles and <code>grouped_df</code> objects), or an
+<dd><p>A <code>data.frame</code> (including tibbles and <code>grouped_df</code> objects) with a
+distinct name for every column and no matrix or data frame columns, or an
 existing <code>"topic_table"</code> object whose arguments and options are to be
 overridden.</p></dd>
 
@@ -112,7 +113,8 @@ overridden.</p></dd>
 flattened option overrides routed like <code><a href="topictable_options.html">topictable_options()</a></code> (for
 example <code>topic_layout = "header"</code>, <code>topic_labels = TRUE</code>,
 <code>topic_continued = NA</code>, <code>topic_rule = TRUE</code>, <code>topic_keep_groups = FALSE</code>),
-taking precedence over <code>options</code>. For <code>topic_table.grouped_df()</code>,
+taking precedence over <code>options</code>. Arguments after <code>...</code> must be given by
+their full names. For <code>topic_table.grouped_df()</code>,
 additional arguments passed to <code>topic_table.data.frame()</code>. Unused by
 <code>topic_table.default()</code>.</p></dd>
 
@@ -211,7 +213,8 @@ order, and the check does not depend on locale. A topic column is shown
 in one of two places, and <code>topic_layout</code> says which, for all the topic
 columns at once or for each (or leaves it to the table, with <code>"auto"</code>;
 see below):</p><ul><li><p><code>"column"</code> (the default) keeps the topic column as a column, at the
-left of the table and left-aligned, as LaTeX's TopicLongTable does. A
+left of the table and left-aligned, as the LaTeX package
+<a href="https://ctan.org/pkg/topiclongtable" class="external-link">topiclongtable</a> does. A
 group's cell spans its rows (<code>table.cell(rowspan: n, ...)</code>) from the
 group's first row down to its last row, splitting at page (or page
 column) breaks so a new span starts at the top of each page the group
@@ -392,6 +395,12 @@ type, not by how a text reads: the <code>-</code> of a column of text, of a fact
 of a date or a date-time, of a column name and of the continuation mark
 stays a hyphen-minus. A numeric topic column is a numeric column, and
 its values have the minus sign in their column and in the heading line.</p>
+<p>Each cell is written as <code><a href="https://rdrr.io/r/base/format.html" class="external-link">format()</a></code> shows its value alone, so numbers in a
+column can differ in their number of decimals and large or small ones can
+be in scientific notation. Give a column that is already text (from
+<code><a href="https://rdrr.io/r/base/formatc.html" class="external-link">formatC()</a></code>, for example) for control over this, with <code>align</code> to keep it
+right-aligned. Date-times are formatted as a column, so all of them show a
+time when any does.</p>
     </div>
 
     <div class="section level2">

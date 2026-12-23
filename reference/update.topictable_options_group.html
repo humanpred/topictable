@@ -94,7 +94,8 @@ options by default (<code>all = FALSE</code>), or the full option tree (<code>al
 <li><p><code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> writes <code>format(x, all = all)</code> with <code><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat()</a></code> and returns <code>x</code>
 invisibly.</p></li>
 <li><p><code><a href="https://rdrr.io/r/base/list.html" class="external-link">as.list()</a></code> converts an option-group object recursively into a plain
-nested R list.</p></li>
+nested R list. It also holds, always as <code>NULL</code>, the options its group does
+not allow (such as <code>header$fill$stripe</code>).</p></li>
 </ul></div>
 
     <div class="section level2">
