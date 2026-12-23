@@ -435,8 +435,10 @@ values display in heading lines (`topic_missing_text`,
 mark (`NULL`, like any option not given, keeps the default
 `"(continued)"`); `topic_keep_groups = TRUE` keeps fitting groups
 together across page breaks, with `topic_keep_groups_min_fill` (in
-`[0, 1]`, default `0.5`) setting the minimum page fill before an outer
-group breaks early.
+`[0, 1]`, default `0.5`) setting how full a page must be before a group
+moves whole to the next page; the threshold rises for groups further out
+(0.75 one level out, then 0.875). Keeping groups together applies only
+to topic columns shown as columns.
 
 ``` r
 

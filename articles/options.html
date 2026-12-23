@@ -30,6 +30,7 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
+<li class="nav-item"><a class="nav-link" href="../articles/topictable.html">Get started</a></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="active nav-item"><a class="nav-link" href="../articles/index.html">Articles</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -387,7 +388,7 @@
 </div>
 </section><section class="level2"><h2 id="topic-presentation-options">Topic presentation options<a class="anchor" aria-label="anchor" href="#topic-presentation-options"></a>
 </h2>
-<p>The <code>topic</code> group controls where topic columns appear (<code>topic_layout</code>: <code>"column"</code>, <code>"header"</code>, a mixed vector with <code>"header"</code> before <code>"column"</code>, or <code>"auto"</code>), whether heading lines include column names (<code>topic_labels</code>, <code>topic_label_sep</code>), and how missing or empty topic values display in heading lines (<code>topic_missing_text</code>, <code>topic_blank_text</code>). Set <code>topic_continued = NA</code> to omit the continuation mark (<code>NULL</code>, like any option not given, keeps the default <code>"(continued)"</code>); <code>topic_keep_groups = TRUE</code> keeps fitting groups together across page breaks, with <code>topic_keep_groups_min_fill</code> (in <code>[0, 1]</code>, default <code>0.5</code>) setting the minimum page fill before an outer group breaks early.</p>
+<p>The <code>topic</code> group controls where topic columns appear (<code>topic_layout</code>: <code>"column"</code>, <code>"header"</code>, a mixed vector with <code>"header"</code> before <code>"column"</code>, or <code>"auto"</code>), whether heading lines include column names (<code>topic_labels</code>, <code>topic_label_sep</code>), and how missing or empty topic values display in heading lines (<code>topic_missing_text</code>, <code>topic_blank_text</code>). Set <code>topic_continued = NA</code> to omit the continuation mark (<code>NULL</code>, like any option not given, keeps the default <code>"(continued)"</code>); <code>topic_keep_groups = TRUE</code> keeps fitting groups together across page breaks, with <code>topic_keep_groups_min_fill</code> (in <code>[0, 1]</code>, default <code>0.5</code>) setting how full a page must be before a group moves whole to the next page; the threshold rises for groups further out (0.75 one level out, then 0.875). Keeping groups together applies only to topic columns shown as columns.</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb40"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">d2</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
