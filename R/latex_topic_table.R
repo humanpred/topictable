@@ -250,21 +250,8 @@
   unlist(lapply(unclass(opts), .latex_option_colors), use.names = FALSE)
 }
 
-# A column's cells as LaTeX: as `.typst_column_text()`, with LaTeX's escapes and
-# minus sign.
 .latex_column_text <- function(x, raw = FALSE, na_text = NULL, minus_sign = TRUE) {
-  is_na <- is.na(x)
-  text <- .column_display_text(x)
-  if (!raw) {
-    text <- latex_escape(text)
-    if (is.numeric(x) && isTRUE(minus_sign)) {
-      text <- gsub("-", "$-$", text, fixed = TRUE)
-    }
-  }
-  if (!is.null(na_text)) {
-    text[is_na] <- latex_escape(na_text)
-  }
-  text
+  .escaped_column_text(x, latex_escape, "$-$", raw = raw, na_text = na_text, minus_sign = minus_sign)
 }
 
 # The topic columns' cells: `\Topic[value]` where a group starts and `\Topic`
@@ -416,11 +403,9 @@
   }
   data_cols <- setdiff(names(x), topic_cols)
   n_data <- length(data_cols)
-  # The outermost topics that are in the heading line, or with "auto" those that
-  # LaTeX can put there. A table has to keep a column, so one whose every
-  # column is a topic column keeps the innermost.
-  auto <- nrow(x) > 0L && any(layout == "auto") && length(topic_cols) > (n_data == 0L)
-  n_head <- if (auto) length(topic_cols) - (n_data == 0L) else sum(layout == "header")
+  forms <- .topic_forms(layout, nrow(x), n_data)
+  auto <- forms$auto
+  n_head <- forms$n_head
   shown_topics <- if (auto) topic_cols else topic_cols[seq_along(topic_cols) > n_head]
   # The columns LaTeX leaves out where their topic is in the heading line.
   optional <- seq_len(if (auto) n_head else 0L)

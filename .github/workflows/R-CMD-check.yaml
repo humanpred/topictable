@@ -30,6 +30,8 @@ jobs:
       R_KEEP_PKG_SOURCE: yes
       # Makes the LaTeX compile tests fail, not skip, where LaTeX is installed.
       TOPICTABLE_LATEX: ${{ matrix.config.latex || false }}
+      # The same for the browser tests; GitHub's Ubuntu machines have Chrome.
+      TOPICTABLE_CHROME: ${{ matrix.config.latex || false }}
 
     steps:
       - uses: actions/checkout@v6
