@@ -2837,7 +2837,7 @@ topic_table.default <- function(x, ...) {
 
 #' Format, print, and knit a `topic_table`
 #'
-#' Convert a [topic_table()] object to Typst or LaTeX source lines
+#' Convert a [topic_table()] object to Typst, LaTeX or HTML source lines
 #' (`format()`), a single source string (`as.character()`), print the source
 #' (`print()`), or emit a fenced raw block for Quarto/knitr (`knit_print()`).
 #'
@@ -2876,10 +2876,43 @@ topic_table.default <- function(x, ...) {
 #'   top of their cell are an error of class `"topictable_error_latex"`.
 #' * The page wrapper ([topic_table_page_open()]) is for Typst only.
 #'
+#' @section HTML output:
+#' As HTML, a table is a `<table>` whose topic values are merged cells, after a
+#' `<style>` with the rules it needs, so that the lines can be put in any page.
+#' A document knitted to HTML gets it by itself. On screen there are no pages: a
+#' topic value stays at the top of the window while the rows of its group scroll
+#' by, and the continuation mark is not shown.
+#'
+#' The table differs from the one in Typst in these ways:
+#'
+#' * Text wraps in every column, so a table is too wide only where its longest
+#'   words do not fit. With `topic_layout = "auto"`, topic columns then move to
+#'   the heading line, the outermost first, also when a window is made smaller.
+#'   The width of the words is estimated from their letters, so a column can
+#'   move a little before it has to, or, in a very wide font, a little late. A
+#'   table that does not fit in any form scrolls sideways.
+#' * A browser does not repeat a merged cell on the next page of a printed
+#'   document, so there the rows of a group that goes on have no topic value.
+#'   With `topic_keep_groups`, groups that fit on a page are kept together
+#'   (`topic_keep_groups_min_fill` is not used). Use Typst or LaTeX for documents
+#'   that are made for paper.
+#' * Whether the column header repeats on printed pages is up to the browser.
+#'   Heading lines do not repeat.
+#' * Where some columns have a width that is a percentage or a fraction (such as
+#'   `"2fr"`), those without one are as narrow as their words allow.
+#' * `raw_cols` are HTML source.
+#' * A page with a bar that stays at its top can cover the topic values. Set the
+#'   CSS property `--topictable-offset` to the height of that bar, for example
+#'   `:root { --topictable-offset: 4rem; }`.
+#' * In Markdown documents, such as `github_document()`, a table is written
+#'   without its `<style>`, because sites such as GitHub remove it. It then has
+#'   the look of the site, and all topics are columns with `"auto"`.
+#' * The page wrapper ([topic_table_page_open()]) is for Typst only.
+#'
 #' @param x A `topic_table` object.
 #' @param ... For `as.character()` and `print()`, passed to `format()`;
 #'   otherwise unused.
-#' @param output The language of the source: `"typst"` or `"latex"`.
+#' @param output The language of the source: `"typst"`, `"latex"` or `"html"`.
 #'   `knit_print()` chooses it from the format of the document.
 #' @returns
 #' * `format()` returns a character vector of source lines.
@@ -2889,19 +2922,25 @@ topic_table.default <- function(x, ...) {
 #'   invisibly.
 #' * `knit_print()` returns a `knitr::asis_output()` object containing the
 #'   fenced raw block: `{=latex}` where the document is knitted to LaTeX or
-#'   PDF, `{=typst}` otherwise. In a `.Rnw` document it is the LaTeX source
-#'   without a fence.
+#'   PDF, `{=html}` where it is knitted to HTML or Markdown, and `{=typst}`
+#'   where it is knitted to Typst or without Pandoc. Other formats, such as
+#'   Word, are an error of class `"topictable_error_output"`. In a `.Rnw`
+#'   document it is the LaTeX source without a fence.
 #' @examples
 #' tbl <- topic_table(data.frame(x = 1:2, y = c("a", "b")))
 #' format(tbl)
 #' as.character(tbl)
 #' print(tbl)
 #' print(tbl, output = "latex")
+#' print(tbl, output = "html")
 #' @export
-format.topic_table <- function(x, ..., output = c("typst", "latex")) {
+format.topic_table <- function(x, ..., output = c("typst", "latex", "html")) {
   output <- .validate_output(output)
   if (output == "latex") {
     return(.latex_table(x))
+  }
+  if (output == "html") {
+    return(.html_table(x))
   }
   parts <- .typst_table_parts(x)
   c(parts$defs, parts$call)
@@ -2923,22 +2962,49 @@ print.topic_table <- function(x, ...) {
 #' @rdname format.topic_table
 #' @exportS3Method knitr::knit_print
 knit_print.topic_table <- function(x, ...) {
-  latex <- knitr::is_latex_output()
-  output <- if (latex) "latex" else "typst"
-  lines <- format(x, output = output)
+  output <- .knit_output(knitr::pandoc_to())
+  lines <- if (output == "html") {
+    # Markdown pages, such as those of GitHub, show a `<style>` as text.
+    .html_table(x, css = !grepl("^(markdown|commonmark|gfm)", knitr::pandoc_to()))
+  } else {
+    format(x, output = output)
+  }
   # A raw block is Pandoc's syntax, which a LaTeX (Rnw) document has not.
-  if (!latex || !is.null(knitr::pandoc_to())) {
+  if (output != "latex" || !is.null(knitr::pandoc_to())) {
     lines <- c(sprintf("```{=%s}", output), lines, "```")
   }
   knitr::asis_output(
     paste(lines, collapse = "\n"),
-    meta = if (latex) .latex_dependencies()
+    meta = if (output == "latex") .latex_dependencies()
   )
+}
+
+# The language of a table in a document that is knitted.
+#
+# @param to The format Pandoc writes, or `NULL` outside of Pandoc.
+# @returns `"typst"`, `"latex"` or `"html"`.
+# @keywords internal
+.knit_output <- function(to) {
+  if (knitr::is_latex_output()) {
+    "latex"
+  } else if (is.null(to) || startsWith(to, "typst")) {
+    "typst"
+  } else if (knitr::is_html_output() || startsWith(to, "commonmark")) {
+    "html"
+  } else {
+    topictable_abort(
+      sprintf(
+        "A `topic_table` cannot be shown in a document of format \"%s\": only Typst, LaTeX, PDF and HTML documents are supported.",
+        to
+      ),
+      "output"
+    )
+  }
 }
 
 # Validate the `output` argument; the vector of both choices is the default.
 .validate_output <- function(output) {
-  choices <- c("typst", "latex")
+  choices <- c("typst", "latex", "html")
   if (identical(output, choices)) {
     return("typst")
   }
