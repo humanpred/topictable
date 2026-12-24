@@ -42,7 +42,10 @@
 
 # Font families as CSS strings, except the generic families, which are keywords.
 .html_font_family <- function(face) {
-  generic <- face %in% c("serif", "sans-serif", "monospace", "system-ui")
+  generic <- face %in% c(
+    "serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui",
+    "ui-serif", "ui-sans-serif", "ui-monospace", "ui-rounded", "math", "emoji"
+  )
   face[!generic] <- sprintf("'%s'", gsub("(['\\\\])", "\\\\\\1", face[!generic]))
   face
 }
@@ -137,20 +140,25 @@
 # fonts, rounded up.
 #
 # @param text A character vector of text, not of HTML.
+# @param mono Whether the font gives every letter the same width.
 # @returns A numeric vector of the length of `text`.
 # @keywords internal
-.html_text_width <- function(text) {
-  pieces <- strsplit(text, "[ \t\r\n\f\v]+|(?<=[[:alpha:]]-)(?=[[:alpha:]])", perl = TRUE)
+.html_text_width <- function(text, mono = FALSE) {
+  # A line can end after a hyphen between letters, and between characters of
+  # East Asian scripts.
+  wide <- "[\\p{Han}\\p{Hiragana}\\p{Katakana}\\p{Hangul}]"
+  ends <- sprintf("(?<=[[:alpha:]]-)(?=[[:alpha:]])|(?<=%s)(?=%s)", wide, wide)
+  pieces <- strsplit(gsub(ends, " ", enc2utf8(text), perl = TRUE), "[ \t\r\n\f\v]+")
   chars <- strsplit(as.character(unlist(pieces)), "")
   classes <- list(
     c("[[:upper:]]", 0.7), c("[[:digit:]]", 0.56), c("[MWmw@%]", 0.9), c("[Iijltf.,:;'|!() -]", 0.36)
   )
   one <- unlist(chars)
-  size <- rep(0.56, length(one))
-  for (class in classes) {
+  size <- rep(if (mono) 0.62 else 0.56, length(one))
+  for (class in if (!mono) classes) {
     size[grepl(class[[1L]], one)] <- as.numeric(class[[2L]])
   }
-  size[nchar(one, type = "width", allowNA = TRUE) %in% 2L] <- 1
+  size[nchar(one, type = "width", allowNA = TRUE) %in% 2L] <- if (mono) 1.24 else 1
   piece <- factor(rep(seq_along(chars), lengths(chars)), levels = seq_along(chars))
   piece_width <- vapply(split(size, piece), sum, numeric(1))
   owner <- factor(rep(seq_along(pieces), lengths(pieces)), levels = seq_along(pieces))
@@ -165,34 +173,89 @@
   if (unit == "em") c(value, 0) else if (unit %in% names(points)) c(0, value * points[[unit]]) else c(0, 0)
 }
 
-# The least width of each column, as numbers of font sizes and of points.
+# One number for a length in font sizes and points, to compare it with others: a
+# point is taken as a twelfth of the font size.
+.html_size <- function(x) {
+  x[[1L]] + x[[2L]] / 12
+}
+
+# The least width of a cell with any of some texts, as from `.html_length()`.
 #
-# @param columns A list with, for each column, its texts by the font they are
-#   in: `text` (a character vector) and `font` (a `"topictable_options_font"`
-#   object) in each element.
-# @param least The width each column is given, `""` for none.
+# @param text A character vector of text, not of HTML.
+# @param font The `"topictable_options_font"` object of the cell, or `NULL`.
+# @param inset The padding of the cell, from `.html_inset()`.
 # @param opts A `"topictable_options"` object.
-# @returns A matrix with one row per column.
+# @returns A numeric vector of two.
 # @keywords internal
-.html_column_widths <- function(columns, least, opts) {
-  sides <- .html_inset(opts$inset)[c("left", "right")]
-  padding <- .html_length(sides[[1L]]) + .html_length(sides[[2L]])
-  widths <- vapply(columns, function(column) {
-    each <- vapply(column, function(part) {
-      size <- if (is.null(part$font$size)) c(1, 0) else .html_length(part$font$size)
-      max(.html_text_width(unique(part$text)), 0) * size * if (isTRUE(part$font$bold)) 1.1 else 1
-    }, numeric(2))
-    # The wider of the texts, with a point taken as a twelfth of the font size.
-    each[, which.max(each[1L, ] + each[2L, ] / 12)] + padding
-  }, numeric(2))
-  widths <- t(widths)
-  for (j in which(nzchar(least))) {
-    set <- .html_length(least[[j]]) + padding
-    if (set[[1L]] + set[[2L]] / 12 > widths[j, 1L] + widths[j, 2L] / 12) {
-      widths[j, ] <- set
+.html_cell_width <- function(text, font, inset, opts) {
+  face <- if (is.null(font$face)) opts$font$face else font$face
+  bold <- if (is.null(font$bold)) opts$font$bold else font$bold
+  size <- if (is.null(font$size)) c(1, 0) else .html_length(font$size)
+  mono <- length(face) > 0L && grepl("mono|courier|consol", face[[1L]], ignore.case = TRUE)
+  width <- max(.html_text_width(unique(text), mono = mono), 0) * if (isTRUE(bold)) 1.1 else 1
+  width * size + .html_length(inset[["left"]]) + .html_length(inset[["right"]])
+}
+
+# The least width of each column.
+#
+# @param tt A `topic_table` object.
+# @param cols The names of the columns.
+# @param least The width each of them is given, `""` for none.
+# @returns A matrix with one row per column, as from `.html_length()`.
+# @keywords internal
+.html_column_widths <- function(tt, cols, least) {
+  opts <- tt$options
+  inset <- .html_inset(opts$inset)
+  header_cols <- setdiff(names(tt$x), tt$topic_cols)[seq_len(tt$header_cols)]
+  out <- matrix(0, nrow = length(cols), ncol = 2L)
+  for (j in seq_along(cols)) {
+    col <- cols[[j]]
+    text <- .column_display_text(tt$x[[col]])
+    if (col %in% tt$raw_cols) {
+      text <- gsub("&#?[[:alnum:]]+;", "x", gsub("<[^>]*>", "", text))
+    } else if (!is.null(opts$na_text) && !(col %in% tt$topic_cols)) {
+      text <- c(text, opts$na_text)
+    }
+    font <- if (col %in% tt$topic_cols) opts$topic$column$font else if (col %in% header_cols) opts$header$column$font
+    widths <- list(
+      .html_cell_width(text, font, inset, opts),
+      .html_cell_width(col, opts$header$font, .html_inset(opts$header$inset, inset), opts),
+      if (nzchar(least[[j]])) .html_length(least[[j]]) + .html_length(inset[["left"]]) + .html_length(inset[["right"]]) else c(0, 0)
+    )
+    out[j, ] <- widths[[which.max(vapply(widths, .html_size, numeric(1)))]]
+  }
+  out
+}
+
+# The least width of a table in each of its forms.
+#
+# @param tt A `topic_table` object.
+# @param shown The topic columns that are, or can be, columns.
+# @param n_head How many topic columns are, or can be, in the heading line.
+# @param auto Whether the space chooses how many are there.
+# @param least The width each data column is given, `""` for none.
+# @returns A matrix with one row per form, by how many topics are in the heading
+#   line, as from `.html_length()`.
+# @keywords internal
+.html_form_widths <- function(tt, shown, n_head, auto, least) {
+  opts <- tt$options
+  data_cols <- setdiff(names(tt$x), tt$topic_cols)
+  columns <- .html_column_widths(tt, c(tt$topic_cols[shown], data_cols), c(rep("", length(shown)), least))
+  gutter <- if (is.null(opts$gutter$column)) c(0, 0) else .html_length(opts$gutter$column)
+  forms <- if (auto) 0:n_head else n_head
+  out <- matrix(0, nrow = length(forms), ncol = 2L)
+  for (i in seq_along(forms)) {
+    left <- columns[seq_len(nrow(columns)) >= i, , drop = FALSE]
+    out[i, ] <- colSums(left) + (nrow(left) + 1) * gutter
+    if (forms[[i]] > 0L && nrow(tt$x) > 0L) {
+      text <- .html_heading_text(tt$x, tt$topic_cols[seq_len(forms[[i]])], opts, identity, "\u2212")
+      line <- .html_cell_width(text, opts$topic$heading$font, .html_inset(opts$inset), opts)
+      if (.html_size(line) > .html_size(out[i, ])) {
+        out[i, ] <- line
+      }
     }
   }
-  widths
+  out
 }
 
 # The CSS that puts topics in the heading line as the space gets narrower, and
@@ -202,20 +265,23 @@
 # The class names hold the widths, so that two tables with the same names have
 # the same rules, and no rule depends on which table comes first.
 #
-# @param widths The matrix from `.html_column_widths()` for all columns, topic
-#   columns first.
-# @param n_head How many topic columns the space can put in the heading line.
-# @returns A list of `class` and `css`.
+# @param widths The matrix from `.html_form_widths()`.
+# @returns A list of `class`, `css`, and `least`, the least width of the table as
+#   a CSS length.
 # @keywords internal
-.html_space_css <- function(widths, n_head) {
-  needs <- vapply(seq_len(n_head + 1L), function(form) {
-    colSums(widths[seq_len(nrow(widths)) >= form, , drop = FALSE])
-  }, numeric(2))
-  needs <- ceiling(needs * 10) / 10
-  em <- vapply(needs[1L, ], .format_number, character(1))
-  pt <- vapply(needs[2L, ], .format_number, character(1))
-  lengths <- ifelse(needs[2L, ] == 0, sprintf("%sem", em), sprintf("calc(%sem + %spt)", em, pt))
+.html_space_css <- function(widths) {
+  needs <- ceiling(widths * 10) / 10
+  # A form is of use only to a space that is too narrow for all forms before it.
+  for (i in seq_len(nrow(needs))[-1L]) {
+    if (.html_size(needs[i, ]) > .html_size(needs[i - 1L, ])) {
+      needs[i, ] <- needs[i - 1L, ]
+    }
+  }
+  em <- vapply(needs[, 1L], .format_number, character(1))
+  pt <- vapply(needs[, 2L], .format_number, character(1))
+  lengths <- ifelse(needs[, 2L] == 0, sprintf("%sem", em), sprintf("calc(%sem + %spt)", em, pt))
   class <- paste0("topictable-below-", paste(gsub(".", "_", paste(em, pt, sep = "-"), fixed = TRUE), collapse = "-"))
+  n_head <- nrow(needs) - 1L
   css <- character(0)
   for (form in seq_len(n_head)) {
     rows <- sprintf(".%s > table > tbody > tr", class)
@@ -227,13 +293,40 @@
         lengths[[form]]
       ),
       sprintf("  .%s .topictable-topic-%d { display: none; }", class, seq_len(form)),
-      sprintf("  %s.topictable-heading-%d { display: table-row; }", rows, form),
+      # Bootstrap has an `!important` rule for `hidden` elements.
+      sprintf("  %s.topictable-heading-%d { display: table-row !important; }", rows, form),
       sprintf("  %s.topictable-level-%d { --topictable-group: var(--topictable-grid, 0); }", rows, seq_len(form)),
       "}"
     )
   }
-  scroll <- sprintf("@container (width < %s) { .%s { overflow-x: auto; } }", lengths[[n_head + 1L]], class)
-  list(class = class, css = c(css, scroll))
+  least <- lengths[[n_head + 1L]]
+  scroll <- sprintf("@container (width < %s) { .%s { overflow-x: auto; } }", least, class)
+  list(class = class, css = c(css, scroll), least = least)
+}
+
+# The text of the heading line at the start of each of its groups.
+#
+# @param x The table's data frame.
+# @param topics The topic columns in the line, outer to inner.
+# @param opts A `"topictable_options"` object.
+# @param escape,minus As in `.escaped_column_text()`.
+# @returns A character vector, one element per group.
+# @keywords internal
+.html_heading_text <- function(x, topics, opts, escape, minus) {
+  starts <- which(topic_group_changes(x, topics)[, length(topics)])
+  pieces <- lapply(topics, function(name) {
+    topic <- x[[name]][starts]
+    .typst_topic_pieces(
+      escape(name),
+      .escaped_column_text(topic, escape, minus, minus_sign = opts$minus_sign),
+      opts$topic$labels,
+      is.na(topic),
+      label_sep = escape(opts$topic$label_sep),
+      missing_text = escape(opts$topic$missing_text),
+      blank_text = escape(opts$topic$blank_text)
+    )
+  })
+  do.call(paste, c(pieces, list(sep = escape(opts$topic$heading$sep))))
 }
 
 # The rows of heading lines with the first `form` topics.
@@ -252,19 +345,7 @@
 .html_headings <- function(x, topic_cols, form, n_col, changes, opts, auto) {
   heading <- opts$topic$heading
   starts <- which(changes[, form])
-  pieces <- lapply(seq_len(form), function(lvl) {
-    topic <- x[[topic_cols[[lvl]]]][starts]
-    .typst_topic_pieces(
-      html_escape(topic_cols[[lvl]]),
-      .html_column_text(topic, minus_sign = opts$minus_sign),
-      opts$topic$labels,
-      is.na(topic),
-      label_sep = html_escape(opts$topic$label_sep),
-      missing_text = html_escape(opts$topic$missing_text),
-      blank_text = html_escape(opts$topic$blank_text)
-    )
-  })
-  text <- do.call(paste, c(pieces, list(sep = html_escape(heading$sep))))
+  text <- .html_heading_text(x, topic_cols[seq_len(form)], opts, html_escape, "&minus;")
   align <- heading$align$horizontal
   out <- character(nrow(x))
   out[starts] <- sprintf(
@@ -473,16 +554,16 @@
       "</colgroup>"
     )
   }
-  space <- if (css) {
-    needs <- .html_column_widths(
-      .html_columns(tt, c(topic_cols[shown], data_cols)), c(rep("", length(shown)), widths$least), opts
-    )
-    .html_space_css(needs, if (auto) n_head else 0L)
-  }
+  space <- if (css) .html_space_css(.html_form_widths(tt, shown, n_head, auto, widths$least))
   c(
     if (css) c("<style>", .html_css(), space$css, "</style>"),
     # The outer element is the space, the inner one what changes with it.
-    sprintf("<div%s>", .html_attrs(class = "topictable-space", style = .css(.html_font(opts$font)))),
+    sprintf("<div%s>", .html_attrs(
+      class = "topictable-space",
+      # The width of a parent that is as wide as its content, such as a cell of
+      # another table, cannot depend on this table's own width.
+      style = .css(.html_font(opts$font), "contain-intrinsic-inline-size" = space$least)
+    )),
     sprintf("<div%s>", .html_attrs(
       class = .html_classes(
         "topictable",
@@ -502,26 +583,6 @@
     "</div>",
     "</div>"
   )
-}
-
-# The texts of each of the columns `cols`, for `.html_column_widths()`.
-.html_columns <- function(tt, cols) {
-  opts <- tt$options
-  header_cols <- setdiff(names(tt$x), tt$topic_cols)[seq_len(tt$header_cols)]
-  lapply(cols, function(col) {
-    text <- .column_display_text(tt$x[[col]])
-    if (col %in% tt$raw_cols) {
-      text <- gsub("&#?[[:alnum:]]+;", "x", gsub("<[^>]*>", "", text))
-    } else if (!is.null(opts$na_text) && !(col %in% tt$topic_cols)) {
-      text <- c(text, opts$na_text)
-    }
-    font <- if (col %in% tt$topic_cols) {
-      opts$topic$column$font
-    } else if (col %in% header_cols) {
-      opts$header$column$font
-    }
-    list(list(text = text, font = font), list(text = col, font = opts$header$font))
-  })
 }
 
 # The rules that every table uses.

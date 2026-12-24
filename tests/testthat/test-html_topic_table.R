@@ -27,8 +27,8 @@ frame_style <- paste(
 
 test_that("a table without topics is an HTML table with escaped cells", {
   out <- html_lines(x = html_data[1:2, 3:4])
-  expect_identical(out[-2L], c(
-    "<div class=\"topictable-space\">",
+  expect_match(out[[1L]], "^<div class=\"topictable-space\" style=\"contain-intrinsic-inline-size: [0-9.]+em\">$")
+  expect_identical(out[-(1:2)], c(
     table_tag(frame_style),
     paste0(
       "<thead style=\"font-weight: bold\"><tr><th scope=\"col\" class=\"topictable-right\">Value</th>",
@@ -159,7 +159,10 @@ test_that("options of a part of the table are written on that part", {
     header = list(font = list(color = "white", italic = TRUE), fill = "#333333", inset = list(y = "4pt"), repeating = FALSE),
     header_column_font_bold = TRUE, topic_column = list(align = list(horizontal = "right", vertical = "bottom"))
   )
-  expect_identical(out[[1L]], "<div class=\"topictable-space\" style=\"font-family: &#39;Tom\\&#39;s&#39;, serif; font-size: 9pt\">")
+  expect_match(
+    out[[1L]], "<div class=\"topictable-space\" style=\"font-family: &#39;Tom\\&#39;s&#39;, serif; font-size: 9pt; contain-",
+    fixed = TRUE
+  )
   expect_match(out[[4L]], paste0(
     "<thead style=\"color: #ffffff; font-weight: bold; font-style: italic; display: table-row-group; ",
     "--topictable-fill: #333333; --topictable-padding: 4pt 0.5em 4pt 0.5em\">"
@@ -169,10 +172,10 @@ test_that("options of a part of the table are written on that part", {
     "class=\"topictable-topic-1 topictable-right\" ",
     "style=\"--topictable-fill: none; --topictable-vertical: bottom\""
   ), fixed = TRUE)
-  expect_identical(
-    substr(out[[6L]], 1L, 100L),
-    substr("<tr style=\"--topictable-fill: #eeeeee\"><th scope=\"row\" class=\"topictable-side\" style=\"font-weight: bold\">", 1L, 100L)
-  )
+  expect_identical(out[[6L]], paste0(
+    "<tr style=\"--topictable-fill: #eeeeee\"><th scope=\"row\" class=\"topictable-side\" style=\"font-weight: bold\">1</th>",
+    "<td class=\"topictable-right\">2</td><td>b</td></tr>"
+  ))
   heads <- html_lines(topic_cols = "Site", topic_layout = "header", topic_heading = list(fill = "red", align = list(horizontal = "center")))
   expect_match(heads[[5L]], "style=\"font-weight: bold; --topictable-fill: #ff0000\"><th colspan=\"3\" class=\"topictable-center\">A</th>", fixed = TRUE)
   expect_match(html_lines(header_align_horizontal = "center")[[4L]], "<th scope=\"col\" class=\"topictable-center\">Site</th>", fixed = TRUE)
@@ -194,7 +197,8 @@ test_that("widths are those of the columns, and fractions share the line", {
 
 test_that("the width of a text is that of its longest part without a break", {
   expect_identical(.html_text_width(c("ab", "ab c", "ab-c", "", "12-34")), c(1.12, 1.12, 1.48, 0, 2.6))
-  expect_identical(.html_text_width(c("AB", "MW", "ij", "\u4e2d\u6587")), c(1.4, 1.8, 0.72, 2))
+  expect_identical(.html_text_width(c("AB", "MW", "ij", "\u4e2d\u6587x")), c(1.4, 1.8, 0.72, 1.56))
+  expect_identical(.html_text_width(c("il", "\u4e2d"), mono = TRUE), c(1.24, 1.24))
   expect_identical(.html_text_width(character(0)), numeric(0))
 })
 
@@ -206,6 +210,25 @@ test_that("a length counts for the least width of a table", {
   wide <- html_own_css(widths = c("72pt", "auto", "auto", "auto"))
   expect_match(tail(wide, 1L), sprintf("(width < calc(%sem + 72pt))", ceiling((sum(headers[-1L]) + 1) * 10) / 10), fixed = TRUE)
   expect_match(tail(wide, 1L), "\\.topictable-below-[0-9_]+-72 \\{ overflow-x: auto; \\}")
+})
+
+test_that("the least width counts padding, gutters, bold text and heading lines", {
+  size <- function(...) as.numeric(sub("em.*", "", sub("@container (width < ", "", tail(html_own_css(...), 1L), fixed = TRUE)))
+  text <- .html_text_width(names(html_data))
+  up <- function(x) ceiling(x * 10) / 10
+  expect_identical(size(header_inset_x = "2em"), up(sum(1.1 * text + 4)))
+  expect_identical(size(gutter_column = "2em"), up(sum(1.1 * text + 1) + 10))
+  expect_identical(size(header_font_bold = FALSE), up(sum(text + 1)))
+  expect_identical(size(header_font_bold = NA, font_bold = TRUE), up(sum(1.1 * text + 1)))
+  expect_identical(size(font_face = "Courier New"), up(sum(1.1 * 0.62 * nchar(names(html_data)) + 1)))
+  long <- list(topic_cols = "Site", topic_layout = "header", topic_labels = TRUE, topic_label_sep = strrep("n", 60))
+  line <- .html_text_width(paste0("Site", strrep("n", 60), c("A", "B")))
+  expect_identical(do.call(size, long), up(1.1 * max(line) + 1))
+  # With "auto", a form that needs more than the one before it is of no use.
+  long$topic_layout <- "auto"
+  css <- do.call(html_own_css, long)
+  widths <- as.numeric(regmatches(css, regexpr("(?<=width < )[0-9.]+", css, perl = TRUE)))
+  expect_identical(widths[[1L]], widths[[2L]])
 })
 
 test_that("the options for repeating on a page change nothing", {
