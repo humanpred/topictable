@@ -184,7 +184,7 @@
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">tbl</span>, output <span class="op">=</span> <span class="st">"latex"</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>\begingroup
-\TopicSetup{continued={(continued)},vertical=top,width=natural,rules=none,rule-space=false,keep-groups=true,keep-groups-min-fill=0.5}
+\TopicSetup{continued={(continued)},vertical=top,width=natural,rules=none,rule-space=false,keep-groups=true,keep-groups-min-fill=0.5,headings=0}
 \begin{topiclongtable*}
 \begin{longtable}{FlTrTr}
 \hline
@@ -193,18 +193,18 @@
 \endhead
 \hline
 \endlastfoot
-\TopicGroupBreak{3}{0}\TopicLine \Topic[S01] &amp; 0 &amp; 0 \\[0pt]
-\TopicLine \Topic &amp; 1 &amp; 12.4 \\[0pt]
-\TopicLine \Topic &amp; 2 &amp; 8.1 \\[0pt]
-\TopicGroupBreak{3}{0}\TopicLine \Topic[S02] &amp; 0 &amp; 0 \\[0pt]
-\TopicLine \Topic &amp; 1 &amp; 15.2 \\[0pt]
-\TopicLine \Topic &amp; 2 &amp; 9.7 \\[0pt]
+\TopicGroupBreak{3}{0}\TopicLine \Topic[S01] &amp; 0 &amp; 0 \\
+\TopicLine \Topic &amp; 1 &amp; 12.4 \\
+\TopicLine \Topic &amp; 2 &amp; 8.1 \\
+\TopicGroupBreak{3}{0}\TopicLine \Topic[S02] &amp; 0 &amp; 0 \\
+\TopicLine \Topic &amp; 1 &amp; 15.2 \\
+\TopicLine \Topic &amp; 2 &amp; 9.7 \\
 \end{longtable}
 \end{topiclongtable*}
 \endgroup</code></pre>
 </div>
 </div>
-<p>LaTeX lays the table out over several runs, which Quarto, R Markdown and <code>latexmk</code> start by themselves. Topic columns are always columns in LaTeX, and columns without a width in <code>widths</code> do not wrap. <code><a href="../reference/format.topic_table.html">?format.topic_table</a></code> lists all the differences, and an option that LaTeX output cannot follow is an error.</p>
+<p>LaTeX lays the table out over several runs, which Quarto, R Markdown and <code>latexmk</code> start by themselves. Columns without a width in <code>widths</code> do not wrap there. Where that makes a table wider than the page, <code>topic_layout = "auto"</code> moves topic columns into heading lines, the outermost first, until the table fits. <code><a href="../reference/format.topic_table.html">?format.topic_table</a></code> lists all the differences, and an option that LaTeX output cannot follow is an error.</p>
 </section><section class="level2"><h2 id="topic-layouts">Topic layouts<a class="anchor" aria-label="anchor" href="#topic-layouts"></a>
 </h2>
 <p>The <code>topic_layout</code> option controls where topic columns are placed. There are four choices:</p>

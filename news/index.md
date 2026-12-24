@@ -8,9 +8,9 @@
   columns repeat their group’s value, with a continuation mark, at the
   top of each page the group continues onto.
 - Topic columns can be shown at the left of the table, in repeating
-  heading lines, as a mix of the two, or as Typst chooses at compile
-  time (`topic_layout`). Groups that fit on a page are kept together
-  (`topic_keep_groups`).
+  heading lines, as a mix of the two, or as Typst or LaTeX chooses from
+  the width of the table (`topic_layout`). Groups that fit on a page are
+  kept together (`topic_keep_groups`).
 - Topic tables can also be written as LaTeX
   (`format(x, output = "latex")`), and are by themselves in documents
   knitted to LaTeX or PDF. The LaTeX package ‘topiclongtable’ that they

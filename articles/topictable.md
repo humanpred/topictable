@@ -185,7 +185,7 @@ print(tbl, output = "latex")
 ```
 
     \begingroup
-    \TopicSetup{continued={(continued)},vertical=top,width=natural,rules=none,rule-space=false,keep-groups=true,keep-groups-min-fill=0.5}
+    \TopicSetup{continued={(continued)},vertical=top,width=natural,rules=none,rule-space=false,keep-groups=true,keep-groups-min-fill=0.5,headings=0}
     \begin{topiclongtable*}
     \begin{longtable}{FlTrTr}
     \hline
@@ -194,19 +194,21 @@ print(tbl, output = "latex")
     \endhead
     \hline
     \endlastfoot
-    \TopicGroupBreak{3}{0}\TopicLine \Topic[S01] & 0 & 0 \\[0pt]
-    \TopicLine \Topic & 1 & 12.4 \\[0pt]
-    \TopicLine \Topic & 2 & 8.1 \\[0pt]
-    \TopicGroupBreak{3}{0}\TopicLine \Topic[S02] & 0 & 0 \\[0pt]
-    \TopicLine \Topic & 1 & 15.2 \\[0pt]
-    \TopicLine \Topic & 2 & 9.7 \\[0pt]
+    \TopicGroupBreak{3}{0}\TopicLine \Topic[S01] & 0 & 0 \\
+    \TopicLine \Topic & 1 & 12.4 \\
+    \TopicLine \Topic & 2 & 8.1 \\
+    \TopicGroupBreak{3}{0}\TopicLine \Topic[S02] & 0 & 0 \\
+    \TopicLine \Topic & 1 & 15.2 \\
+    \TopicLine \Topic & 2 & 9.7 \\
     \end{longtable}
     \end{topiclongtable*}
     \endgroup
 
 LaTeX lays the table out over several runs, which Quarto, R Markdown and
-`latexmk` start by themselves. Topic columns are always columns in
-LaTeX, and columns without a width in `widths` do not wrap.
+`latexmk` start by themselves. Columns without a width in `widths` do
+not wrap there. Where that makes a table wider than the page,
+`topic_layout = "auto"` moves topic columns into heading lines, the
+outermost first, until the table fits.
 [`?format.topic_table`](https://humanpred.github.io/topictable/reference/format.topic_table.md)
 lists all the differences, and an option that LaTeX output cannot follow
 is an error.

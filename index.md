@@ -9,7 +9,8 @@ group continues onto. It supports:
   (`"column"`, like the LaTeX package
   [topiclongtable](https://ctan.org/pkg/topiclongtable)), place them in
   a repeating heading line (`"header"`), mix outer heading lines with
-  inner topic columns, or let Typst choose automatically (`"auto"`).
+  inner topic columns, or let Typst or LaTeX choose by the width of the
+  table (`"auto"`).
 - **Continuation marks**: mark repeated topic values (default
   `"(continued)"`) only where the mark fits without adding lines or
   changing row heights.

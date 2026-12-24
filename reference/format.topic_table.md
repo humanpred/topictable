@@ -67,19 +67,27 @@ LaTeX package [topiclongtable](https://ctan.org/pkg/topiclongtable).
 topictable includes that package, and a document knitted to LaTeX or PDF
 gets it by itself; see
 [`topic_table_latex_preamble()`](https://humanpred.github.io/topictable/reference/topic_table_latex_preamble.md)
-for other documents, `.Rnw` files among them. LaTeX has to run up to
-three times, which Quarto, R Markdown and `latexmk` do when they need
-to.
+for other documents, `.Rnw` files among them. LaTeX has to run several
+times, which Quarto, R Markdown and `latexmk` do when they need to.
 
 The table differs from the one in Typst in these ways:
 
-- Topic columns are always columns. `topic_layout = "auto"` gives
-  columns, and `"header"` is an error.
+- With `topic_layout = "auto"`, topic columns move to the heading line,
+  the outermost first, one more at a time, while the table is wider than
+  the line of text, until it fits or all of them have moved. LaTeX does
+  so from the widths of its previous run. A document with several such
+  tables of more than a page can take up to about ten runs. Quarto and R
+  Markdown allow that many; `latexmk` stops at five unless `$max_repeat`
+  is set higher.
+
+- A table narrower than its heading lines is widened, up to the width of
+  the line of text. A longer heading line wraps.
 
 - A column without a value in `widths` is as wide as its longest cell,
   and its text does not wrap. Topic columns are such columns. Set
-  `widths` where a table is wider than the page. A fraction such as
-  `"2fr"` needs a table in which every column has a width.
+  `widths`, or `topic_layout = "auto"`, where a table is wider than the
+  page. A fraction such as `"2fr"` needs a table in which every column
+  has a width.
 
 - The continuation mark is always shown, and its width counts for the
   column.
@@ -128,7 +136,7 @@ print(tbl)
 #> )
 print(tbl, output = "latex")
 #> \begingroup
-#> \TopicSetup{continued={(continued)},vertical=top,width=natural,rules=none,rule-space=false,keep-groups=true,keep-groups-min-fill=0.5}
+#> \TopicSetup{continued={(continued)},vertical=top,width=natural,rules=none,rule-space=false,keep-groups=true,keep-groups-min-fill=0.5,headings=0}
 #> \begin{topiclongtable*}
 #> \begin{longtable}{FrTl}
 #> \hline

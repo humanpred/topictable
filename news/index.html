@@ -38,7 +38,7 @@
 <h2 class="pkg-version" data-toc-text="0.0.0.9000" id="topictable-0009000">topictable 0.0.0.9000<a class="anchor" aria-label="anchor" href="#topictable-0009000"></a></h2>
 <ul><li>
 <code><a href="../reference/topic_table.html">topic_table()</a></code> formats a data frame, a grouped data frame, or an existing topic table as Typst table source. Column headers repeat on every page, and topic columns repeat their group’s value, with a continuation mark, at the top of each page the group continues onto.</li>
-<li>Topic columns can be shown at the left of the table, in repeating heading lines, as a mix of the two, or as Typst chooses at compile time (<code>topic_layout</code>). Groups that fit on a page are kept together (<code>topic_keep_groups</code>).</li>
+<li>Topic columns can be shown at the left of the table, in repeating heading lines, as a mix of the two, or as Typst or LaTeX chooses from the width of the table (<code>topic_layout</code>). Groups that fit on a page are kept together (<code>topic_keep_groups</code>).</li>
 <li>Topic tables can also be written as LaTeX (<code>format(x, output = "latex")</code>), and are by themselves in documents knitted to LaTeX or PDF. The LaTeX package ‘topiclongtable’ that they use is included and added to such documents; <code><a href="../reference/topic_table_latex_preamble.html">topic_table_latex_preamble()</a></code> returns it for others.</li>
 <li>
 <code><a href="../reference/latex_escape.html">latex_escape()</a></code> escapes text so that LaTeX shows it literally.</li>
