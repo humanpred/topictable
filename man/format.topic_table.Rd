@@ -50,17 +50,23 @@ package \href{https://ctan.org/pkg/topiclongtable}{topiclongtable}. topictable
 includes that package, and a document knitted to LaTeX or PDF gets it by
 itself; see \code{\link[=topic_table_latex_preamble]{topic_table_latex_preamble()}} for other documents, \code{.Rnw} files
 among them. LaTeX has to
-run up to three times, which Quarto, R Markdown and \code{latexmk} do when they
+run several times, which Quarto, R Markdown and \code{latexmk} do when they
 need to.
 
 The table differs from the one in Typst in these ways:
 \itemize{
-\item Topic columns are always columns. \code{topic_layout = "auto"} gives columns,
-and \code{"header"} is an error.
+\item With \code{topic_layout = "auto"}, topic columns move to the heading line, the
+outermost first, one more at a time, while the table is wider than the line
+of text, until it fits or all of them have moved. LaTeX does so from the
+widths of its previous run. A document with several such tables of more
+than a page can take up to about ten runs. Quarto and R Markdown allow that
+many; \code{latexmk} stops at five unless \verb{$max_repeat} is set higher.
+\item A table narrower than its heading lines is widened, up to the width of the
+line of text. A longer heading line wraps.
 \item A column without a value in \code{widths} is as wide as its longest cell, and
-its text does not wrap. Topic columns are such columns. Set \code{widths} where
-a table is wider than the page. A fraction such as \code{"2fr"} needs a table
-in which every column has a width.
+its text does not wrap. Topic columns are such columns. Set \code{widths}, or
+\code{topic_layout = "auto"}, where a table is wider than the page. A fraction
+such as \code{"2fr"} needs a table in which every column has a width.
 \item The continuation mark is always shown, and its width counts for the
 column.
 \item A topic value in the middle or at the bottom is placed by the number of

@@ -21,7 +21,7 @@ test_that("a table with topic columns has this source", {
       "\\begingroup",
       paste0(
         "\\TopicSetup{continued={(continued)},vertical=top,width=natural,rules=none,rule-space=false,",
-        "keep-groups=true,keep-groups-min-fill=0.5}"
+        "keep-groups=true,keep-groups-min-fill=0.5,headings=0}"
       ),
       "\\begin{topiclongtable*}",
       "\\begin{longtable}{FlTlTrTl}",
@@ -31,10 +31,10 @@ test_that("a table with topic columns has this source", {
       "\\endhead",
       "\\hline",
       "\\endlastfoot",
-      "\\TopicGroupBreak{3}{1}\\TopicGroupBreak{2}{0}\\TopicLine \\Topic[A] & \\Topic[S1] & $-$1.5 & 50\\% \\\\[0pt]",
-      "\\TopicLine \\Topic & \\Topic & 2 & {[}x{]} \\\\[0pt]",
-      "\\TopicGroupBreak{1}{0}\\TopicLine \\Topic & \\Topic[S2] &  &  \\\\[0pt]",
-      "\\TopicGroupBreak{1}{1}\\TopicGroupBreak{1}{0}\\TopicLine \\Topic[B] & \\Topic[S1] & 4 & a\\&b \\\\[0pt]",
+      "\\TopicGroupBreak{3}{1}\\TopicGroupBreak{2}{0}\\TopicLine \\Topic[A] & \\Topic[S1] & $-$1.5 & 50\\% \\\\",
+      "\\TopicLine \\Topic & \\Topic & 2 & {[}x{]} \\\\",
+      "\\TopicGroupBreak{1}{0}\\TopicLine \\Topic & \\Topic[S2] &  &  \\\\",
+      "\\TopicGroupBreak{1}{1}\\TopicGroupBreak{1}{0}\\TopicLine \\Topic[B] & \\Topic[S1] & 4 & a\\&b \\\\",
       "\\end{longtable}",
       "\\end{topiclongtable*}",
       "\\endgroup"
@@ -66,7 +66,7 @@ test_that("two groups in a row that read the same stay two groups", {
   out <- latex_lines(x = d, topic_cols = "g")
   expect_identical(
     sub(".*TopicLine ", "", grep("TopicLine", out, value = TRUE)),
-    c("\\Topic[] & 1 \\\\[0pt]", "\\Topic[\\relax] & 2 \\\\[0pt]", "\\Topic & 3 \\\\[0pt]")
+    c("\\Topic[] & 1 \\\\", "\\Topic[\\relax] & 2 \\\\", "\\Topic & 3 \\\\")
   )
 })
 
@@ -77,7 +77,7 @@ test_that("options become LaTeX settings", {
   )
   expect_true(paste0(
     "\\TopicSetup{continued={},vertical=middle,width=natural,rules=topic,rule-space=false,",
-    "keep-groups=false,keep-groups-min-fill=0.5}"
+    "keep-groups=false,keep-groups-min-fill=0.5,headings=0}"
   ) %in% out)
   expect_true("\\setlength{\\tabcolsep}{3bp}" %in% out)
   expect_true("\\fontsize{10bp}{12bp}\\selectfont" %in% out)
@@ -155,7 +155,8 @@ test_that("a fraction needs a width for every column", {
 })
 
 test_that("options LaTeX output cannot follow are refused", {
-  expect_latex_refuses("topic$layout", topic_cols = "Site", topic_layout = "header")
+  expect_latex_refuses("topic$heading$font$face", topic_cols = "Site", topic_layout = "header", topic_heading_font_face = "Arial")
+  expect_latex_refuses("transparency", topic_cols = "Site", topic_layout = "auto", topic_heading_fill = "#ff000080")
   expect_latex_refuses("header$font$face", header_font_face = "Arial")
   expect_latex_refuses("grid$style", grid = list(show = TRUE, style = "dashed"))
   expect_latex_refuses("frame$top$style", rule_style = "dotted")
@@ -168,9 +169,8 @@ test_that("options LaTeX output cannot follow are refused", {
   expect_latex_refuses("a fill behind", topic_cols = "Site", fill = "#ff0000", topic_column_align_vertical = "middle")
 })
 
-test_that("a hidden rule may have any style, and \"auto\" gives columns", {
+test_that("a hidden rule may have any style", {
   expect_identical(latex_lines(topic_rule = list(show = FALSE, style = "dashed")), latex_lines())
-  expect_identical(latex_lines(topic_cols = "Site", topic_layout = "auto"), latex_lines(topic_cols = "Site"))
 })
 
 test_that("a knitted LaTeX document gets LaTeX and the package", {
@@ -201,4 +201,83 @@ test_that("an Rnw document gets the LaTeX source without a fence", {
   lines <- readLines(out)
   expect_false(any(grepl("```", lines, fixed = TRUE)))
   expect_true("\\begin{longtable}{Fr}" %in% lines)
+})
+
+test_that("outer topics can be in the heading line", {
+  body <- function(out) out[seq(match("\\endlastfoot", out) + 1L, match("\\end{longtable}", out) - 1L)]
+  mixed <- latex_lines(topic_cols = c("Site", "Subject"), topic_layout = c("header", "column"), topic_labels = TRUE)
+  expect_match(mixed[[2L]], paste0(
+    ",headings=1,heading-style={\\bfseries},heading-separator={, },heading-align=left,heading-fill={},",
+    "heading-continued={(continued)},heading-repeat=true,heading-vertical-rules=false}"
+  ), fixed = TRUE)
+  expect_true("\\begin{longtable}{FlTrTl}" %in% mixed)
+  expect_true("{\\bfseries Subject} & {\\bfseries Value} & {\\bfseries Note} \\\\" %in% mixed)
+  expect_identical(body(mixed), c(
+    "\\TopicHeading{1}{{Site: A}}\\TopicGroupBreak{3}{1}\\TopicGroupBreak{2}{0}\\TopicLine \\Topic[S1] & $-$1.5 & 50\\% \\\\",
+    "\\TopicLine \\Topic & 2 & {[}x{]} \\\\",
+    "\\TopicGroupBreak{1}{0}\\TopicLine \\Topic[S2] &  &  \\\\",
+    "\\TopicHeading{1}{{Site: B}}\\TopicGroupBreak{1}{1}\\TopicGroupBreak{1}{0}\\TopicLine \\Topic[S1] & 4 & a\\&b \\\\"
+  ))
+  all <- latex_lines(topic_cols = c("Site", "Subject"), topic_layout = "header")
+  expect_match(all[[2L]], ",headings=2,", fixed = TRUE)
+  expect_true("\\begin{longtable}{FrTl}" %in% all)
+  expect_identical(sub("\\\\TopicGroup.*", "", body(all)), c(
+    "\\TopicHeading{1}{{A}{S1}}", "\\TopicLine 2 & {[}x{]} \\\\", "\\TopicHeading{2}{{A}{S2}}",
+    "\\TopicHeading{1}{{B}{S1}}"
+  ))
+})
+
+test_that("heading options become LaTeX settings, and empty topics have a text", {
+  out <- latex_lines(
+    x = data.frame(g = c(NA, "", "a%"), v = 1:3), topic_cols = "g", topic_layout = "header", topic_continued = NA,
+    grid = TRUE, topic_heading = list(repeating = FALSE, sep = " | ", fill = "#eeeeee", align = "center", font = list(italic = TRUE))
+  )
+  expect_match(out[[2L]], "rule-space=true", fixed = TRUE)
+  expect_match(out[[2L]], paste0(
+    "heading-style={\\bfseries\\itshape},heading-separator={ \\textbar{} },heading-align=center,heading-fill={[HTML]{EEEEEE}},",
+    "heading-continued={},heading-repeat=false,heading-vertical-rules=true}"
+  ), fixed = TRUE)
+  expect_identical(
+    sub(".*Heading[{]1[}][{][{](.*)[}][}].TopicG.*", "\\1", grep("TopicHeading{", out, fixed = TRUE, value = TRUE)),
+    c("(missing)", "(blank)", "a\\%")
+  )
+  filled <- latex_lines(topic_cols = "Site", topic_layout = "header", fill = "#ffdd88")
+  expect_match(filled[[2L]], "heading-fill={[HTML]{FFDD88}}", fixed = TRUE)
+  # A fill behind topic values matters only where a topic is a column.
+  expect_silent(latex_lines(topic_cols = "Site", topic_layout = "header", fill = "#ff0000", align_vertical = "middle"))
+})
+
+test_that("\"auto\" leaves the topic columns to LaTeX", {
+  out <- latex_lines(topic_cols = c("Site", "Subject"), topic_layout = "auto", rule_width = 1, grid = TRUE)
+  expect_match(out[[3L]], ",headings=auto,", fixed = TRUE)
+  bar <- "!{\\vrule width 1bp}"
+  expect_true(sprintf("\\begin{longtable}{%s*{\\TopicColumn{1}}{Tl%s}*{\\TopicColumn{2}}{Tl%s}Tr%sTl%s}", bar, bar, bar, bar, bar) %in% out)
+  expect_true("\\multispan{\\numexpr2+\\TopicColumn{1}+\\TopicColumn{2}\\relax}{\\leaders\\hrule height 1bp\\hfill}\\cr" %in% out)
+  expect_true("\\TopicHeaderCells{{{\\bfseries Site}}{{\\bfseries Subject}}} {\\bfseries Value} & {\\bfseries Note} \\\\" %in% out)
+  expect_true("\\TopicLine \\TopicCells{{\\Topic}{\\Topic}} 2 & {[}x{]} \\\\" %in% out)
+})
+
+test_that("the rule at the left stays when the first columns leave", {
+  out <- latex_lines(topic_cols = c("Site", "Subject"), topic_layout = "auto", grid = TRUE, header_align = "center")
+  expect_true(paste0(
+    "\\TopicHeaderCells{{\\multicolumn{1}{|c|}{{\\bfseries Site}}}",
+    "{\\multicolumn{1}{*{\\numexpr1-\\TopicColumn{1}\\relax}{|}c|}{{\\bfseries Subject}}}} ",
+    "\\multicolumn{1}{*{\\numexpr1-\\TopicColumn{2}\\relax}{|}c|}{{\\bfseries Value}} & ",
+    "\\multicolumn{1}{c|}{{\\bfseries Note}} \\\\"
+  ) %in% out)
+})
+
+test_that("\"auto\" keeps a column in a table of topic columns, and empty tables", {
+  both <- latex_lines(x = latex_data[1:2], topic_cols = c("Site", "Subject"), topic_layout = "auto")
+  expect_true("\\begin{longtable}{*{\\TopicColumn{1}}{Tl}Tl}" %in% both)
+  expect_match(both, "\\TopicHeading{1}{{B}}", fixed = TRUE, all = FALSE)
+  expect_match(both, "\\TopicCells{{\\Topic[B]}} \\Topic[S1] \\\\", fixed = TRUE, all = FALSE)
+  one <- latex_data["Site"]
+  expect_identical(
+    latex_lines(x = one, topic_cols = "Site", topic_layout = "auto"), latex_lines(x = one, topic_cols = "Site")
+  )
+  expect_identical(
+    latex_lines(x = latex_data[0L, ], topic_cols = "Site", topic_layout = "auto"),
+    latex_lines(x = latex_data[0L, ], topic_cols = "Site")
+  )
 })

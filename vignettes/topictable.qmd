@@ -114,7 +114,7 @@ The same table prints as LaTeX in a document knitted to LaTeX or PDF, such as a 
 print(tbl, output = "latex")
 ```
 
-LaTeX lays the table out over several runs, which Quarto, R Markdown and `latexmk` start by themselves. Topic columns are always columns in LaTeX, and columns without a width in `widths` do not wrap. `?format.topic_table` lists all the differences, and an option that LaTeX output cannot follow is an error.
+LaTeX lays the table out over several runs, which Quarto, R Markdown and `latexmk` start by themselves. Columns without a width in `widths` do not wrap there. Where that makes a table wider than the page, `topic_layout = "auto"` moves topic columns into heading lines, the outermost first, until the table fits. `?format.topic_table` lists all the differences, and an option that LaTeX output cannot follow is an error.
 
 ## Topic layouts
 
