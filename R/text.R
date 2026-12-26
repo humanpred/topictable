@@ -41,3 +41,29 @@
   }
   s
 }
+
+# A column's cells in an output language: as `.typst_column_text()`, with the
+# escapes and the minus sign of that language.
+#
+# @param x A column.
+# @param escape The function that escapes text for the language.
+# @param minus The language's minus sign.
+# @param raw Whether the cells are source of the language already.
+# @param na_text Text for `NA` cells, or `NULL` for empty ones.
+# @param minus_sign Whether numbers are written with `minus`.
+# @returns A character vector, one element per cell.
+# @keywords internal
+.escaped_column_text <- function(x, escape, minus, raw = FALSE, na_text = NULL, minus_sign = TRUE) {
+  is_na <- is.na(x)
+  text <- .column_display_text(x)
+  if (!raw) {
+    text <- escape(text)
+    if (is.numeric(x) && isTRUE(minus_sign)) {
+      text <- gsub("-", minus, text, fixed = TRUE)
+    }
+  }
+  if (!is.null(na_text)) {
+    text[is_na] <- escape(na_text)
+  }
+  text
+}

@@ -1,0 +1,29 @@
+.topictable.topictable > table {
+  display: table; width: auto; max-width: none; margin: 0 auto;
+  border: 0; border-bottom: var(--topictable-bottom, 0); border-collapse: collapse;
+  background: none; color: inherit; font: inherit; overflow: visible;
+}
+.topictable.topictable > table > thead, .topictable.topictable > table > tbody { border: 0; background: none; }
+.topictable.topictable > table > thead > tr, .topictable.topictable > table > tbody > tr { border: 0; background: none; break-inside: avoid; }
+.topictable.topictable > table > thead > tr > th, .topictable.topictable > table > tbody > tr > th, .topictable.topictable > table > tbody > tr > td {
+  padding: var(--topictable-padding, 0.2em 0.5em); border: var(--topictable-grid, 0);
+  background: var(--topictable-fill, none); color: inherit; font: inherit; text-align: left;
+  vertical-align: var(--topictable-vertical, top); print-color-adjust: exact; -webkit-print-color-adjust: exact;
+}
+.topictable.topictable > table > thead > tr > th {
+  border-top: var(--topictable-top, var(--topictable-grid, 0));
+  border-bottom: var(--topictable-header, var(--topictable-grid, 0));
+}
+.topictable.topictable > table > tbody > tr.topictable-group > * { border-top: var(--topictable-group, var(--topictable-grid, 0)); }
+.topictable.topictable > table > tbody:last-child > tr:last-child > *, .topictable.topictable > table > tbody > tr > th.topictable-end {
+  border-bottom: var(--topictable-bottom, var(--topictable-grid, 0));
+}
+.topictable.topictable > table > * > tr > .topictable-side { border-right: var(--topictable-side); }
+.topictable.topictable > table > * > tr > .topictable-center { text-align: center; }
+.topictable.topictable > table > * > tr > .topictable-right { text-align: right; }
+.topictable-value { position: sticky; top: var(--topictable-offset, 0.2em); }
+.topictable-heading { break-after: avoid; }
+.topictable-keep > table > tbody { break-inside: avoid; }
+.topictable-keep > table > tbody > tr:not(.topictable-start) { break-before: avoid; }
+.topictable-space { container-type: inline-size; }
+.cell-output-display:has(> .topictable-space) { overflow: visible; }

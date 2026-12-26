@@ -55,7 +55,7 @@ test_that("format(), as.character() and print() take `output`", {
   expect_identical(as.character(tbl, output = "latex"), paste(format(tbl, output = "latex"), collapse = "\n"))
   expect_output(print(tbl, output = "latex"), "\\begin{longtable}", fixed = TRUE)
   expect_identical(format(tbl, output = "typst"), format(tbl))
-  for (bad in list("html", NA_character_, character(0), NULL, 1)) {
+  for (bad in list("word", NA_character_, character(0), NULL, 1)) {
     expect_error(format(tbl, output = bad), class = "topictable_error_output")
   }
 })

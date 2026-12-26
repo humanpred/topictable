@@ -137,3 +137,17 @@ topic_group_changes <- function(x, topic_cols) {
   }
   changed
 }
+
+# Which topic columns are, or can be, in the heading line. A table has to keep a
+# column, so one whose every column is a topic column keeps the innermost.
+#
+# @param layout The layout of each topic column.
+# @param n_row,n_data The number of rows, and of columns that are not topics.
+# @returns A list of `auto`, whether the output chooses how many are there, and
+#   `n_head`, how many of the outermost are, or at most can be, there.
+# @keywords internal
+.topic_forms <- function(layout, n_row, n_data) {
+  most <- length(layout) - (n_data == 0L)
+  auto <- n_row > 0L && any(layout == "auto") && most > 0L
+  list(auto = auto, n_head = if (auto) most else sum(layout == "header"))
+}

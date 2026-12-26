@@ -7,7 +7,7 @@
 \alias{knit_print.topic_table}
 \title{Format, print, and knit a \code{topic_table}}
 \usage{
-\method{format}{topic_table}(x, ..., output = c("typst", "latex"))
+\method{format}{topic_table}(x, ..., output = c("typst", "latex", "html"))
 
 \method{as.character}{topic_table}(x, ...)
 
@@ -21,7 +21,7 @@
 \item{...}{For \code{as.character()} and \code{print()}, passed to \code{format()};
 otherwise unused.}
 
-\item{output}{The language of the source: \code{"typst"} or \code{"latex"}.
+\item{output}{The language of the source: \code{"typst"}, \code{"latex"} or \code{"html"}.
 \code{knit_print()} chooses it from the format of the document.}
 }
 \value{
@@ -33,12 +33,14 @@ otherwise unused.}
 invisibly.
 \item \code{knit_print()} returns a \code{knitr::asis_output()} object containing the
 fenced raw block: \verb{\{=latex\}} where the document is knitted to LaTeX or
-PDF, \verb{\{=typst\}} otherwise. In a \code{.Rnw} document it is the LaTeX source
-without a fence.
+PDF, \verb{\{=html\}} where it is knitted to HTML or Markdown, and \verb{\{=typst\}}
+where it is knitted to Typst or without Pandoc. Other formats, such as
+Word, are an error of class \code{"topictable_error_output"}. In a \code{.Rnw}
+document it is the LaTeX source without a fence.
 }
 }
 \description{
-Convert a \code{\link[=topic_table]{topic_table()}} object to Typst or LaTeX source lines
+Convert a \code{\link[=topic_table]{topic_table()}} object to Typst, LaTeX or HTML source lines
 (\code{format()}), a single source string (\code{as.character()}), print the source
 (\code{print()}), or emit a fenced raw block for Quarto/knitr (\code{knit_print()}).
 }
@@ -80,10 +82,47 @@ top of their cell are an error of class \code{"topictable_error_latex"}.
 }
 }
 
+\section{HTML output}{
+
+As HTML, a table is a \verb{<table>} whose topic values are merged cells, after a
+\verb{<style>} with the rules it needs, so that the lines can be put in any page.
+A document knitted to HTML gets it by itself. On screen there are no pages: a
+topic value stays at the top of the window while the rows of its group scroll
+by, and the continuation mark is not shown.
+
+The table differs from the one in Typst in these ways:
+\itemize{
+\item Text wraps in every column, so a table is too wide only where its longest
+words do not fit. With \code{topic_layout = "auto"}, topic columns then move to
+the heading line, the outermost first, also when a window is made smaller.
+The width of the words is estimated from their letters, so a column can
+move a little before it has to, or, in a very wide font, a little late. A
+table that does not fit in any form scrolls sideways.
+\item A browser does not repeat a merged cell on the next page of a printed
+document, so there the rows of a group that goes on have no topic value.
+With \code{topic_keep_groups}, groups that fit on a page are kept together
+(\code{topic_keep_groups_min_fill} is not used). Use Typst or LaTeX for documents
+that are made for paper.
+\item Whether the column header repeats on printed pages is up to the browser.
+Heading lines do not repeat.
+\item Where some columns have a width that is a percentage or a fraction (such as
+\code{"2fr"}), those without one are as narrow as their words allow.
+\item \code{raw_cols} are HTML source.
+\item A page with a bar that stays at its top can cover the topic values. Set the
+CSS property \code{--topictable-offset} to the height of that bar, for example
+\verb{:root \{ --topictable-offset: 4rem; \}}.
+\item In Markdown documents, such as \code{github_document()}, a table is written
+without its \verb{<style>}, because sites such as GitHub remove it. It then has
+the look of the site, and all topics are columns with \code{"auto"}.
+\item The page wrapper (\code{\link[=topic_table_page_open]{topic_table_page_open()}}) is for Typst only.
+}
+}
+
 \examples{
 tbl <- topic_table(data.frame(x = 1:2, y = c("a", "b")))
 format(tbl)
 as.character(tbl)
 print(tbl)
 print(tbl, output = "latex")
+print(tbl, output = "html")
 }
