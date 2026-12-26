@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Typst and LaTeX Tables with Repeating Topic Columns • topictable</title>
+<title>Typst, LaTeX and HTML Tables with Repeating Topic Columns • topictable</title>
 <script src="deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Typst and LaTeX Tables with Repeating Topic Columns">
-<meta name="description" content="Formats a data frame as raw Typst (&lt;https://typst.app/&gt;) or LaTeX table source, for Quarto, R Markdown or standalone documents, with repeating column headers and optional repeating topic columns whose group values reappear at the top of each page a group continues onto. Supports column, heading-line, mixed, and automatic topic layouts, continuation marks, cell escaping, custom alignments and widths, reusable styling options, and a Typst page wrapper that measures tables to choose portrait or landscape page orientation.">
-<meta property="og:description" content="Formats a data frame as raw Typst (&lt;https://typst.app/&gt;) or LaTeX table source, for Quarto, R Markdown or standalone documents, with repeating column headers and optional repeating topic columns whose group values reappear at the top of each page a group continues onto. Supports column, heading-line, mixed, and automatic topic layouts, continuation marks, cell escaping, custom alignments and widths, reusable styling options, and a Typst page wrapper that measures tables to choose portrait or landscape page orientation.">
+<script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Typst, LaTeX and HTML Tables with Repeating Topic Columns">
+<meta name="description" content="Formats a data frame as raw Typst (&lt;https://typst.app/&gt;), LaTeX or HTML table source, for Quarto, R Markdown or standalone documents, with repeating column headers and optional repeating topic columns whose group values reappear at the top of each page a group continues onto. Supports column, heading-line, mixed, and automatic topic layouts, continuation marks, cell escaping, custom alignments and widths, reusable styling options, and a Typst page wrapper that measures tables to choose portrait or landscape page orientation.">
+<meta property="og:description" content="Formats a data frame as raw Typst (&lt;https://typst.app/&gt;), LaTeX or HTML table source, for Quarto, R Markdown or standalone documents, with repeating column headers and optional repeating topic columns whose group values reappear at the top of each page a group continues onto. Supports column, heading-line, mixed, and automatic topic layouts, continuation marks, cell escaping, custom alignments and widths, reusable styling options, and a Typst page wrapper that measures tables to choose portrait or landscape page orientation.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -52,16 +52,18 @@
 </h1></div>
 <!-- badges: start -->
 
-<p><code>topictable</code> formats a data frame as raw Typst <code>#table(...)</code> or LaTeX <code>longtable</code> source with repeating column headers and optional repeating topic columns whose group values reappear at the top of each page a group continues onto. It supports:</p>
+<p><code>topictable</code> formats a data frame as raw Typst <code>#table(...)</code>, LaTeX <code>longtable</code> or HTML <code>&lt;table&gt;</code> source with repeating column headers and optional repeating topic columns whose group values reappear at the top of each page a group continues onto. It supports:</p>
 <ul>
 <li>
-<strong>Topic layouts</strong>: keep topic columns at the left of the table (<code>"column"</code>, like the LaTeX package <a href="https://ctan.org/pkg/topiclongtable" class="external-link">topiclongtable</a>), place them in a repeating heading line (<code>"header"</code>), mix outer heading lines with inner topic columns, or let Typst or LaTeX choose by the width of the table (<code>"auto"</code>).</li>
+<strong>Topic layouts</strong>: keep topic columns at the left of the table (<code>"column"</code>, like the LaTeX package <a href="https://ctan.org/pkg/topiclongtable" class="external-link">topiclongtable</a>), place them in a repeating heading line (<code>"header"</code>), mix outer heading lines with inner topic columns, or let the output choose by the width of the table (<code>"auto"</code>).</li>
 <li>
 <strong>Continuation marks</strong>: mark repeated topic values (default <code>"(continued)"</code>) only where the mark fits without adding lines or changing row heights.</li>
 <li>
 <strong>Formatting and escaping</strong>: Typst-safe escaping (<code><a href="reference/typst_escape.html">typst_escape()</a></code>, <code><a href="reference/typst_escape_df.html">typst_escape_df()</a></code>), minus signs (U+2212) in numeric columns, per-column alignment, track widths, leading row-header columns, and raw Typst markup columns.</li>
 <li>
 <strong>LaTeX output</strong>: the same tables in documents knitted to LaTeX or PDF, with the LaTeX package they need included.</li>
+<li>
+<strong>HTML output</strong>: the same tables in documents knitted to HTML, with topic values that stay in view while their group scrolls by.</li>
 <li>
 <strong>Page orientation wrapper</strong>: measure one or more tables in Typst to choose portrait or landscape orientation and a shared topic layout across a family of tables (<code><a href="reference/topic_table_page_open.html">topic_table_page_open()</a></code>, <code><a href="reference/topic_table_page_open.html">topic_table_page_slot()</a></code>, <code><a href="reference/topic_table_page_open.html">topic_table_page_close()</a></code>).</li>
 </ul>
@@ -99,6 +101,11 @@
 <h2 id="latex-and-pdf-documents">LaTeX and PDF documents<a class="anchor" aria-label="anchor" href="#latex-and-pdf-documents"></a>
 </h2>
 <p>In a Quarto document with <code>format: pdf</code>, or an R Markdown document with <code>output: pdf_document</code>, printing a <code>topic_table</code> writes LaTeX, and adds the LaTeX package <a href="https://ctan.org/pkg/topiclongtable" class="external-link">topiclongtable</a>, which topictable includes, to the document. For other LaTeX documents, use <code>format(tbl, output = "latex")</code> in the body and <code><a href="reference/topic_table_latex_preamble.html">topic_table_latex_preamble()</a></code> in the preamble. <code><a href="reference/format.topic_table.html">?format.topic_table</a></code> lists what differs from Typst.</p>
+</div>
+<div class="section level2">
+<h2 id="html-documents">HTML documents<a class="anchor" aria-label="anchor" href="#html-documents"></a>
+</h2>
+<p>In a document knitted to HTML, printing a <code>topic_table</code> writes an HTML table with the styles it needs. With <code>topic_layout = "auto"</code>, topic columns move into heading lines when the window is too narrow for them. For other pages, use <code>format(tbl, output = "html")</code>. Browsers do not repeat a topic value on the next printed page, so use Typst or LaTeX for documents that are made for paper.</p>
 </div>
 <div class="section level2">
 <h2 id="using-in-quarto-format-typst">Using in Quarto (<code>format: typst</code>)<a class="anchor" aria-label="anchor" href="#using-in-quarto-format-typst"></a>

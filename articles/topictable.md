@@ -213,6 +213,28 @@ outermost first, until the table fits.
 lists all the differences, and an option that LaTeX output cannot follow
 is an error.
 
+## HTML documents
+
+In a document knitted to HTML, such as this one, the table prints as
+HTML:
+
+``` r
+
+topic_table(d, topic_cols = "Subject", topic_layout = "auto")
+```
+
+[TABLE]
+
+Instead of being repeated on each page, a topic value stays in view
+while the rows of its group scroll by. With `topic_layout = "auto"`,
+topic columns move into heading lines when the window is too narrow for
+the table, which you can see by making this window smaller. For a page
+made in another way, `format(tbl, output = "html")` gives the source
+with the styles it needs.
+
+Browsers do not repeat a merged topic value on the next page when a page
+is printed. Use Typst or LaTeX for documents that are made for paper.
+
 ## Topic layouts
 
 The `topic_layout` option controls where topic columns are placed. There

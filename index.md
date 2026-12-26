@@ -1,15 +1,15 @@
 # topictable
 
-`topictable` formats a data frame as raw Typst `#table(...)` or LaTeX
-`longtable` source with repeating column headers and optional repeating
-topic columns whose group values reappear at the top of each page a
-group continues onto. It supports:
+`topictable` formats a data frame as raw Typst `#table(...)`, LaTeX
+`longtable` or HTML `<table>` source with repeating column headers and
+optional repeating topic columns whose group values reappear at the top
+of each page a group continues onto. It supports:
 
 - **Topic layouts**: keep topic columns at the left of the table
   (`"column"`, like the LaTeX package
   [topiclongtable](https://ctan.org/pkg/topiclongtable)), place them in
   a repeating heading line (`"header"`), mix outer heading lines with
-  inner topic columns, or let Typst or LaTeX choose by the width of the
+  inner topic columns, or let the output choose by the width of the
   table (`"auto"`).
 - **Continuation marks**: mark repeated topic values (default
   `"(continued)"`) only where the mark fits without adding lines or
@@ -21,6 +21,8 @@ group continues onto. It supports:
   widths, leading row-header columns, and raw Typst markup columns.
 - **LaTeX output**: the same tables in documents knitted to LaTeX or
   PDF, with the LaTeX package they need included.
+- **HTML output**: the same tables in documents knitted to HTML, with
+  topic values that stay in view while their group scrolls by.
 - **Page orientation wrapper**: measure one or more tables in Typst to
   choose portrait or landscape orientation and a shared topic layout
   across a family of tables
@@ -77,6 +79,15 @@ use `format(tbl, output = "latex")` in the body and
 in the preamble.
 [`?format.topic_table`](https://humanpred.github.io/topictable/reference/format.topic_table.md)
 lists what differs from Typst.
+
+## HTML documents
+
+In a document knitted to HTML, printing a `topic_table` writes an HTML
+table with the styles it needs. With `topic_layout = "auto"`, topic
+columns move into heading lines when the window is too narrow for them.
+For other pages, use `format(tbl, output = "html")`. Browsers do not
+repeat a topic value on the next printed page, so use Typst or LaTeX for
+documents that are made for paper.
 
 ## Using in Quarto (`format: typst`)
 

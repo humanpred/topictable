@@ -8,8 +8,8 @@
   columns repeat their group’s value, with a continuation mark, at the
   top of each page the group continues onto.
 - Topic columns can be shown at the left of the table, in repeating
-  heading lines, as a mix of the two, or as Typst or LaTeX chooses from
-  the width of the table (`topic_layout`). Groups that fit on a page are
+  heading lines, as a mix of the two, or as the output chooses from the
+  width of the table (`topic_layout`). Groups that fit on a page are
   kept together (`topic_keep_groups`).
 - Topic tables can also be written as LaTeX
   (`format(x, output = "latex")`), and are by themselves in documents
@@ -17,8 +17,16 @@
   use is included and added to such documents;
   [`topic_table_latex_preamble()`](https://humanpred.github.io/topictable/reference/topic_table_latex_preamble.md)
   returns it for others.
+- Topic tables can also be written as HTML
+  (`format(x, output = "html")`), and are by themselves in documents
+  knitted to HTML. Topic values stay in view while their group scrolls
+  by, and `topic_layout = "auto"` follows the width of the window.
+- Knitting a topic table to a format it has no output for, such as Word,
+  is an error.
 - [`latex_escape()`](https://humanpred.github.io/topictable/reference/latex_escape.md)
-  escapes text so that LaTeX shows it literally.
+  and
+  [`html_escape()`](https://humanpred.github.io/topictable/reference/html_escape.md)
+  escape text so that LaTeX and HTML show it literally.
 - [`topictable_options()`](https://humanpred.github.io/topictable/reference/topictable_options.md)
   and its option-group constructors hold reusable styling for rules,
   fonts, fills, alignment, insets, gutters, headers, topic columns,

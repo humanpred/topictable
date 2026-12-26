@@ -38,10 +38,12 @@
 <h2 class="pkg-version" data-toc-text="0.0.0.9000" id="topictable-0009000">topictable 0.0.0.9000<a class="anchor" aria-label="anchor" href="#topictable-0009000"></a></h2>
 <ul><li>
 <code><a href="../reference/topic_table.html">topic_table()</a></code> formats a data frame, a grouped data frame, or an existing topic table as Typst table source. Column headers repeat on every page, and topic columns repeat their group’s value, with a continuation mark, at the top of each page the group continues onto.</li>
-<li>Topic columns can be shown at the left of the table, in repeating heading lines, as a mix of the two, or as Typst or LaTeX chooses from the width of the table (<code>topic_layout</code>). Groups that fit on a page are kept together (<code>topic_keep_groups</code>).</li>
+<li>Topic columns can be shown at the left of the table, in repeating heading lines, as a mix of the two, or as the output chooses from the width of the table (<code>topic_layout</code>). Groups that fit on a page are kept together (<code>topic_keep_groups</code>).</li>
 <li>Topic tables can also be written as LaTeX (<code>format(x, output = "latex")</code>), and are by themselves in documents knitted to LaTeX or PDF. The LaTeX package ‘topiclongtable’ that they use is included and added to such documents; <code><a href="../reference/topic_table_latex_preamble.html">topic_table_latex_preamble()</a></code> returns it for others.</li>
+<li>Topic tables can also be written as HTML (<code>format(x, output = "html")</code>), and are by themselves in documents knitted to HTML. Topic values stay in view while their group scrolls by, and <code>topic_layout = "auto"</code> follows the width of the window.</li>
+<li>Knitting a topic table to a format it has no output for, such as Word, is an error.</li>
 <li>
-<code><a href="../reference/latex_escape.html">latex_escape()</a></code> escapes text so that LaTeX shows it literally.</li>
+<code><a href="../reference/latex_escape.html">latex_escape()</a></code> and <code><a href="../reference/html_escape.html">html_escape()</a></code> escape text so that LaTeX and HTML show it literally.</li>
 <li>
 <code><a href="../reference/topictable_options.html">topictable_options()</a></code> and its option-group constructors hold reusable styling for rules, fonts, fills, alignment, insets, gutters, headers, topic columns, pages and figures. <code>NA</code> means none for an option that can be unset, and <code>NULL</code> always means not given.</li>
 <li>

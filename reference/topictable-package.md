@@ -1,8 +1,8 @@
-# topictable: 'Typst' and 'LaTeX' Tables with Repeating Topic Columns
+# topictable: 'Typst', 'LaTeX' and 'HTML' Tables with Repeating Topic Columns
 
-Formats a data frame as raw 'Typst' (<https://typst.app/>) or 'LaTeX'
-table source, for 'Quarto', 'R Markdown' or standalone documents, with
-repeating column headers and optional repeating topic columns whose
+Formats a data frame as raw 'Typst' (<https://typst.app/>), 'LaTeX' or
+'HTML' table source, for 'Quarto', 'R Markdown' or standalone documents,
+with repeating column headers and optional repeating topic columns whose
 group values reappear at the top of each page a group continues onto.
 Supports column, heading-line, mixed, and automatic topic layouts,
 continuation marks, cell escaping, custom alignments and widths,

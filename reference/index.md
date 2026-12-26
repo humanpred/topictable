@@ -39,6 +39,9 @@
 
   Format, print, and knit a `topic_table`
 
+- [`html_escape()`](https://humanpred.github.io/topictable/reference/html_escape.md)
+  : Escape text for HTML
+
 - [`latex_escape()`](https://humanpred.github.io/topictable/reference/latex_escape.md)
   : Escape text for LaTeX
 
