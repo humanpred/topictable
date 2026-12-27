@@ -13,9 +13,9 @@ source("typst-excerpts.R")
 
 ## What topictable does
 
-In a long listing grouped by subject, visit, or treatment, a single group often spans several pages. When a reader turns to page 5, repeating only the column headers is not enough to tell whose rows they are looking at. `topictable` formats a data frame as raw Typst `#table(...)` source with repeating column headers and repeating *topic columns*: each group's label is printed once when the group starts and repeated automatically at the top of every page the group continues onto.
+In a long listing grouped by subject, visit, or treatment, a single group often spans several pages. When a reader turns to page 5, repeating only the column headers is not enough to tell whose rows they are looking at. `topictable` formats a data frame as raw Typst, LaTeX or HTML table source with repeating column headers and repeating *topic columns*: each group's label is printed once when the group starts and repeated automatically at the top of every page the group continues onto.
 
-The generated output is plain Typst source, ready for Quarto documents using `format: typst` or for any standalone Typst document.
+The generated output is plain source, ready for Quarto and R Markdown documents or for standalone ones. This article shows the Typst output first, then [LaTeX and PDF](#latex-and-pdf-documents) and [HTML](#html-documents) documents.
 
 ## A first table
 

@@ -17,5 +17,5 @@
   minutes and depend on the versions of those programs. They run on GitHub
   Actions.
 * 'inst/tex/topiclongtable.sty' is a LaTeX package by Paolo Brasolin under the
-  MIT license. He is credited in Authors@R, and its license and copyright are in
-  'inst/tex/LICENSE' and 'inst/COPYRIGHTS'.
+  MIT license. Its author is credited in Authors@R, and its license and
+  copyright are in 'inst/tex/LICENSE' and 'inst/COPYRIGHTS'.

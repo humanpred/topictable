@@ -6,7 +6,7 @@
 \alias{topic_table.grouped_df}
 \alias{topic_table.topic_table}
 \alias{topic_table.default}
-\title{Create a Typst table with optional repeating topic values}
+\title{Create a Typst, LaTeX or HTML table with optional repeating topic values}
 \usage{
 topic_table(x, ...)
 
@@ -112,9 +112,11 @@ resolved settings, and its frozen \code{"topictable_options"} object
 (\code{options}).
 }
 \description{
-Validates a data frame and its Typst table settings and returns a
-\code{"topic_table"} object. Formatting or knitting the object produces a
-\verb{#table(...)} whose column header repeats
+Validates a data frame and its table settings and returns a
+\code{"topic_table"} object. Formatting or knitting the object writes it as
+Typst, LaTeX or HTML; what is described here is the Typst output, and
+\code{\link[=format.topic_table]{format.topic_table()}} says how the others differ from it. In Typst, the
+object is a \verb{#table(...)} whose column header repeats
 (\verb{table.header(repeat: true, ...)}) on every page the table continues
 onto. A rule (\code{table.hline()}) closes the column header, so it repeats
 with it under the header on every page, and another ends the table: the
