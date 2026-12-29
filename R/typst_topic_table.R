@@ -2354,11 +2354,13 @@ resolve_typst_caption <- function(caption = NULL) {
   caption
 }
 
-#' Create a Typst table with optional repeating topic values
+#' Create a Typst, LaTeX or HTML table with optional repeating topic values
 #'
-#' Validates a data frame and its Typst table settings and returns a
-#' `"topic_table"` object. Formatting or knitting the object produces a
-#' `#table(...)` whose column header repeats
+#' Validates a data frame and its table settings and returns a
+#' `"topic_table"` object. Formatting or knitting the object writes it as
+#' Typst, LaTeX or HTML; what is described here is the Typst output, and
+#' [format.topic_table()] says how the others differ from it. In Typst, the
+#' object is a `#table(...)` whose column header repeats
 #' (`table.header(repeat: true, ...)`) on every page the table continues
 #' onto. A rule (`table.hline()`) closes the column header, so it repeats
 #' with it under the header on every page, and another ends the table: the
